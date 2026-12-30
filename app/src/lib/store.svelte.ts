@@ -7,6 +7,7 @@ import { newId } from "./links";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
 import { NoteSession } from "./session.svelte";
 import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
+import { postponed, remindToken } from "./todos";
 import { localMinute } from "./tokens";
 import type { Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow } from "./types";
 
@@ -482,7 +483,7 @@ class Store {
     await session.flush();
   }
 
-  toggleTodo(todo: TodoRow): Promise<void> {
+  toggleTodo(todo: TodoRow): Promise<boolean> {
     const done = !todo.done;
     return this.editTodo(todo, { done }, { done, done_at: done ? localMinute(new Date()) : null });
   }
@@ -517,7 +518,21 @@ class Store {
     void this.editTodo(todo, { priority }, { priority });
   }
 
-  private async editTodo(todo: TodoRow, change: TodoEdit, shown: Partial<TodoRow>): Promise<void> {
+  /** Reporte ces échéances au jour `to`, à la même heure. Annulable. */
+  async postponeTodos(todos: TodoRow[], to: string, label: string): Promise<void> {
+    const moved = await Promise.all(
+      todos.map((todo) => this.editTodo(todo, { postpone: to }, { due: postponed(todo.due!, to) })),
+    );
+    const done = todos.filter((_, index) => moved[index]);
+    if (!done.length) return;
+    this.say(`${done.length > 1 ? `${done.length} todos reportés` : "Todo reporté"} à ${label}`, "info", {
+      label: "Annuler",
+      run: () => done.forEach((todo) => this.planTodo(todo, todo.due, remindToken(todo))),
+    });
+  }
+
+  /** Rend `false` si la note n'a pas pu être modifiée. */
+  private async editTodo(todo: TodoRow, change: TodoEdit, shown: Partial<TodoRow>): Promise<boolean> {
     const show = (patch: Partial<TodoRow>) => {
       this.everyTodo =
         this.everyTodo?.map((row) =>
@@ -531,10 +546,12 @@ class Store {
       this.touched();
       if (this.sessions.has(todo.note_id)) void this.load(todo.note_id);
       this.refreshSoon();
+      return true;
     } catch (error) {
       show(todo);
       this.fail("Ce todo n'a pas pu être modifié", error);
       void this.refresh();
+      return false;
     }
   }
 

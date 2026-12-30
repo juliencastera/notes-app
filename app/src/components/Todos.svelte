@@ -61,6 +61,11 @@
     void store.toggleTodo(todo);
   }
 
+  function postpone(offset: number, label: string) {
+    const late = groups.find(({ name }) => name === LATE)!.todos.filter((todo) => !todo.done);
+    void store.postponeTodos(late, dayFrom(offset), label);
+  }
+
   let draft = $state("");
 
   async function add(event: Event) {
@@ -202,7 +207,16 @@
         {/if}
         {#each groups as group (group.name)}
           <section aria-label={group.name}>
-            <h2 class={{ late: group.name === LATE }}>{group.name} <small>{group.todos.length}</small></h2>
+            <div class="title">
+              <h2 class={{ late: group.name === LATE }}>{group.name} <small>{group.todos.length}</small></h2>
+              {#if group.name === LATE}
+                <div role="group" aria-label="Tout reporter">
+                  <span>Tout reporter à</span>
+                  <button class="button" onclick={() => postpone(0, "aujourd'hui")}>aujourd'hui</button>
+                  <button class="button" onclick={() => postpone(1, "demain")}>demain</button>
+                </div>
+              {/if}
+            </div>
             {@render rows(group)}
           </section>
         {:else}
@@ -291,8 +305,33 @@
     padding: 0.5rem 1.25rem 3rem;
   }
 
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 1.875rem;
+    margin: 0.75rem 0 0;
+
+    & [role="group"] {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+    & .button {
+      height: 1.625rem;
+      color: var(--text);
+      background: var(--hover);
+
+      &:hover {
+        background: var(--selected);
+      }
+    }
+  }
+
   h2 {
-    margin: 1.25rem 0 0.25rem;
     font-size: 0.8125rem;
     font-weight: 600;
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { byDone, byDue, dayFrom, doneToday } from "../src/lib/todos";
+import { byDone, byDue, dayFrom, doneToday, postponed, remindToken } from "../src/lib/todos";
 import type { TodoRow } from "../src/lib/types";
 
 const NOW = new Date(2027, 0, 6, 10, 0);
@@ -69,4 +69,18 @@ test("historique : jours récents, puis mois", () => {
     "Plus anciens : vieux",
   ]);
   expect(names(byDone(todos, new Date(2027, 0, 11, 9)))[0]).toBe("Janvier 2027 : matin, hier, lundi, jour de l'an");
+});
+
+test("reporter, puis retrouver le rappel d'avant", () => {
+  const now = "2027-01-06T10:00";
+  expect(postponed("2027-01-02T14:00", "2027-01-06", now)).toBe("2027-01-06T14:00");
+  expect(postponed("2027-01-02T08:00", "2027-01-06", now)).toBe("2027-01-06");
+  expect(postponed("2027-01-02", "2027-01-07", now)).toBe("2027-01-07");
+  const token = (due: string | null, remind_at: string | null) => remindToken(todo("a", { due, remind_at }));
+  expect(token("2027-01-05T09:30", "2027-01-05T09:30")).toBe("-0m");
+  expect(token("2027-01-05T09:30", "2027-01-05T08:45")).toBe("-45m");
+  expect(token("2027-01-05T09:30", "2027-01-05T07:30")).toBe("-2h");
+  expect(token("2027-01-05", "2027-01-04T09:00")).toBe("-1d");
+  expect(token("2027-01-05", "2027-01-06T09:00")).toBe("2027-01-06T09:00");
+  expect(token("2027-01-05", null)).toBeNull();
 });

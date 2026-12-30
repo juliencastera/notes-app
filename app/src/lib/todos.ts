@@ -58,3 +58,20 @@ export function byDone(todos: TodoRow[], now = new Date()): Group[] {
   }
   return [...groups].map(([name, todos]) => ({ name, todos }));
 }
+
+/** L'échéance reportée au jour `to` : même heure, sauf si elle est déjà passée. Même règle dans crates/core/src/todo.rs. */
+export function postponed(due: string, to: string, now = localMinute(new Date())): string {
+  const next = to + due.slice(10);
+  return next.length > 10 && next <= now ? to : next;
+}
+
+/** Le jeton `remind:` qui donne cette alerte : la liste n'en connaît que la date. */
+export function remindToken({ due, remind_at }: TodoRow): string | null {
+  if (!remind_at || !due) return remind_at;
+  const utc = (moment: string) => Date.parse(`${moment}:00Z`);
+  // Sans heure, une échéance compte comme 9 h.
+  const minutes = (utc(due.length > 10 ? due : `${due}T09:00`) - utc(remind_at)) / 60_000;
+  if (minutes < 0) return remind_at;
+  if (minutes && minutes % 1440 === 0) return `-${minutes / 1440}d`;
+  return minutes && minutes % 60 === 0 ? `-${minutes / 60}h` : `-${minutes}m`;
+}

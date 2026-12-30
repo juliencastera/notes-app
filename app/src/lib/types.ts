@@ -44,7 +44,8 @@ export type NotebookEdit = { icon: string | null } | { color: string | null } | 
 export type TodoEdit =
   | { done: boolean }
   | { plan: { due: string | null; remind: string | null } }
-  | { priority: number | null };
+  | { priority: number | null }
+  | { postpone: string };
 
 export interface Profile {
   slug: string;
