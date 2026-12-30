@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
 
   import Compare from "./components/Compare.svelte";
+  import Joplin from "./components/Joplin.svelte";
   import NoteList from "./components/NoteList.svelte";
   import NotePane from "./components/NotePane.svelte";
   import Palette from "./components/Palette.svelte";
@@ -74,6 +75,7 @@
     {/if}
   </div>
   <Palette />
+  <Joplin />
 {/if}
 <Toasts />
 
