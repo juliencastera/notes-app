@@ -20,10 +20,10 @@
           ▼                 │               │ LECTURE SEULE       │
    proxy HTTPS ───────► ┌───┴───────────────┴─────────────┐      │
                         │  notes-server (TrueNAS)         ├──────┘
-                        │  clone · index · planificateur  │
+                        │  copie · index · planificateur  │
                         └───────┬─────────────────┬───────┘
                                 ▼                 ▼
-                          Bot Telegram    CalendarProvider (phase 4)
+                          Bot Telegram      Google Agenda
 ```
 
 ## Les trois décisions qui structurent le reste
@@ -37,6 +37,18 @@ de plus. Il ne reste que deux verrous de fichier sur chaque PC, entre l'app et l
 
 **3. Fusion plutôt que rebase.** Un rebase rejoue chaque commit local et peut redemander le même conflit plusieurs
 fois. Une fusion le résout une fois, et n'altère jamais un commit existant.
+
+## Profils
+
+Un seul dépôt et un seul coffre : le profil est un champ de la note (`profile: pro`), et c'est l'affichage qui sépare.
+
+- L'interface garde tout en mémoire et n'en montre qu'une part : changer de profil est instantané et ne lit pas le disque.
+- La recherche filtre dans SQLite ; le profil affiché est retenu par chaque PC, pas synchronisé.
+- Ranger une note ailleurs ne change qu'une ligne de son en-tête : ni son fichier ni les liens vers elle ne bougent. Son
+  carnet suit s'il en existe un de même nom de l'autre côté.
+- Une note dont le profil n'a pas de fiche crée un profil à l'écran plutôt que de disparaître.
+
+Conséquence à connaître : c'est un rangement, pas un cloisonnement. Qui a accès au dépôt lit tous les profils.
 
 ## Choix techniques
 
@@ -99,15 +111,15 @@ Joplin : relancer l'import, même depuis un autre PC, n'écrase rien et ne crée
 supprimée ici revient en revanche si on relance l'import. Les sous-carnets deviennent « Parent / Enfant ». Ne sont pas
 repris : la corbeille, les copies de conflit de Joplin et les notes encore chiffrées, ces dernières étant signalées.
 
-## Serveur et rappels (phase 3)
+## Serveur et rappels
 
 - **Réveil** : webhook GitHub signé (HMAC), et interrogation toutes les 5 min si un webhook se perd. Les PC gardent une
-  connexion SSE pour apprendre qu'il y a du nouveau, et se synchronisent aussi au démarrage et après chaque pause de
-  frappe.
+  connexion SSE pour apprendre qu'il y a du nouveau. Sans serveur, leur synchro automatique suffit.
 - **Rappels** : `remind_at` est déjà calculé par le cœur. Le serveur note chaque envoi dans son propre journal SQLite
-  (note + texte + heure), donc un redémarrage ne renvoie rien et un rappel manqué pendant un arrêt part au retour.
-- **Droits** : clé de déploiement en lecture seule. Cocher un todo depuis Telegram demanderait l'écriture : à décider
-  à ce moment-là.
+  (note + texte + heure), donc un redémarrage ne renvoie rien. Un rappel manqué part au retour, jusqu'à 3 jours après.
+- **Destinations** : chaque profil peut avoir sa conversation Telegram et son agenda. Une conversation qui refuse les
+  messages est réessayée de plus en plus rarement, sans retenir les autres.
+- **Droits** : clé de déploiement en lecture seule. Cocher un todo depuis Telegram demanderait l'écriture.
 - **Déploiement** : image construite sur le PC et poussée dans un registre privé, secrets uniquement sur le NAS. Pas de
   bleu/vert ni de Postgres : deux planificateurs actifs doubleraient les rappels, et une coupure de quelques secondes
   ne se voit pas.
@@ -118,13 +130,15 @@ Les notes sont en clair sur GitHub et sur le NAS : un dépôt privé n'est pas c
 
 ```rust
 trait CalendarProvider {
-    async fn upsert(&self, reminder: &Reminder) -> Result<ExternalId>;
-    async fn remove(&self, id: &ExternalId) -> Result<()>;
+    async fn put(&self, event: &Event) -> Result<()>;
+    async fn remove(&self, id: &str) -> Result<()>;
 }
 ```
 
-Sens unique d'abord (note → agenda), ce qui couvre l'essentiel. Le retour agenda → note est le vrai coût : jetons
-OAuth à renouveler, notifications Google à réabonner, et une nouvelle source de conflits.
+Sens unique (note → agenda), ce qui couvre l'essentiel : un todo daté devient un événement, et le quitte une fois coché.
+Un compte de service évite les jetons OAuth à renouveler. Le retour agenda → note serait le vrai coût : notifications
+Google à réabonner, et une nouvelle source de conflits. L'alerte de l'agenda ne sonne que si Telegram ne sert pas déjà ce
+profil.
 
 ## Plan
 
@@ -132,5 +146,5 @@ OAuth à renouveler, notifications Google à réabonner, et une nouvelle source 
 |---|---|---|
 | **1. MVP** | *Fait, à éprouver au quotidien.* App Tauri : liste, éditeur double mode, recherche, vue todos, thèmes, raccourcis, pièces jointes | Tu y écris tes notes tous les jours, et le corpus d'allers-retours passe |
 | **2. CLI et conflits** | *Fait, à éprouver au quotidien.* Synchro automatique, écran de comparaison des conflits, import Joplin | Deux PC utilisés une semaine sans intervention |
-| **3. NAS et Telegram** | `notes-server`, script de déploiement, webhook, rappels | Un rappel arrive à l'heure, et une seule fois, même après un redémarrage |
-| **4. Finition** | *Installeurs faits (release-please).* Reste : mise à jour depuis l'app, essai Google Agenda en sens unique | Décision prise sur l'agenda |
+| **3. NAS et Telegram** | *Écrit et testé, pas encore déployé.* `notes-server`, image Docker, webhook, rappels | Un rappel arrive à l'heure, et une seule fois, même après un redémarrage |
+| **4. Finition** | *Fait, l'agenda reste à essayer avec un vrai compte.* Profils, installeurs, annonce des nouvelles versions, Google Agenda en sens unique | Décision prise sur l'agenda |

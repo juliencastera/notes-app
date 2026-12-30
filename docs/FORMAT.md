@@ -4,6 +4,7 @@
 .gitattributes                    fins de ligne LF partout, pièces jointes intactes
 meta/vault.yml                    marqueur du coffre et version du format
 meta/conflicts/                   versions locales mises de côté (carnets, configuration)
+profiles/<slug>.yml               un profil : `title` et `color`
 notebooks/<slug>.yml              un carnet = un fichier ; le renommer ne change que `title`
 notes/<année>/<ULID>.md           une note = un fichier
 assets/<2 premiers car.>/<sha256>.<ext>   pièces jointes, nommées par leur contenu
@@ -23,6 +24,7 @@ Exemple complet, vérifié par les tests : [exemple-note.md](exemple-note.md).
 | `title` | oui | |
 | `created`, `updated` | oui | UTC, RFC 3339 |
 | `notebook` | non | slug d'un fichier de `notebooks/` |
+| `profile` | non | slug d'un fichier de `profiles/` ; absent : `perso` |
 | `tags` | non | liste |
 | `conflict_of` | non | sur une copie de conflit : `id` de l'original |
 | `source_url` | non | page d'origine d'une note importée de Joplin |
@@ -32,6 +34,12 @@ Les clés inconnues sont conservées. Une valeur numérique doit être citée (`
 - **Lien vers une note** : `[Titre](../<année>/<ULID>.md)`. Cliquable aussi sur github.com.
 - **Pièce jointe** : `![alt](../../assets/3f/3fa9….png)`. Deux PC qui ajoutent la même image produisent le même
   fichier. GitHub refuse les fichiers de plus de 100 Mo ; l'application avertit dès 10 Mo.
+
+## Profils
+
+`perso` est le profil d'office : ses notes et ses carnets n'ont pas de clé `profile`, et sa fiche n'existe que si on l'a
+renommé ou recoloré. Un carnet appartient à un seul profil, écrit dans son fichier ; deux profils peuvent avoir chacun un
+carnet du même nom. Couleurs : `teal`, `violet`, `green`, `blue`, `pink`.
 
 ## Todos
 
