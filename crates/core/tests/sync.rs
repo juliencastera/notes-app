@@ -315,3 +315,66 @@ fn le_menage_passe_apres_les_nouvelles_des_autres() {
     assert!(lab.b.load(&id).is_err());
     converge(&lab);
 }
+
+#[test]
+fn les_versions_d_avant_se_relisent_et_se_reprennent() {
+    let lab = lab();
+    let id = shared_note(&lab, "un\ndeux\ntrois");
+    let dated = |vault: &Vault, day: u32, change: &dyn Fn(&mut Note)| {
+        let edit = |note: &mut Note| {
+            change(note);
+            Ok(())
+        };
+        vault.update(&id, edit).unwrap();
+        let date = format!("2026-12-{day:02}T10:00:00Z");
+        assert!(git(vault.root(), &["add", "--all"]));
+        let author = format!("--date={date}");
+        assert!(git(vault.root(), &["commit", "-q", &author, "-m", "notes: BUREAU"]));
+    };
+    dated(&lab.a, 10, &|note| note.body = note.body.replace("deux", "2"));
+    // Ranger la note n'est pas une version de plus.
+    dated(&lab.a, 11, &|note| note.meta.tags = vec!["urgent".into()]);
+    dated(&lab.a, 12, &|note| note.meta.title = "Autre".into());
+    lab.a
+        .update(&id, |note| {
+            note.body = "perdu".into();
+            Ok(())
+        })
+        .unwrap();
+
+    let versions = lab.a.versions(&id).unwrap();
+    let days: Vec<_> = versions
+        .iter()
+        .map(|version| version.at.format("%d").to_string())
+        .collect();
+    assert_eq!(days[..2], ["12", "10"], "{versions:?}");
+    assert_eq!((versions[0].origin.as_str(), versions[0].here), ("BUREAU", false));
+    let old = lab.a.version(&id, &versions[1].commit).unwrap();
+    assert!(old.body.contains("un\n2\ntrois") && old.meta.title != "Autre");
+    assert!(
+        lab.a
+            .version(&id, &versions.last().unwrap().commit)
+            .unwrap()
+            .body
+            .contains("deux")
+    );
+    assert!(lab.a.version(&id, "--output=x").is_err() && lab.a.version(&id, "").is_err());
+
+    // Garder ce qui est écrit avant de revenir : le texte « perdu » reste une version.
+    lab.a.keep_version().unwrap();
+    lab.a.keep_version().unwrap();
+    let back = |note: &mut Note| {
+        note.body = old.body.clone();
+        Ok(())
+    };
+    lab.a.update(&id, back).unwrap();
+    let now = lab.a.versions(&id).unwrap();
+    assert_eq!(lab.a.version(&id, &now[0].commit).unwrap().body.trim(), "perdu");
+    assert!(now[0].here);
+    converge(&lab);
+    assert_eq!(lab.b.versions(&id).unwrap().len(), now.len());
+
+    let fresh = Note::new("Neuve", "texte");
+    lab.a.save(&fresh).unwrap();
+    assert!(lab.a.versions(&fresh.meta.id).unwrap().is_empty());
+}

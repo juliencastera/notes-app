@@ -427,22 +427,6 @@
     }
   }
 
-  .modes {
-    display: flex;
-    padding: 2px;
-    border-radius: 8px;
-    background: var(--hover);
-
-    & .button {
-      height: 1.6rem;
-      font-size: 0.8125rem;
-    }
-    & .button[aria-pressed="true"] {
-      background: var(--raised);
-      box-shadow: 0 1px 2px oklch(0.2 0.02 225 / 0.18);
-    }
-  }
-
   .meta {
     flex-wrap: wrap;
     padding: 0.15rem 0.25rem 0.4rem;

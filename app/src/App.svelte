@@ -10,6 +10,7 @@
   import NoteList from "./components/NoteList.svelte";
   import NotePane from "./components/NotePane.svelte";
   import Palette from "./components/Palette.svelte";
+  import Past from "./components/Past.svelte";
   import Settings from "./components/Settings.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Toasts from "./components/Toasts.svelte";
@@ -105,6 +106,8 @@
       <NoteList />
       {#if store.comparing}
         <Compare id={store.comparing} />
+      {:else if store.rewinding}
+        {#key store.rewinding}<Past id={store.rewinding} />{/key}
       {:else}
         <NotePane />
       {/if}

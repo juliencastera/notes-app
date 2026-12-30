@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use anyhow::{Context, anyhow};
 use notes_core::index::{Hit, NoteRow, TodoFilter, TodoRow};
 use notes_core::vault::{Notebook, NotebookEdit, Profile};
-use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, TodoEdit, Vault, joplin};
+use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, TodoEdit, Vault, Version, joplin};
 use serde::{Serialize, Serializer};
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, State};
@@ -122,6 +122,21 @@ pub fn read_note(state: State<'_, AppState>, id: String) -> Answer<Note> {
 #[tauri::command(async)]
 pub fn save_note(state: State<'_, AppState>, base: Option<Note>, edited: Note) -> Answer<Saved> {
     Ok(state.get()?.vault.save_edit(base.as_ref(), &edited)?)
+}
+
+#[tauri::command(async)]
+pub fn versions(state: State<'_, AppState>, id: String) -> Answer<Vec<Version>> {
+    Ok(state.get()?.vault.versions(&id)?)
+}
+
+#[tauri::command(async)]
+pub fn read_version(state: State<'_, AppState>, id: String, commit: String) -> Answer<Note> {
+    Ok(state.get()?.vault.version(&id, &commit)?)
+}
+
+#[tauri::command(async)]
+pub fn keep_version(state: State<'_, AppState>) -> Answer<()> {
+    Ok(state.get()?.vault.keep_version()?)
 }
 
 #[tauri::command(async)]

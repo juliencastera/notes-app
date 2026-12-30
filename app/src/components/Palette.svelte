@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CopyPlus, FileText, Hash, NotebookPen, Trash2 } from "@lucide/svelte";
+  import { CopyPlus, FileText, Hash, History, NotebookPen, Trash2 } from "@lucide/svelte";
 
   import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
@@ -110,6 +110,8 @@
       onNote.push({ key: "file", label: `Ranger ${which}…`, hint, icon: NotebookPen, run: () => (ui.palette = "file") });
       if (!many)
         onNote.push({ key: "copy", label: "Dupliquer la note ouverte", hint, icon: CopyPlus, run: () => void store.duplicate(first.id) });
+      if (!many)
+        onNote.push({ key: "past", label: "Versions précédentes de la note ouverte", hint, icon: History, run: () => void store.rewind(first.id) });
       onNote.push({ key: "bin", label: `Supprimer ${which}`, hint, icon: Trash2, run: () => void store.remove(...ids) });
     }
     // Les titres d'abord, sans repousser trop loin les carnets, les tags et les commandes.

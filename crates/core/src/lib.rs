@@ -4,6 +4,7 @@
 
 mod edit;
 mod git;
+mod history;
 pub mod index;
 pub mod joplin;
 pub mod mirror;
@@ -14,6 +15,7 @@ mod trash;
 pub mod vault;
 
 pub use edit::{Saved, TodoEdit};
+pub use history::Version;
 pub use index::Index;
 pub use joplin::{Joplin, JoplinFolder, JoplinReport};
 pub use note::Note;

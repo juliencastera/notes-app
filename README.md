@@ -50,6 +50,9 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   saute les jours manqués.
 - **Corbeille** : notes et carnets supprimés y attendent, sur tous les PC. Un carnet part avec ses notes, ou sans elles. Le
   ménage se fait après 30 jours ; la durée se change dans la corbeille ou les réglages, et vaut pour tous les PC.
+- **Versions précédentes** : au clic droit sur une note ou par Ctrl+K, jour par jour, avec le PC qui les a écrites et ce
+  qui a changé depuis. On copie un passage perdu, ou on revient à une version ; le texte d'aujourd'hui en devient une à
+  son tour, rien ne s'efface de l'historique.
   Un clic ou Entrée montre une note supprimée en lecture seule, avec de quoi la restaurer ou l'effacer.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.

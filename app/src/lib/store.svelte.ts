@@ -100,6 +100,8 @@ class Store {
   unsent = $state(false);
   /** Copie de conflit en cours de comparaison. */
   comparing = $state<string | null>(null);
+  /** Note dont on regarde les versions d'avant. */
+  rewinding = $state<string | null>(null);
   toasts = $state.raw<Toast[]>([]);
 
   private sessions = new SvelteMap<string, NoteSession>();
@@ -460,6 +462,7 @@ class Store {
     if (session?.blank) this.scrap(session.id);
     else void session?.flush();
     this.comparing = null;
+    this.rewinding = null;
     this.selectedId = null;
     this.session = null;
   }
@@ -513,7 +516,42 @@ class Store {
     if (owner && owner !== this.profile.slug) this.enterProfile(owner);
     this.view = "notes";
     this.reveal = line;
+    this.rewinding = null;
     if (this.selectedId !== id || !this.session) this.open(id);
+  }
+
+  /** Montre les versions d'avant de la note. */
+  async rewind(id: string): Promise<void> {
+    this.select(id);
+    const session = await this.sessionOf(id);
+    if (!session || this.selectedId !== id) return;
+    if (session.blank) return this.say("Cette note n'est pas encore écrite");
+    session.leaving?.();
+    this.rewinding = id;
+  }
+
+  /** Remet le titre et le texte d'une version ; carnet et tags restent ceux d'aujourd'hui. `when` : sa date, en clair. */
+  async rewindTo(id: string, version: Note, when: string): Promise<void> {
+    const session = await this.sessionOf(id);
+    if (!session) return;
+    const kept = await this.write(async () => {
+      if (!(await session.flush())) throw new Error("le texte actuel n'a pas pu être enregistré");
+      // Le texte d'aujourd'hui devient lui aussi une version : on pourra y revenir plus tard.
+      await api.keepVersion();
+    }, "Retour impossible");
+    if (!kept) return;
+    const before = session.draft;
+    session.replace({ meta: { ...before.meta, title: version.meta.title }, body: version.body });
+    if (this.rewinding === id) this.rewinding = null;
+    this.say(`Version du ${when} remise`, "info", {
+      label: "Annuler",
+      run: () => {
+        const current = this.sessions.get(id) ?? session;
+        this.sessions.set(id, current);
+        current.replace({ meta: { ...current.draft.meta, title: before.meta.title }, body: before.body });
+        this.select(id);
+      },
+    });
   }
 
   /** Un lien, ou un autre PC, mène à une note supprimée. */
@@ -575,6 +613,7 @@ class Store {
     this.unpick();
     if (this.selectedId !== id) this.quit();
     this.comparing = null;
+    this.rewinding = null;
     this.selectedId = id;
     this.track(id);
     this.session = this.sessions.get(id) ?? null;

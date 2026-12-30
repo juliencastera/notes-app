@@ -2,10 +2,13 @@
 //! l'application n'a donc aucun secret GitHub à stocker.
 
 use std::ffi::OsStr;
+use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use anyhow::{Context, Result, bail};
+
+const ABSENT: &str = "impossible de lancer git : est-il installé et dans le PATH ?";
 
 pub struct Git<'a>(pub &'a Path);
 
@@ -19,13 +22,16 @@ impl Git<'_> {
         args: impl IntoIterator<Item = S>,
         env: &[(&str, &str)],
     ) -> Result<Output> {
+        self.command(args).envs(env.iter().copied()).output().context(ABSENT)
+    }
+
+    fn command<S: AsRef<OsStr>>(&self, args: impl IntoIterator<Item = S>) -> Command {
         let mut command = Command::new("git");
         command
             .current_dir(self.0)
             .args(args)
             .env("LC_ALL", "C")
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .envs(env.iter().copied());
+            .env("GIT_TERMINAL_PROMPT", "0");
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -33,8 +39,27 @@ impl Git<'_> {
             command.creation_flags(CREATE_NO_WINDOW);
         }
         command
-            .output()
-            .context("impossible de lancer git : est-il installé et dans le PATH ?")
+    }
+
+    /// Lance git en lui donnant `input` sur son entrée, et rend sa réponse.
+    pub fn feed<const N: usize>(&self, args: [&str; N], input: Vec<u8>) -> Result<Vec<u8>> {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .context(ABSENT)?;
+        // Écrire à part : git répond avant d'avoir tout lu, et attendrait qu'on vide sa sortie.
+        let mut stdin = child.stdin.take().context("entrée de git")?;
+        let writing = std::thread::spawn(move || stdin.write_all(&input));
+        let output = child.wait_with_output()?;
+        let written = writing.join().expect("écriture vers git");
+        if !output.status.success() {
+            bail!("git {} : {}", args[0], stderr(&output));
+        }
+        written?;
+        Ok(output.stdout)
     }
 
     /// Lance git et échoue si git échoue.

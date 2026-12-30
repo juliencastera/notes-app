@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 
+import { dayName } from "../src/lib/dates";
 import { assemble, carry, compare, compareWords } from "../src/lib/diff";
+import { inWords } from "../src/lib/tokens";
 
 const theirs = "\n# Titre\n\nrendez-vous mardi\n\nmilieu\n\n- [ ] pain\n";
 const ours = "\n# Titre\n\nrendez-vous jeudi\n\nmilieu\n\n- [ ] pain\n- [ ] lait\n";
@@ -52,4 +54,22 @@ test("le curseur suit son texte", () => {
   expect(carry(9, before, "zéro\nun\ndeux\ntrois")).toBe(14);
   expect(carry(5, before, "un\ntrois")).toBeLessThanOrEqual(8);
   expect(carry(3, before, before)).toBe(3);
+});
+
+test("les échéances se lisent en français, seulement dans les todos", () => {
+  const text = "Voir due:2031-01-05\n  - [ ] Payer due:2031-01-05T09:30 p:1 #banque\n* [x] Fini done:2031-01-05\nfin";
+  expect(inWords(text)).toBe(
+    "Voir due:2031-01-05\n  - [ ] Payer 5 janv. 2031 09:30 P1 #banque\n* [x] Fini fait 5 janv. 2031\nfin",
+  );
+});
+
+test("les jours ont un nom", () => {
+  const now = new Date(2027, 0, 1, 10);
+  const at = (...date: [number, number, number]) => dayName(new Date(...date, 9).toISOString(), now);
+  expect([at(2027, 0, 1), at(2026, 11, 31), at(2026, 11, 28)]).toEqual([
+    "Aujourd'hui",
+    "Hier",
+    "Lun. 28 décembre 2026",
+  ]);
+  expect(dayName(new Date(2027, 2, 2, 9).toISOString(), new Date(2027, 2, 9))).toBe("Mardi 2 mars");
 });

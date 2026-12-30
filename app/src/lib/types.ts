@@ -79,6 +79,16 @@ export interface Hit {
   snippet: string;
 }
 
+/** Une note telle qu'une synchro l'a envoyée. */
+export interface Version {
+  commit: string;
+  at: string;
+  /** Le PC qui l'a écrite, ou ce que faisait l'application. */
+  origin: string;
+  /** Écrite sur ce PC. */
+  here: boolean;
+}
+
 export interface TodoRow {
   note_id: string;
   note_title: string;

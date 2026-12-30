@@ -16,6 +16,7 @@ import {
   Flag,
   GitCompareArrows,
   Hash,
+  History,
   Italic,
   Link2,
   Link2Off,
@@ -88,6 +89,7 @@ export function noteMenu(id: string): Entry[] {
     { label: "Renommer", icon: Pencil, run: () => void store.rename(id) },
     { label: "Dupliquer", icon: CopyPlus, run: () => void store.duplicate(id) },
     { label: "Copier le texte", icon: Copy, run: () => void store.copyText(id) },
+    { label: "Versions précédentes", icon: History, run: () => void store.rewind(id) },
     ...when(editor && store.selectedId !== id && store.session, {
       label: "Citer dans la note ouverte",
       icon: Link2,

@@ -80,6 +80,15 @@ export function tokenLabel({ kind, value }: Pick<Token, "kind" | "value">): stri
   return `rappel ${count} ${unit} avant`;
 }
 
+/** Le texte d'une note, avec ses échéances en français : « due:2027-01-05 » se lit « mar. 5 janv. ». */
+export function inWords(text: string): string {
+  return text.replace(/^\s*[-*+] \[[ xX]\].*$/gm, (line) =>
+    findTokens(line)
+      .reverse()
+      .reduce((line, token) => line.slice(0, token.from) + tokenLabel(token) + line.slice(token.to), line),
+  );
+}
+
 const dayFormat = new Intl.DateTimeFormat("fr", { weekday: "short", day: "numeric", month: "short" });
 const dayYearFormat = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short", year: "numeric" });
 

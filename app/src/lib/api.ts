@@ -14,6 +14,7 @@ import type {
   TodoEdit,
   TodoRow,
   Update,
+  Version,
 } from "./types";
 
 export const api = {
@@ -25,6 +26,11 @@ export const api = {
   todos: () => invoke<TodoRow[]>("todos"),
   readNote: (id: string) => invoke<Note>("read_note", { id }),
   saveNote: (base: Note | null, edited: Note) => invoke<Saved>("save_note", { base, edited }),
+  /** De la plus récente à la plus ancienne, sans le texte d'aujourd'hui. */
+  versions: (id: string) => invoke<Version[]>("versions", { id }),
+  readVersion: (id: string, commit: string) => invoke<Note>("read_version", { id, commit }),
+  /** Met à l'abri dans l'historique tout ce qui est écrit maintenant. */
+  keepVersion: () => invoke<void>("keep_version"),
   trashNote: (id: string) => invoke<void>("trash_note", { id }),
   /** Chacune revient avec son carnet, s'il existe encore. */
   restoreNotes: (ids: string[]) => invoke<void>("restore_notes", { ids }),
