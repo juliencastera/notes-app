@@ -4,8 +4,10 @@
   import { checkVersion, server } from "../lib/server.svelte";
   import { DEFAULT_PROFILE, store } from "../lib/store.svelte";
   import type { Opening } from "../lib/opening";
+  import { tally } from "../lib/trash";
   import { ui } from "../lib/ui.svelte";
   import Colors from "./Colors.svelte";
+  import TrashDays from "./TrashDays.svelte";
 
   let dialog = $state<HTMLDialogElement>();
   let name = $state("");
@@ -19,6 +21,14 @@
     for (const { profile } of store.rows ?? []) counts.set(profile, (counts.get(profile) ?? 0) + 1);
     return counts;
   });
+
+  /** Ce qui empêche de supprimer un profil, et le reste. */
+  const holds = (slug: string) => {
+    const live = counts.get(slug) ?? 0;
+    const binned = store.trash.notes.filter(({ profile }) => profile === slug).length;
+    if (!live && binned) return `${tally(0, binned)} à la corbeille`;
+    return tally(0, live) || (slug === DEFAULT_PROFILE ? "Aucune note" : "");
+  };
 
   const link = $derived(
     server.link.state === "connected"
@@ -111,7 +121,7 @@
         <p>Chaque profil montre ses notes, ses todos et ses carnets à part. Ils partagent le même dépôt GitHub.</p>
         <ul>
           {#each store.profiles as { slug, title, color } (slug)}
-            {const count = $derived(counts.get(slug) ?? 0)}
+            {const held = $derived(holds(slug))}
             <li>
               <input
                 class="field"
@@ -120,8 +130,8 @@
                 onchange={(event) => rename(slug, event.currentTarget)}
               />
               <Colors name="color-{slug}" value={color} onchange={(chosen) => store.editProfile(slug, { color: chosen })} />
-              {#if count || slug === DEFAULT_PROFILE}
-                <small>{count > 1 ? `${count} notes` : count ? "1 note" : "Aucune note"}</small>
+              {#if held}
+                <small>{held}</small>
               {:else}
                 <button class="button" aria-label="Supprimer le profil {title}" onclick={() => store.removeProfile(slug)}>
                   Supprimer
@@ -195,6 +205,12 @@
           {/if}
         </section>
       {/if}
+
+      <section aria-labelledby="settings-trash">
+        <h2 id="settings-trash">Corbeille</h2>
+        <p>Chaque note ou carnet supprimé y reste le temps choisi. Le réglage vaut pour tous tes PC.</p>
+        <TrashDays />
+      </section>
 
       <section aria-labelledby="settings-server">
         <h2 id="settings-server">Serveur</h2>

@@ -5,7 +5,6 @@ import type {
   JoplinReport,
   Library,
   Note,
-  Notebook,
   NotebookEdit,
   NoteRow,
   Profile,
@@ -26,7 +25,12 @@ export const api = {
   todos: () => invoke<TodoRow[]>("todos"),
   readNote: (id: string) => invoke<Note>("read_note", { id }),
   saveNote: (base: Note | null, edited: Note) => invoke<Saved>("save_note", { base, edited }),
-  removeNote: (id: string) => invoke<Note>("remove_note", { id }),
+  trashNote: (id: string) => invoke<void>("trash_note", { id }),
+  /** Chacune revient avec son carnet, s'il existe encore. */
+  restoreNotes: (ids: string[]) => invoke<void>("restore_notes", { ids }),
+  /** Pour de bon, et seulement ce qui est dans la corbeille. */
+  erase: (notes: string[], notebooks: string[]) => invoke<void>("erase", { notes, notebooks }),
+  setTrashDays: (days: number) => invoke<void>("set_trash_days", { days }),
   editTodo: (id: string, line: number, text: string, change: TodoEdit) =>
     invoke<void>("edit_todo", { id, line, text, change }),
   /** Au bout de la note `note` du profil, créée au besoin. Rend son identifiant. */
@@ -36,9 +40,9 @@ export const api = {
   renameNotebook: (slug: string, title: string) => invoke<void>("rename_notebook", { slug, title }),
   /** Tout ou rien, en une écriture. */
   editNotebooks: (edits: [string, NotebookEdit][]) => invoke<void>("edit_notebooks", { edits }),
-  /** Sort ces notes du carnet, puis le retire. */
-  removeNotebook: (slug: string, notes: string[]) => invoke<Notebook>("remove_notebook", { slug, notes }),
-  restoreNotebook: (notebook: Notebook, notes: string[]) => invoke<void>("restore_notebook", { notebook, notes }),
+  /** `notes` : les siennes, qui l'y suivent ou en sortent si `keep`. */
+  trashNotebook: (slug: string, notes: string[], keep: boolean) => invoke<void>("trash_notebook", { slug, notes, keep }),
+  restoreNotebook: (slug: string, notes: string[]) => invoke<void>("restore_notebook", { slug, notes }),
   /** `slug` à `null` : nouveau profil. */
   saveProfile: (slug: string | null, title: string, color: string) =>
     invoke<Profile>("save_profile", { slug, title, color }),

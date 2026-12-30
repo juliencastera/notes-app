@@ -40,6 +40,7 @@ const library: Library = {
     { slug: "pro", title: "Pro", color: "violet" },
   ],
   problems: [],
+  trash: { notes: [], notebooks: [], days: 30 },
 };
 
 const saved: Note[] = [];

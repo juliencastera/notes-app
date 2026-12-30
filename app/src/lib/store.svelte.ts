@@ -9,7 +9,8 @@ import { NoteSession } from "./session.svelte";
 import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
 import { dayFrom, postponed, remindToken } from "./todos";
 import { localMinute } from "./tokens";
-import type { Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow } from "./types";
+import { type Binned, binned } from "./trash";
+import type { Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow, Trash } from "./types";
 
 export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
 
@@ -57,14 +58,16 @@ function knownProfiles(): Profile[] {
 class Store {
   phase = $state<"starting" | "welcome" | "ready">("starting");
   root = $state("");
-  view = $state<"notes" | "todos">("notes");
+  view = $state<"notes" | "todos" | "trash">("notes");
   scope = $state.raw<Scope>({ kind: "all" });
   /** Les notes de tous les profils ; `null` : pas encore chargées, on montre un squelette. */
   rows = $state.raw<NoteRow[] | null>(null);
   /** Les todos de tous les profils. */
   everyTodo = $state.raw<TodoRow[] | null>(null);
   private declared = $state.raw<Notebook[]>([]);
-  /** Dernier enregistrement de carnets lancé. */
+  /** La corbeille de tous les profils. */
+  trash = $state.raw<Trash>({ notes: [], notebooks: [], days: 30 });
+  /** Dernier geste en cours d'enregistrement. */
   private writing: Promise<void> = Promise.resolve();
   /** Dernier todo ajouté depuis la liste. */
   private adding: Promise<boolean> = Promise.resolve(true);
@@ -97,6 +100,7 @@ class Store {
   toasts = $state.raw<Toast[]>([]);
 
   private sessions = new SvelteMap<string, NoteSession>();
+  /** Copies de conflit en train d'être retirées. */
   private removing = new Set<string>();
   /** Note ouverte dans chaque profil quitté. */
   private places = new Map<string, string | null>();
@@ -146,6 +150,12 @@ class Store {
     return sortNotebooks([...known, ...[...named].map((slug) => ({ slug, title: slug, profile, ...look }))]);
   });
 
+  /** La corbeille du profil à l'écran. */
+  bins = $derived.by(() => {
+    const mine = ({ profile }: { profile: string }) => profile === this.profile.slug;
+    return binned(this.trash.notes.filter(mine), this.trash.notebooks.filter(mine));
+  });
+
   conflicts = $derived(this.notes?.filter((note) => note.conflict_of) ?? []);
 
   openTodos = $derived(this.todos?.filter((todo) => !todo.done).length ?? 0);
@@ -191,9 +201,10 @@ class Store {
       await writing;
       const [library, todos] = await Promise.all([api.library(), api.todos()]);
       if (turn !== this.refreshes) return;
-      // Un carnet modifié pendant la lecture : ce qu'on vient de lire est déjà dépassé.
-      if (writing === this.writing) this.declared = library.notebooks;
-      else this.refreshSoon();
+      // Un geste pendant la lecture : ce qu'on vient de lire est déjà dépassé.
+      if (writing !== this.writing) return this.refreshSoon();
+      this.declared = library.notebooks;
+      this.trash = library.trash;
       this.cards = library.profiles;
       this.problems = library.problems;
       this.everyTodo = todos;
@@ -370,12 +381,32 @@ class Store {
   }
 
   select(id: string, line: number | null = null): void {
+    const lost = this.trash.notes.find((note) => note.id === id);
+    if (lost) return this.inTrash(lost);
     // Un lien, un conflit ou une annulation peut mener à un autre profil.
     const owner = this.rows?.find((note) => note.id === id)?.profile;
     if (owner && owner !== this.profile.slug) this.enterProfile(owner);
     this.view = "notes";
     this.reveal = line;
     if (this.selectedId !== id || !this.session) this.open(id);
+  }
+
+  /** Un lien, ou un autre PC, mène à une note supprimée. */
+  private inTrash({ id, title }: { id: string; title: string }): void {
+    this.say(`« ${title} » est dans la corbeille`, "info", {
+      label: "Restaurer",
+      run: () => void this.restoreNotes([id], id),
+    });
+  }
+
+  /** La note ouverte vient d'être supprimée ailleurs. */
+  private leave({ meta }: Note): void {
+    this.sessions.delete(meta.id);
+    if (this.selectedId !== meta.id) return;
+    this.selectedId = null;
+    this.session = null;
+    this.inTrash(meta);
+    this.refreshSoon();
   }
 
   compare(copyId: string): void {
@@ -394,8 +425,12 @@ class Store {
   /** Lit la note, ou vérifie que celle déjà en mémoire est à jour. */
   async load(id: string): Promise<void> {
     if (this.sessions.get(id)?.dirty) return;
+    const { writing } = this;
     try {
+      await writing;
       const note = await api.readNote(id);
+      if (writing !== this.writing) return this.load(id);
+      if (note.meta.deleted) return this.leave(note);
       const known = this.sessions.get(id);
       if (known) known.adopt(note);
       else this.sessions.set(id, new NoteSession(note, note, this.hooks));
@@ -442,45 +477,115 @@ class Store {
     return session.id;
   }
 
+  /** À la corbeille. Annulable. */
   async remove(id: string): Promise<void> {
-    const rows = this.rows ?? [];
-    const row = rows.find((note) => note.id === id);
-    if (!row || this.removing.has(id)) return;
+    const row = this.rows?.find((note) => note.id === id);
+    if (!row) return;
     const list = this.visible ?? [];
     const position = list.findIndex((note) => note.id === id);
     const neighbour = list[position + 1] ?? list[position - 1];
-
-    this.removing.add(id);
-    this.rows = rows.filter((note) => note.id !== id);
+    this.bin([row]);
     if (this.selectedId === id) {
       this.selectedId = null;
       this.session = null;
       if (neighbour) this.select(neighbour.id);
     }
-    const session = this.sessions.get(id);
-    try {
-      // D'abord les dernières frappes, pour qu'« Annuler » rende bien tout.
-      await session?.flush();
-      session?.discard();
-      const note = await api.removeNote(id);
-      this.sessions.delete(id);
-      this.touched();
-      this.say(`« ${row.title} » supprimée`, "info", { label: "Annuler", run: () => void this.restore(note) });
-      this.refreshSoon();
-    } catch (error) {
-      this.rows = sortRows([...(this.rows ?? []), row]);
-      this.fail("Suppression impossible", error);
-    } finally {
-      this.removing.delete(id);
-    }
+    const done = await this.write(async () => {
+      // D'abord les dernières frappes, pour que la corbeille rende bien tout.
+      await this.forget([id]);
+      await api.trashNote(id);
+    }, "Suppression impossible");
+    if (!done) return;
+    this.refreshSoon();
+    this.say(`« ${row.title} » est dans la corbeille`, "info", {
+      label: "Annuler",
+      run: () => void this.restoreNotes([id], id),
+    });
   }
 
-  private async restore(note: Note): Promise<void> {
-    const session = new NoteSession(note, null, this.hooks);
-    this.sessions.set(note.meta.id, session);
-    session.touch();
-    this.select(note.meta.id);
-    await session.flush();
+  /** Enregistre ces notes, puis cesse de les suivre : plus rien ne les réécrira. */
+  private async forget(ids: string[]): Promise<void> {
+    await Promise.all(
+      ids.map(async (id) => {
+        const session = this.sessions.get(id);
+        await session?.flush();
+        session?.discard();
+        this.sessions.delete(id);
+      }),
+    );
+  }
+
+  /** Les montre dans la corbeille, sans attendre le disque. */
+  private bin(notes: NoteRow[], notebooks: Notebook[] = []): void {
+    const deleted = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    const mark = <T,>(items: T[]) => items.map((item) => ({ ...item, deleted }));
+    const ids = new Set(notes.map(({ id }) => id));
+    const slugs = new Set(notebooks.map(({ slug }) => slug));
+    this.rows = this.rows?.filter(({ id }) => !ids.has(id)) ?? null;
+    this.declared = this.declared.filter(({ slug }) => !slugs.has(slug));
+    this.trash = {
+      ...this.trash,
+      notes: [...mark(notes), ...this.trash.notes],
+      notebooks: [...mark(notebooks), ...this.trash.notebooks],
+    };
+  }
+
+  /** L'inverse de `bin`. */
+  private unbin(ids: Set<string>, slugs: Set<string>): void {
+    const { notes, notebooks } = this.trash;
+    const back = notebooks.filter(({ slug }) => slugs.has(slug)).map((notebook) => ({ ...notebook, deleted: null }));
+    this.declared = [...this.declared, ...back];
+    const known = new Set(this.declared.map(({ slug }) => slug));
+    const live = notes
+      .filter(({ id }) => ids.has(id))
+      .map((note) => ({ ...note, deleted: null, notebook: note.notebook && known.has(note.notebook) ? note.notebook : null }));
+    this.rows = sortRows([...(this.rows ?? []), ...live]);
+    this.drop(ids, slugs);
+  }
+
+  private drop(ids: Set<string>, slugs: Set<string>): void {
+    const { notes, notebooks } = this.trash;
+    this.trash = {
+      ...this.trash,
+      notes: notes.filter(({ id }) => !ids.has(id)),
+      notebooks: notebooks.filter(({ slug }) => !slugs.has(slug)),
+    };
+  }
+
+  /** `open` : celle à ouvrir ensuite. */
+  async restoreNotes(ids: string[], open?: string): Promise<void> {
+    const wanted = new Set(ids);
+    const slugs = this.trash.notes.flatMap(({ id, notebook }) => (wanted.has(id) && notebook) || []);
+    this.unbin(wanted, new Set(slugs));
+    const done = this.write(() => api.restoreNotes(ids), "Restauration impossible");
+    if (open) this.select(open);
+    if (await done) this.refreshSoon();
+  }
+
+  /** `notes` : celles qui reviennent dans le carnet. */
+  async restoreNotebook(slug: string, notes: string[]): Promise<void> {
+    const ids = new Set(notes);
+    this.unbin(ids, new Set([slug]));
+    this.rows = this.rows?.map((note) => (ids.has(note.id) && !note.notebook ? { ...note, notebook: slug } : note)) ?? null;
+    const done = await this.write(async () => {
+      await Promise.all(notes.map((id) => this.sessions.get(id)?.flush()));
+      await api.restoreNotebook(slug, notes);
+    }, "Carnet non rétabli");
+    if (done) await this.reload();
+  }
+
+  /** Pour de bon : à confirmer avant. */
+  async erase(lines: Binned[]): Promise<void> {
+    const notes = lines.flatMap((line) => line.notes.map(({ id }) => id));
+    const notebooks = lines.flatMap(({ notebook }) => notebook?.slug ?? []);
+    this.drop(new Set(notes), new Set(notebooks));
+    if (await this.write(() => api.erase(notes, notebooks), "Suppression impossible")) this.refreshSoon();
+  }
+
+  /** Pour tous les PC. */
+  setTrashDays(days: number): void {
+    this.trash = { ...this.trash, days };
+    void this.write(() => api.setTrashDays(days), "Réglage non enregistré");
   }
 
   toggleTodo(todo: TodoRow): Promise<boolean> {
@@ -627,21 +732,30 @@ class Store {
     }
   }
 
-  /** Icône, couleur, épingle ou rang : visible tout de suite, enregistré ensuite, dans l'ordre des gestes. */
+  /** Icône, couleur, épingle ou rang : visible tout de suite, enregistré ensuite. */
   editNotebooks(edits: [string, NotebookEdit][]): void {
     if (!edits.length) return;
     this.declared = this.declared.map((notebook) =>
       edits.reduce((known, [slug, edit]) => (slug === known.slug ? { ...known, ...edit } : known), notebook),
     );
-    this.writing = this.writing
-      .then(() => api.editNotebooks(edits))
-      .then(
-        () => this.touched(),
-        (error: unknown) => {
-          this.fail("Carnet non modifié", error);
-          this.refreshSoon();
-        },
-      );
+    void this.write(() => api.editNotebooks(edits), "Carnet non modifié");
+  }
+
+  /** Un geste déjà à l'écran, enregistré dans l'ordre. Rend `false` si le disque l'a refusé : on relit alors tout. */
+  private write(job: () => Promise<unknown>, failure: string): Promise<boolean> {
+    const done = this.writing.then(job).then(
+      () => {
+        this.touched();
+        return true;
+      },
+      (error: unknown) => {
+        this.fail(failure, error);
+        this.refreshSoon();
+        return false;
+      },
+    );
+    this.writing = done.then(() => {});
+    return done;
   }
 
   /** Le met à la place `to` parmi ses semblables. Rend `false` s'il y est déjà. */
@@ -651,34 +765,32 @@ class Store {
     return edits.length > 0;
   }
 
-  /** Ses notes restent, sans carnet. Annulable. */
-  async removeNotebook(slug: string): Promise<void> {
-    const ids = (this.rows ?? []).filter((note) => note.notebook === slug).map((note) => note.id);
-    try {
-      if (!(await this.flushAll())) throw new Error("une note n'est pas enregistrée");
-      const notebook = await api.removeNotebook(slug, ids);
-      if (this.scope.kind === "notebook" && this.scope.value === slug) this.scope = { kind: "all" };
-      await this.changedOnDisk();
-      this.say(`Carnet « ${notebook.title} » supprimé, ses notes sont gardées`, "info", {
-        label: "Annuler",
-        run: async () => {
-          try {
-            await this.flushAll();
-            await api.restoreNotebook(notebook, ids);
-            await this.changedOnDisk();
-          } catch (error) {
-            this.fail("Carnet non rétabli", error);
-          }
-        },
-      });
-    } catch (error) {
-      this.fail("Carnet non supprimé", error);
+  /** À la corbeille, avec ses notes ; `keep` : elles restent, sans carnet. Annulable. */
+  async removeNotebook(slug: string, keep: boolean): Promise<void> {
+    const notebook = this.declared.find((candidate) => candidate.slug === slug);
+    if (!notebook) return;
+    const mine = (this.rows ?? []).filter((note) => note.notebook === slug);
+    const ids = mine.map(({ id }) => id);
+    this.bin(keep ? [] : mine, [notebook]);
+    if (keep) this.rows = this.rows?.map((note) => (note.notebook === slug ? { ...note, notebook: null } : note)) ?? null;
+    if (this.scope.kind === "notebook" && this.scope.value === slug) this.scope = { kind: "all" };
+    if (!keep && this.selectedId && ids.includes(this.selectedId)) {
+      this.selectedId = null;
+      this.session = null;
+      if (this.notes?.[0]) this.open(this.notes[0].id);
     }
-  }
-
-  private async changedOnDisk(): Promise<void> {
-    this.touched();
+    const done = await this.write(async () => {
+      if (keep) await Promise.all(ids.map((id) => this.sessions.get(id)?.flush()));
+      else await this.forget(ids);
+      await api.trashNotebook(slug, ids, keep);
+    }, "Carnet non supprimé");
+    if (!done) return;
     await this.reload();
+    const notes = keep || !ids.length ? "" : ids.length > 1 ? ` avec ses ${ids.length} notes` : " avec sa note";
+    this.say(`Carnet « ${notebook.title} » dans la corbeille${notes}`, "info", {
+      label: "Annuler",
+      run: () => void this.restoreNotebook(slug, ids),
+    });
   }
 
   async createNotebook(title: string): Promise<string | null> {
@@ -794,20 +906,17 @@ class Store {
       const saved = await session.flush();
       if (!saved || session.id !== id) return;
       this.sessions.get(copy.meta.id)?.discard();
-      await api.removeNote(copy.meta.id);
       this.sessions.delete(copy.meta.id);
-      this.touched();
+      if (!(await this.write(() => api.trashNote(copy.meta.id), "La copie n'a pas pu être retirée"))) return;
       this.say("Les deux versions sont réunies", "info", {
         label: "Annuler",
         run: () => {
           const current = this.sessions.get(id) ?? session;
           this.sessions.set(id, current);
           current.replace(original);
-          void this.restore(copy);
+          void this.restoreNotes([copy.meta.id], copy.meta.id);
         },
       });
-    } catch (error) {
-      this.fail("La copie n'a pas pu être retirée", error);
     } finally {
       this.removing.delete(copy.meta.id);
       this.refreshSoon();
@@ -885,8 +994,9 @@ class Store {
       const rest = (this.rows ?? []).filter((note) => note.id !== session.id);
       this.rows = [this.rowOf(session), ...rest];
     },
-    saved: () => {
+    saved: (session: NoteSession) => {
       this.touched();
+      if (session.draft.meta.deleted) return this.leave(session.draft);
       this.refreshSoon();
     },
     conflicted: (session: NoteSession, previousId: string) => {

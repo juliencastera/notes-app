@@ -48,6 +48,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 - **Todos** : ce qui est fini aujourd'hui reste sous la liste, et l'onglet « Terminés » garde l'historique par jour. Le
   champ du haut ajoute à la note « À trier » du profil. Cocher un todo répété écrit le suivant ; coché en retard, il
   saute les jours manqués.
+- **Corbeille** : notes et carnets supprimés y attendent, sur tous les PC. Un carnet part avec ses notes, ou sans elles. Le
+  ménage se fait après 30 jours ; la durée se change dans la corbeille ou les réglages, et vaut pour tous les PC.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
@@ -63,7 +65,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+N | Nouvelle note |
 | Ctrl+K | Aller à une note ou une commande |
 | Ctrl+F | Rechercher |
-| Ctrl+1, Ctrl+2 | Notes, todos |
+| Ctrl+1, Ctrl+2, Ctrl+3 | Notes, todos, corbeille |
 | Ctrl+E | Passer du texte au Markdown |
 | Ctrl+T | Transformer la ligne en todo |
 | Ctrl+R | Échéance, rappel, priorité |
@@ -73,7 +75,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+S | Synchroniser |
 | Ctrl+Maj+P | Profil suivant |
 | Ctrl+Maj+B, Ctrl+Maj+L | Carnets, thème |
-| Ctrl+, | Réglages : profils, serveur, version |
+| Ctrl+, | Réglages : profils, corbeille, serveur, version |
 | Flèches, Entrée, Suppr | Dans la liste : parcourir, écrire, supprimer (annulable) |
 
 ## CLI

@@ -2,6 +2,15 @@ import type { Action, NoteEditor, TableState } from "./editor/types";
 
 export type Mode = "rich" | "source";
 
+/** Une question avant un geste qu'on ne peut pas annuler. */
+export interface Question {
+  title: string;
+  text: string;
+  /** Le bouton qui le fait. */
+  action: string;
+  run: () => void;
+}
+
 /** Ce qui ne concerne que l'affichage. */
 class Ui {
   sidebar = $state(true);
@@ -17,6 +26,7 @@ class Ui {
   /** Le tableau où l'on écrit, en texte riche. */
   table = $state.raw<TableState | null>(null);
   joplin = $state(false);
+  question = $state.raw<Question | null>(null);
   /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */
   settings = $state<"closed" | "open" | "new-profile">("closed");
   closeAnyway = false;

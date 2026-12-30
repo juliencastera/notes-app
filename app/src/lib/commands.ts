@@ -30,6 +30,7 @@ export const commands: Command[] = [
   { label: "Aller à une note ou une commande", keys: "Ctrl+K", key: "k", run: () => (ui.palette = "open") },
   { label: "Voir les notes", keys: "Ctrl+1", key: "1", run: () => (store.view = "notes") },
   { label: "Voir les todos", keys: "Ctrl+2", key: "2", run: () => (store.view = "todos") },
+  { label: "Voir la corbeille", keys: "Ctrl+3", key: "3", run: () => (store.view = "trash") },
   { label: "Synchroniser", keys: "Ctrl+S", key: "s", run: () => void store.syncNow() },
   {
     label: "Passer du texte au Markdown",

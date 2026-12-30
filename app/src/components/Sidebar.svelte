@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CloudOff, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Sun } from "@lucide/svelte";
+  import { CloudOff, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Sun, Trash2 } from "@lucide/svelte";
 
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
@@ -284,6 +284,15 @@
     {/if}
   </div>
 
+  <ul class="bin">
+    <li>
+      <button aria-current={store.view === "trash" || undefined} onclick={() => (store.view = "trash")}>
+        <Trash2 size={16} /><span>Corbeille</span>
+        <small>{store.bins.length || ""}</small>
+      </button>
+    </li>
+  </ul>
+
   <footer>
     <button
       class={["button", { failed: store.sync.error }]}
@@ -325,6 +334,10 @@
 
   ul {
     list-style: none;
+  }
+
+  .bin {
+    padding: 0.3rem 0.6rem;
   }
 
   .notebooks {

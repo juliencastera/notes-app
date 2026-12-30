@@ -7,6 +7,7 @@ export interface Meta {
   created: string;
   updated: string;
   conflict_of?: string | null;
+  deleted?: string | null;
   [extra: string]: unknown;
 }
 
@@ -24,6 +25,8 @@ export interface NoteRow {
   conflict_of: string | null;
   tags: string[];
   excerpt: string;
+  /** Dans la corbeille depuis cette date. */
+  deleted?: string | null;
 }
 
 export interface Notebook {
@@ -35,6 +38,8 @@ export interface Notebook {
   color: string | null;
   pinned: boolean;
   order: number;
+  /** Dans la corbeille depuis cette date. */
+  deleted?: string | null;
 }
 
 /** Ce qu'on change à un carnet sans le renommer. */
@@ -59,6 +64,14 @@ export interface Library {
   notebooks: Notebook[];
   profiles: Profile[];
   problems: string[];
+  trash: Trash;
+}
+
+export interface Trash {
+  notes: NoteRow[];
+  notebooks: Notebook[];
+  /** Durée de garde, pour tous les PC ; 0 : pas de ménage. */
+  days: number;
 }
 
 export interface Hit {

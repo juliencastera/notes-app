@@ -44,6 +44,7 @@ import { LOST, peersOf } from "./notebooks";
 import { store } from "./store.svelte";
 import { formatDue, REPEATS } from "./tokens";
 import type { TodoRow } from "./types";
+import { type Binned, GONE, tally } from "./trash";
 import { ui } from "./ui.svelte";
 import { laterChoices, soonChoices } from "./when";
 
@@ -113,6 +114,8 @@ export function notebookMenu(slug: string, { rename, look, move }: NotebookActio
   const { pinned, order } = notebook;
   const peers = peersOf(store.notebooks, slug);
   const at = peers.indexOf(notebook);
+  const count = store.notes?.filter((note) => note.notebook === slug).length ?? 0;
+  const away = { label: "Supprimer le carnet", icon: Trash2 };
   return [
     {
       label: "Nouvelle note dans ce carnet",
@@ -135,11 +138,46 @@ export function notebookMenu(slug: string, { rename, look, move }: NotebookActio
       { label: "Renommer", icon: Pencil, run: rename },
       { label: "Monter", icon: ArrowUp, hint: "Alt+↑", disabled: at === 0, run: () => move(-1) },
       { label: "Descendre", icon: ArrowDown, hint: "Alt+↓", disabled: at === peers.length - 1, run: () => move(1) },
+      "line",
+      count
+        ? {
+            ...away,
+            items: (): Entry[] => [
+              { label: count > 1 ? `Avec ses ${count} notes` : "Avec sa note", run: () => void store.removeNotebook(slug, false) },
+              { label: "Garder ses notes, sans carnet", run: () => void store.removeNotebook(slug, true) },
+              { note: "Tout se restaure depuis la corbeille." },
+            ],
+          }
+        : { ...away, run: () => void store.removeNotebook(slug, false) },
     ),
-    "line",
-    { label: "Supprimer le carnet", icon: Trash2, run: () => void store.removeNotebook(slug) },
-    { note: "Ses notes sont gardées, sans carnet." },
   ];
+}
+
+export function trashMenu(line: Binned): Entry[] {
+  return [
+    { label: "Restaurer", icon: Undo2, run: () => restore(line) },
+    "line",
+    { label: "Supprimer définitivement", icon: Trash2, run: () => askErase([line]) },
+  ];
+}
+
+export function restore({ notebook, notes }: Binned): void {
+  const ids = notes.map(({ id }) => id);
+  if (notebook) void store.restoreNotebook(notebook.slug, ids);
+  else void store.restoreNotes(ids);
+}
+
+export function askErase(lines: Binned[]): void {
+  const notebooks = lines.filter(({ notebook }) => notebook).length;
+  const notes = lines.reduce((sum, line) => sum + line.notes.length, 0);
+  const [only] = lines;
+  const name = only?.notebook?.title ?? only?.notes[0]?.title;
+  ui.question = {
+    title: lines.length === 1 ? `Supprimer « ${name} » définitivement ?` : "Vider la corbeille ?",
+    text: `${tally(notebooks, notes)}, sur tous tes PC. ${GONE}`,
+    action: "Supprimer définitivement",
+    run: () => void store.erase(lines),
+  };
 }
 
 export function tagMenu(tag: string): Entry[] {

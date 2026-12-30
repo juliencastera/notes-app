@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
 
   import Compare from "./components/Compare.svelte";
+  import Confirm from "./components/Confirm.svelte";
   import Joplin from "./components/Joplin.svelte";
   import Menu from "./components/Menu.svelte";
   import NoteList from "./components/NoteList.svelte";
@@ -12,6 +13,7 @@
   import Sidebar from "./components/Sidebar.svelte";
   import Toasts from "./components/Toasts.svelte";
   import Todos from "./components/Todos.svelte";
+  import Trash from "./components/Trash.svelte";
   import Welcome from "./components/Welcome.svelte";
   import { commands, matches } from "./lib/commands";
   import { menu } from "./lib/menu.svelte";
@@ -81,10 +83,12 @@
 {#if store.phase === "welcome"}
   <Welcome />
 {:else}
-  <div class={["app", { "no-side": !ui.sidebar, wide: store.view === "todos" }]}>
+  <div class={["app", { "no-side": !ui.sidebar, wide: store.view !== "notes" }]}>
     <Sidebar />
     {#if store.view === "todos"}
       {#key store.profile.slug}<Todos />{/key}
+    {:else if store.view === "trash"}
+      {#key store.profile.slug}<Trash />{/key}
     {:else}
       <NoteList />
       {#if store.comparing}
@@ -97,6 +101,7 @@
   <Palette />
   <Joplin />
   <Settings />
+  {#if ui.question}<Confirm question={ui.question} />{/if}
 {/if}
 {#if menu.current}{#key menu.current}<Menu opened={menu.current} />{/key}{/if}
 <Toasts />
