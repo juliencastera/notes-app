@@ -1,0 +1,27 @@
+[package]
+name = "notes-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum = "0.8"
+chrono.workspace = true
+futures-util = { version = "0.3", default-features = false }
+hmac = "0.12"
+jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
+notes-core.workspace = true
+reqwest = { workspace = true, features = ["form", "json", "query"] }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+
+[dev-dependencies]
+aws-lc-rs = "1"
+base64 = "0.22"
+tempfile.workspace = true

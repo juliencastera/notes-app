@@ -73,3 +73,46 @@ impl Mirror {
         command
     }
 }
+
+/// `compte/depot`, tel que GitHub le nomme, quelle que soit l'écriture de l'adresse.
+pub fn repository(url: &str) -> Option<String> {
+    let url = url.trim().trim_end_matches('/');
+    let url = url
+        .strip_suffix(".git")
+        .unwrap_or(url)
+        .to_lowercase()
+        .replace('\\', "/");
+    if url.is_empty() {
+        return None;
+    }
+    let path = if let Some((_, rest)) = url.split_once("://") {
+        rest.split_once('/')?.1
+    } else if let Some((host, path)) = url.split_once(':').filter(|(host, _)| host.len() > 1) {
+        // `git@github.com:compte/depot`, à ne pas confondre avec `c:/depots/notes`.
+        debug_assert!(!host.contains('/'));
+        path
+    } else {
+        &url
+    };
+    Some(path.trim_matches('/').to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn meme_depot_sous_toutes_ses_ecritures() {
+        for url in [
+            "https://github.com/Moi/Notes-Pro",
+            "https://github.com/moi/notes-pro.git",
+            "https://github.com/moi/notes-pro/",
+            "git@github.com:moi/notes-pro.git",
+            "ssh://git@github.com/moi/notes-pro.git",
+        ] {
+            assert_eq!(repository(url).as_deref(), Some("moi/notes-pro"), "{url}");
+        }
+        assert_eq!(repository("C:\\depots\\n.git").as_deref(), Some("c:/depots/n"));
+        assert_eq!(repository(" "), None);
+    }
+}
