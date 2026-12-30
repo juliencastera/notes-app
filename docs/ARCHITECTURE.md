@@ -81,6 +81,24 @@ corpus d'allers-retours.
   attend.
 - La liste ne dessine que les lignes visibles.
 
+## Synchro automatique
+
+- `autosync.ts` décide du moment : 10 s après la dernière modification et au plus une minute si on écrit sans s'arrêter,
+  chaque minute au premier plan, toutes les 5 min sinon. Hors ligne, les essais s'espacent jusqu'à 5 min.
+- Elle ne montre jamais de fenêtre de connexion : si GitHub la demande, l'indicateur passe à « Non synchronisé » et c'est
+  Ctrl+S qui l'ouvre.
+- Un changement reçu pendant qu'on lit ou qu'on écrit ne déplace ni le curseur ni la page (`carry` dans `diff.ts`).
+- À la fermeture, la fenêtre disparaît aussitôt et l'envoi se termine derrière elle, 15 s au plus. S'il échoue, tout est
+  commité sur le PC et partira au prochain lancement.
+- Un `index.lock` laissé par une coupure de courant est levé au bout de 5 min.
+
+## Import Joplin
+
+Lu directement dans la base SQLite de Joplin, en lecture seule. L'identifiant de chaque note se déduit de celui de
+Joplin : relancer l'import, même depuis un autre PC, n'écrase rien et ne crée aucun doublon. Une note importée puis
+supprimée ici revient en revanche si on relance l'import. Les sous-carnets deviennent « Parent / Enfant ». Ne sont pas
+repris : la corbeille, les copies de conflit de Joplin et les notes encore chiffrées, ces dernières étant signalées.
+
 ## Serveur et rappels (phase 3)
 
 - **Réveil** : webhook GitHub signé (HMAC), et interrogation toutes les 5 min si un webhook se perd. Les PC gardent une
@@ -113,6 +131,6 @@ OAuth à renouveler, notifications Google à réabonner, et une nouvelle source 
 | Phase | Contenu | Terminé quand |
 |---|---|---|
 | **1. MVP** | *Fait, à éprouver au quotidien.* App Tauri : liste, éditeur double mode, recherche, vue todos, thèmes, raccourcis, pièces jointes | Tu y écris tes notes tous les jours, et le corpus d'allers-retours passe |
-| **2. CLI et conflits** | *Cœur fait.* Reste : synchro automatique, écran de comparaison des conflits, import Joplin | Deux PC utilisés une semaine sans intervention |
+| **2. CLI et conflits** | *Fait, à éprouver au quotidien.* Synchro automatique, écran de comparaison des conflits, import Joplin | Deux PC utilisés une semaine sans intervention |
 | **3. NAS et Telegram** | `notes-server`, script de déploiement, webhook, rappels | Un rappel arrive à l'heure, et une seule fois, même après un redémarrage |
-| **4. Finition** | Installeur et mises à jour, essai Google Agenda en sens unique | Décision prise sur l'agenda |
+| **4. Finition** | *Installeurs faits (release-please).* Reste : mise à jour depuis l'app, essai Google Agenda en sens unique | Décision prise sur l'agenda |

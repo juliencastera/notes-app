@@ -25,6 +25,7 @@ Exemple complet, vérifié par les tests : [exemple-note.md](exemple-note.md).
 | `notebook` | non | slug d'un fichier de `notebooks/` |
 | `tags` | non | liste |
 | `conflict_of` | non | sur une copie de conflit : `id` de l'original |
+| `source_url` | non | page d'origine d'une note importée de Joplin |
 
 Les clés inconnues sont conservées. Une valeur numérique doit être citée (`title: "2027"`).
 
