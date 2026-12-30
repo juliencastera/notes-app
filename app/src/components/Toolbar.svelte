@@ -18,7 +18,7 @@
   import { type Action, INLINE } from "../lib/editor/types";
   import { ui } from "../lib/ui.svelte";
   import Reminder from "./Reminder.svelte";
-import TablePicker from "./TablePicker.svelte";
+  import TablePicker from "./TablePicker.svelte";
 
   let { disabled, pickImages }: { disabled: boolean; pickImages: (files: File[]) => void } = $props();
   let picker = $state<HTMLInputElement>();

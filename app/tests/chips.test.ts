@@ -143,3 +143,11 @@ test("copier puis coller garde l'échéance et le rappel", () => {
   keepReminder(editor);
   expect(markdown().match(/- \[ \] (fin )?Test due:2026-12-30T22:45 remind:-0m/g)).toHaveLength(3);
 });
+
+test("une adresse tapée devient un lien, un nom de fichier non", () => {
+  const markdown = open("Voir");
+  editor.commands.setTextSelection(5);
+  type(" https://exemple.fr/a et notes.md ou exemple.fr ");
+  expect([...editor.view.dom.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["https://exemple.fr/a"]);
+  expect(markdown()).toBe("Voir https://exemple.fr/a et notes.md ou exemple.fr");
+});

@@ -36,7 +36,8 @@ export const commands: Command[] = [
     label: "Passer du texte au Markdown",
     keys: "Ctrl+E",
     key: "e",
-    run: () => ui.setMode(ui.mode === "rich" ? "source" : "rich"),
+    // Sans note sous les yeux, rien ne montrerait que le mode a changé.
+    run: () => ui.editor && ui.setMode(ui.mode === "rich" ? "source" : "rich"),
   },
   {
     label: "Voir les conflits",

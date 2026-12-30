@@ -49,9 +49,10 @@
     } else if (event.key === "Enter") {
       event.preventDefault();
       ui.editor?.focus();
-    } else if (event.key === "Delete" && store.selectedId) {
+    } else if (event.key === "Delete" && index >= 0) {
+      // La note ouverte peut venir d'ailleurs : on ne supprime que ce que la liste montre.
       event.preventDefault();
-      void store.remove(store.selectedId);
+      void store.remove(rows[index]!.id);
     }
   }
 
@@ -192,7 +193,7 @@
             </p>
             <small>
               <time datetime={note.updated}>{shortDate(note.updated)}</time>
-              {#if note.notebook && store.scope.kind !== "notebook"}<span>{names.get(note.notebook) ?? note.notebook}</span>{/if}
+              {#if note.notebook && (store.query || store.scope.kind !== "notebook")}<span>{names.get(note.notebook) ?? note.notebook}</span>{/if}
               {#if note.conflict_of}<span class="conflict">Copie de conflit</span>{/if}
             </small>
           </div>

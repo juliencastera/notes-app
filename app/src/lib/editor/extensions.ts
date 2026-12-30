@@ -34,7 +34,8 @@ const RawBlock = Node.create({
       const area = document.createElement("textarea");
       area.spellcheck = false;
       area.setAttribute("aria-label", "Bloc Markdown");
-      area.title = "Ce bloc n'existe pas en texte riche : il se modifie en Markdown";
+      area.readOnly = !editor.isEditable;
+      if (editor.isEditable) area.title = "Ce bloc n'existe pas en texte riche : il se modifie en Markdown";
       area.value = node.attrs.source;
       const fit = () => (area.rows = area.value.split("\n").length);
       fit();
@@ -70,7 +71,11 @@ export interface RichOptions {
 export function richExtensions({ resolveImage = (src) => src }: RichOptions = {}): Extensions {
   return [
     // Pas de souligné : le Markdown ne sait pas l'écrire.
-    StarterKit.configure({ underline: false, link: { openOnClick: false, autolink: false } }),
+    // Une adresse tapée devient un lien ; `notes.md` ou `exemple.fr`, non.
+    StarterKit.configure({
+      underline: false,
+      link: { openOnClick: false, autolink: true, shouldAutoLink: (url) => /^(https?:\/\/|www\.)/i.test(url) },
+    }),
     TaskList,
     TaskItem.configure({
       nested: true,

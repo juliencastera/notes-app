@@ -295,14 +295,14 @@
 
   <footer>
     <button
-      class={["button", { failed: store.sync.error }]}
+      class={["button", "sync", { failed: store.sync.error }]}
       title="{sync.detail && `${sync.detail}\n`}Synchroniser maintenant : Ctrl+S"
       onclick={() => store.syncNow()}
     >
       <span class={["spin", { on: store.sync.running }]}>
         {#if store.sync.error && !store.sync.running}<CloudOff size={15} />{:else}<RefreshCw size={15} />{/if}
       </span>
-      {sync.label}
+      <span class="label">{sync.label}</span>
     </button>
     <button class="button icon" title="Thème clair ou sombre (Ctrl+Maj+L)" aria-label="Changer de thème" onclick={toggleTheme}>
       <span class="sun"><Sun size={16} /></span><span class="moon"><Moon size={16} /></span>
@@ -456,6 +456,16 @@
     & span {
       flex: none;
       display: grid;
+    }
+    /* Dans une fenêtre étroite, c'est le texte qui se coupe, jamais le bouton d'à côté. */
+    & .sync {
+      min-width: 0;
+    }
+    & .label {
+      display: block;
+      flex: 0 1 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 
