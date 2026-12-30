@@ -23,7 +23,7 @@
     ["-15m", "15 min"],
     ["-30m", "30 min"],
     ["-1h", "1 h"],
-    ["-1d", "1 jour"],
+    ["-1d", "1 j"],
   ];
   // Un délai écrit à la main, ou par une ancienne version, reste proposé.
   if (!choices.some(([value]) => value === delay)) {
@@ -157,7 +157,7 @@
 <style>
   form {
     z-index: 20;
-    width: 21.5rem;
+    width: 23.5rem;
     padding: 0.6rem;
   }
 
