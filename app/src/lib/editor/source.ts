@@ -7,6 +7,7 @@ import { tags } from "@lezer/highlight";
 
 import { readTokens, replaceTokens } from "../tokens";
 import { blankTable } from "./table";
+import { tickedByHand } from "./ticking";
 import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 
 const highlight = HighlightStyle.define([
@@ -71,6 +72,7 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
     parent: host,
     doc: body.replace(/^\n+/, ""),
     extensions: [
+      tickedByHand,
       history(),
       drawSelection(),
       EditorView.lineWrapping,

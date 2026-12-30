@@ -185,12 +185,16 @@ export function tokenChips(editTokens: () => void): Extension {
                   const at = base + chip.from;
                   const chosen = !selection.empty && selection.from <= at && selection.to >= base + chip.to;
                   const draw = () => {
-                    const button = document.createElement("button");
-                    button.type = "button";
-                    button.className = `chip chip-${chip.kind}${chosen ? " chosen" : ""}`;
-                    button.textContent = tokenLabel(chip);
-                    button.dataset.at = String(at);
-                    return button;
+                    // La date de fin se note toute seule : rien à régler en cliquant.
+                    const set = chip.kind !== "done";
+                    const pill = document.createElement(set ? "button" : "span");
+                    pill.className = `chip chip-${chip.kind}${chosen ? " chosen" : ""}`;
+                    pill.textContent = tokenLabel(chip);
+                    if (set) {
+                      pill.setAttribute("type", "button");
+                      pill.dataset.at = String(at);
+                    }
+                    return pill;
                   };
                   decorations.push(
                     Decoration.widget(at, draw, { key: `${chip.kind}:${chip.value}:${at}:${chosen}`, side: -1 }),

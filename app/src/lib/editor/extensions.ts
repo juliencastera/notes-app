@@ -74,7 +74,7 @@ export function richExtensions({ resolveImage = (src) => src }: RichOptions = {}
     TaskList,
     TaskItem.configure({
       nested: true,
-      a11y: { checkboxLabel: ({ firstChild }) => `Terminé : ${withoutTokens(firstChild?.textContent ?? "")}` },
+      a11y: { checkboxLabel: ({ firstChild }) => `Terminé : ${withoutTokens(firstChild?.textContent ?? "", ["tag"])}` },
     }),
     ...tableExtensions,
     Image.extend({

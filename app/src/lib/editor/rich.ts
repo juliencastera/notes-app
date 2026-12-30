@@ -4,6 +4,7 @@ import { TextSelection } from "@tiptap/pm/state";
 
 import { readTokens, staleRanges, writeTokens } from "../tokens";
 import { FILLER, keepReminder, tokenChips } from "./chips";
+import { ticking } from "./ticking";
 import { richExtensions } from "./extensions";
 import { LosslessDocument } from "./lossless";
 import { editTable, insertTable, tableState } from "./table";
@@ -30,7 +31,7 @@ export function createRichEditor(
   events: EditorEvents,
   resolveImage: (src: string) => string,
 ): NoteEditor | null {
-  const extensions = [...richExtensions({ resolveImage }), tokenChips(events.editTokens)];
+  const extensions = [...richExtensions({ resolveImage }), tokenChips(events.editTokens), ticking];
   const manager = new MarkdownManager({ extensions });
   const editor = new Editor({
     element: host,

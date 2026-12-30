@@ -36,7 +36,7 @@
 
   function apply(due: string | null, alert = remind) {
     ui.reminder = false;
-    editor.setTokens({ due, remind: due ? alert : null, priority: priority || null });
+    editor.setTokens({ due, remind: due ? alert : null, priority: priority || null, every: due ? initial.every : null });
   }
 
   /** Un choix rapide donne l'heure de l'alerte elle-même, quel que soit le délai réglé plus bas. */

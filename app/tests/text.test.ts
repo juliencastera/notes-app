@@ -14,10 +14,10 @@ test("identifiants triables, au format du cœur, et liens réversibles", () => {
 
 test("remplacer l'échéance garde le texte et les tags", () => {
   const line = "Appeler p:1 due:2027-01-05 #maison remind:-1h vite";
-  expect(readTokens(line)).toEqual({ due: "2027-01-05", remind: "-1h", priority: "1" });
-  const next = replaceTokens(line, { due: "2027-02-01T09:00", remind: "-0m", priority: null });
+  expect(readTokens(line)).toEqual({ due: "2027-01-05", remind: "-1h", priority: "1", every: null });
+  const next = replaceTokens(line, { due: "2027-02-01T09:00", remind: "-0m", priority: null, every: null });
   expect(next).toBe("Appeler #maison vite due:2027-02-01T09:00 remind:-0m");
-  expect(replaceTokens(next, { due: null, remind: null, priority: null })).toBe("Appeler #maison vite");
+  expect(replaceTokens(next, { due: null, remind: null, priority: null, every: null })).toBe("Appeler #maison vite");
 });
 
 test("un jeton mal formé n'est pas reconnu, comme dans le cœur", () => {
