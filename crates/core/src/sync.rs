@@ -15,7 +15,7 @@ use serde::Serialize;
 use ulid::Ulid;
 
 use crate::edit::conflict_copy;
-use crate::git::{raced, stderr};
+use crate::git::{raced, reason, stderr};
 use crate::note::{self, Note};
 use crate::trash;
 use crate::vault::{Vault, hostname};
@@ -104,8 +104,8 @@ fn exchange(vault: &Vault, env: &[(&str, &str)], report: &mut SyncReport) -> Res
         let fetch = git.output_with(args, env)?;
         ensure!(
             fetch.status.success(),
-            "GitHub injoignable ; tes modifications sont commitées sur ce PC et partiront plus tard : {}",
-            stderr(&fetch)
+            "{}. Tes modifications sont gardées sur ce PC et partiront plus tard",
+            reason(&stderr(&fetch))
         );
 
         if git.ok(["rev-parse", "--verify", "--quiet", &upstream])? {
@@ -131,7 +131,7 @@ fn exchange(vault: &Vault, env: &[(&str, &str)], report: &mut SyncReport) -> Res
         // Toute autre erreur est définitive.
         let error = stderr(&push);
         if !raced(&error) {
-            bail!("envoi refusé : {error}");
+            bail!("envoi refusé : {}", reason(&error));
         }
         // Attente croissante et décalée d'un PC à l'autre pour ne pas se heurter en boucle.
         let jitter = Ulid::generate().random() as u64 % 150;

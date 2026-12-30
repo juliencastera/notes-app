@@ -230,7 +230,7 @@ fn hors_ligne_le_travail_reste_commite() {
     ));
     let error = sync_quietly(&lab.a).unwrap_err().to_string();
     assert!(
-        error.contains("commitées sur ce PC") && error.contains("absent.git"),
+        error.contains("gardées sur ce PC") && error.contains("aucun dépôt"),
         "{error}"
     );
     assert!(git(lab.a.root(), &["diff", "--quiet", "HEAD"]));
