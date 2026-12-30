@@ -3,7 +3,7 @@
 
   import type { NoteEditor } from "../lib/editor/types";
   import { server } from "../lib/server.svelte";
-  import { formatDue, localMinute } from "../lib/tokens";
+  import { formatDue, localMinute, tokenLabel } from "../lib/tokens";
   import { ui } from "../lib/ui.svelte";
 
   let { editor }: { editor: NoteEditor } = $props();
@@ -12,17 +12,29 @@
   const initial = editor.tokens();
   let day = $state(initial.due?.slice(0, 10) ?? "");
   let time = $state(initial.due?.slice(11) ?? "");
-  let remind = $state(initial.remind ?? "-0m");
+  const delay = initial.remind ?? "-0m";
+  let remind = $state(delay);
   let priority = $state(initial.priority ?? "");
   let panel = $state<HTMLElement>();
   let position = $state({ left: 0, top: 0 });
 
   const choices = [
-    ["-0m", "à l'heure dite"],
-    ["-10m", "10 min avant"],
-    ["-1h", "1 h avant"],
-    ["-1d", "1 jour avant"],
+    ["-0m", "À l'heure"],
+    ["-15m", "15 min"],
+    ["-30m", "30 min"],
+    ["-1h", "1 h"],
+    ["-1d", "1 jour"],
   ];
+  // Un délai écrit à la main, ou par une ancienne version, reste proposé.
+  if (!choices.some(([value]) => value === delay)) {
+    choices.push([delay, tokenLabel({ kind: "remind", value: delay }).replace(/^rappel | avant$/g, "")]);
+  }
+
+  // À la minute suivante : « dans 15 min » ne doit pas sonner au bout de 14.
+  const soon = [15, 30, 60, 120].map((minutes) => {
+    const date = new Date(Math.ceil(Date.now() / 60_000 + minutes) * 60_000);
+    return [minutes < 60 ? `${minutes} min` : `${minutes / 60} h`, localMinute(date)] as const;
+  });
 
   const presets = (() => {
     const now = new Date();
@@ -30,17 +42,19 @@
       new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour);
     const monday = ((8 - now.getDay()) % 7 || 7) as number;
     return [
-      ["Dans 1 h", new Date(now.getTime() + 3_600_000)],
       now.getHours() < 18 ? ["Ce soir", at(0, 18)] : null,
       ["Demain matin", at(1, 9)],
       ["Lundi matin", at(monday, 9)],
     ].filter((preset): preset is [string, Date] => preset !== null);
   })();
 
-  function apply(due: string | null) {
+  function apply(due: string | null, alert = remind) {
     ui.reminder = false;
-    editor.setTokens({ due, remind: due ? remind : null, priority: priority || null });
+    editor.setTokens({ due, remind: due ? alert : null, priority: priority || null });
   }
+
+  /** Un choix rapide donne l'heure de l'alerte elle-même, quel que soit le délai réglé plus bas. */
+  const quick = (due: string) => apply(due, "-0m");
 
   function submit(event: Event) {
     event.preventDefault();
@@ -55,7 +69,10 @@
   onMount(() => {
     const anchor = document.querySelector("#reminder-button")!.getBoundingClientRect();
     const box = panel!.getBoundingClientRect();
-    position = { left: Math.max(8, Math.min(anchor.left, innerWidth - box.width - 8)), top: anchor.bottom + 6 };
+    position = {
+      left: Math.max(8, Math.min(anchor.left, innerWidth - box.width - 8)),
+      top: Math.max(8, Math.min(anchor.bottom + 6, innerHeight - box.height - 8)),
+    };
     panel!.querySelector<HTMLElement>("button")!.focus();
   });
 </script>
@@ -82,9 +99,17 @@
     close(true);
   }}
 >
+  <div class="soon" role="group" aria-labelledby="soon-title">
+    <span id="soon-title">Me rappeler dans</span>
+    {#each soon as [label, due] (label)}
+      <button type="button" class="button" onclick={() => quick(due)}>
+        {label}<small>{due.slice(11)}</small>
+      </button>
+    {/each}
+  </div>
   <div class="presets">
     {#each presets as [label, date] (label)}
-      <button type="button" class="button" onclick={() => apply(localMinute(date))}>
+      <button type="button" class="button" onclick={() => quick(localMinute(date))}>
         {label}<small>{formatDue(localMinute(date))}</small>
       </button>
     {/each}
@@ -95,11 +120,12 @@
       <input id="due-day" class="field" type="date" bind:value={day} />
       <input class="field" type="time" aria-label="Heure" bind:value={time} disabled={!day} />
     </span>
-    <label for="due-remind">Prévenir</label>
-    <select id="due-remind" class="field" bind:value={remind}>
-      {#each choices as [value, label] (value)}<option {value}>{label}</option>{/each}
-      {#if !choices.some(([value]) => value === remind)}<option value={remind}>{remind}</option>{/if}
-    </select>
+    <fieldset disabled={!day}>
+      <legend>Prévenir avant l'échéance</legend>
+      {#each choices as [value, label] (value)}
+        <label><input class="sr-only" type="radio" name="remind" {value} bind:group={remind} />{label}</label>
+      {/each}
+    </fieldset>
     <label for="due-priority">Priorité</label>
     <select id="due-priority" class="field" bind:value={priority}>
       <option value="">aucune</option>
@@ -135,9 +161,74 @@
     padding: 0.6rem;
   }
 
+  .soon {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.3rem;
+    padding: 0 0.4rem;
+
+    & span {
+      grid-column: 1 / -1;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+    & .button {
+      flex-direction: column;
+      gap: 0;
+      height: 2.75rem;
+      background: var(--hover);
+
+      &:hover {
+        background: var(--selected);
+      }
+    }
+    & small {
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 0.3rem;
+    min-width: 0;
+    margin: 0.2rem 0;
+    padding: 0;
+    border: 0;
+
+    &:disabled {
+      opacity: 0.5;
+    }
+    & legend {
+      margin-bottom: 0.3rem;
+      padding: 0;
+    }
+    & label {
+      position: relative;
+      flex: 1 0 auto;
+      padding: 0.25rem 0.4rem;
+      border-radius: 6px;
+      background: var(--hover);
+      text-align: center;
+
+      &:has(:checked) {
+        color: var(--on-accent);
+        background: var(--accent);
+      }
+      &:has(:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+    }
+  }
+
   .presets {
     display: grid;
     gap: 1px;
+    margin-top: 0.4rem;
 
     & .button {
       justify-content: space-between;
