@@ -30,7 +30,27 @@ pub struct Notebook {
     pub slug: String,
     pub title: String,
     pub profile: String,
+    /// Nom d'une icône de l'interface, ou un emoji.
+    pub icon: Option<String>,
+    /// Nom d'une teinte de l'interface.
+    pub color: Option<String>,
+    pub pinned: bool,
+    /// Rang dans son profil, du plus petit au plus grand. Tous à 0 : par ordre alphabétique.
+    pub order: i64,
 }
+
+/// Ce qu'on change à un carnet sans le renommer.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NotebookEdit {
+    Icon(Option<String>),
+    Color(Option<String>),
+    Pinned(bool),
+    Order(i64),
+}
+
+/// Écart entre deux rangs : ranger un carnet entre deux autres ne réécrit alors que sa fiche.
+const ORDER_STEP: i64 = 1000;
 
 /// Profil des notes et des carnets qui n'en nomment aucun.
 pub const DEFAULT_PROFILE: &str = "perso";
@@ -185,16 +205,39 @@ impl Vault {
             return Ok(notebook.slug.clone());
         }
         let slug = free_slug(title, |slug| notebooks.iter().any(|notebook| notebook.slug == slug))?;
-        self.write_notebook(&slug, title, profile)?;
+        let orders = notebooks.iter().filter(|other| other.profile == profile);
+        let last = orders.map(|other| other.order).max();
+        self.write_notebook(&Notebook {
+            slug: slug.clone(),
+            title: title.to_owned(),
+            profile: profile.to_owned(),
+            icon: None,
+            color: None,
+            pinned: false,
+            order: last.map_or(0, |last| last + ORDER_STEP),
+        })?;
         Ok(slug)
     }
 
-    fn write_notebook(&self, slug: &str, title: &str, profile: &str) -> Result<()> {
+    fn write_notebook(&self, notebook: &Notebook) -> Result<()> {
+        let slug = &notebook.slug;
         // Il sert à construire un chemin.
-        ensure!(slugify(slug) == slug, "carnet inconnu : {slug}");
-        let mut card = BTreeMap::from([("title", title)]);
-        if profile != DEFAULT_PROFILE {
-            card.insert("profile", profile);
+        ensure!(slugify(slug) == *slug, "carnet inconnu : {slug}");
+        let mut card = BTreeMap::from([("title", Value::from(notebook.title.as_str()))]);
+        if notebook.profile != DEFAULT_PROFILE {
+            card.insert("profile", notebook.profile.as_str().into());
+        }
+        if let Some(icon) = &notebook.icon {
+            card.insert("icon", icon.as_str().into());
+        }
+        if let Some(color) = &notebook.color {
+            card.insert("color", color.as_str().into());
+        }
+        if notebook.pinned {
+            card.insert("pinned", true.into());
+        }
+        if notebook.order != 0 {
+            card.insert("order", notebook.order.into());
         }
         self.write_atomic(
             &format!("notebooks/{slug}.yml"),
@@ -214,12 +257,37 @@ impl Vault {
         let _guard = self.write_lock()?;
         let title = title.trim();
         ensure!(!title.is_empty(), "le nom du carnet est vide");
-        let profile = self.known_notebook(slug)?.profile;
+        let notebook = self.known_notebook(slug)?;
         let taken = self.notebooks()?.into_iter().any(|other| {
-            other.slug != slug && other.profile == profile && other.title.to_lowercase() == title.to_lowercase()
+            other.slug != slug
+                && other.profile == notebook.profile
+                && other.title.to_lowercase() == title.to_lowercase()
         });
         ensure!(!taken, "un carnet s'appelle déjà « {title} »");
-        self.write_notebook(slug, title, &profile)
+        self.write_notebook(&Notebook {
+            title: title.to_owned(),
+            ..notebook
+        })
+    }
+
+    /// Change l'icône, la couleur, l'épingle ou le rang de ces carnets. Un seul inconnu, et rien n'est écrit.
+    pub fn edit_notebooks(&self, edits: &[(String, NotebookEdit)]) -> Result<()> {
+        let _guard = self.write_lock()?;
+        let mut changed = BTreeMap::new();
+        for (slug, edit) in edits {
+            let mut notebook = match changed.remove(slug) {
+                Some(notebook) => notebook,
+                None => self.known_notebook(slug)?,
+            };
+            match edit.clone() {
+                NotebookEdit::Icon(icon) => notebook.icon = icon,
+                NotebookEdit::Color(color) => notebook.color = color,
+                NotebookEdit::Pinned(pinned) => notebook.pinned = pinned,
+                NotebookEdit::Order(order) => notebook.order = order,
+            }
+            changed.insert(slug, notebook);
+        }
+        changed.values().try_for_each(|notebook| self.write_notebook(notebook))
     }
 
     /// Retire un carnet et en sort `notes`, qui restent dans le profil. Rend sa fiche, pour pouvoir annuler.
@@ -234,7 +302,7 @@ impl Vault {
     /// Annule [`Vault::remove_notebook`]. Une note rangée ailleurs depuis y reste.
     pub fn restore_notebook(&self, notebook: &Notebook, notes: &[String]) -> Result<()> {
         let _guard = self.write_lock()?;
-        self.write_notebook(&notebook.slug, &notebook.title, &notebook.profile)?;
+        self.write_notebook(notebook)?;
         self.move_notes(notes, None, Some(&notebook.slug))
     }
 
@@ -254,11 +322,18 @@ impl Vault {
         Ok(())
     }
 
+    /// Dans l'ordre d'affichage : les épinglés, puis les autres.
     pub fn notebooks(&self) -> Result<Vec<Notebook>> {
         #[derive(Default, Deserialize)]
         struct Card {
             title: Option<String>,
             profile: Option<String>,
+            icon: Option<String>,
+            color: Option<String>,
+            #[serde(default)]
+            pinned: bool,
+            #[serde(default)]
+            order: i64,
         }
         let cards = self.cards::<Card>("notebooks")?;
         let mut notebooks: Vec<_> = cards
@@ -266,10 +341,14 @@ impl Vault {
             .map(|(slug, card)| Notebook {
                 title: card.title.unwrap_or_else(|| slug.clone()),
                 profile: card.profile.unwrap_or_else(|| DEFAULT_PROFILE.into()),
+                icon: card.icon,
+                color: card.color,
+                pinned: card.pinned,
+                order: card.order,
                 slug,
             })
             .collect();
-        notebooks.sort_by_key(|notebook| notebook.title.to_lowercase());
+        notebooks.sort_by_key(|notebook| (!notebook.pinned, notebook.order, notebook.title.to_lowercase()));
         Ok(notebooks)
     }
 
@@ -467,6 +546,56 @@ mod tests {
         assert_eq!(titles(), ["Zoé"]);
         let left: Vec<_> = vault.notebooks().unwrap().into_iter().map(|n| n.slug).collect();
         assert_eq!(left, [ideas]);
+    }
+
+    #[test]
+    fn carnets_ranges_epingles_et_illustres() {
+        use NotebookEdit::*;
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(&dir.path().join("v"), None).unwrap();
+        let titles = || -> Vec<_> { vault.notebooks().unwrap().into_iter().map(|n| n.title).collect() };
+        let card = |slug: &str| fs::read_to_string(vault.root().join(format!("notebooks/{slug}.yml"))).unwrap();
+        // Un coffre d'avant les rangs : alphabétique, et un nouveau carnet arrive en bas.
+        for title in ["Voyages", "Maison"] {
+            fs::write(
+                vault.root().join(format!("notebooks/{}.yml", slugify(title))),
+                format!("title: {title}\n"),
+            )
+            .unwrap();
+        }
+        vault.ensure_notebook("Achats", "perso").unwrap();
+        vault.ensure_notebook("Achats pro", "pro").unwrap();
+        assert_eq!(titles(), ["Achats pro", "Maison", "Voyages", "Achats"]);
+        assert_eq!(card("achats-pro"), "profile: pro\ntitle: Achats pro\n");
+
+        let edit = |slug: &str, edit| (slug.to_owned(), edit);
+        vault
+            .edit_notebooks(&[
+                edit("achats", Order(-1000)),
+                edit("voyages", Pinned(true)),
+                edit("voyages", Icon(Some("✈️".into()))),
+                edit("maison", Icon(Some("house".into()))),
+                edit("maison", Color(Some("green".into()))),
+            ])
+            .unwrap();
+        assert_eq!(titles(), ["Voyages", "Achats", "Achats pro", "Maison"]);
+        // Renommer garde le reste, et revenir à zéro ne laisse rien dans la fiche.
+        vault.rename_notebook("maison", "Chez moi").unwrap();
+        assert_eq!(card("maison"), "color: green\nicon: house\ntitle: Chez moi\n");
+        vault
+            .edit_notebooks(&[edit("maison", Icon(None)), edit("maison", Color(None))])
+            .unwrap();
+        assert_eq!(card("maison"), "title: Chez moi\n");
+        let voyages = vault.remove_notebook("voyages", &[]).unwrap();
+        vault.restore_notebook(&voyages, &[]).unwrap();
+        assert_eq!(vault.notebooks().unwrap()[0].icon.as_deref(), Some("✈️"));
+
+        assert!(
+            vault
+                .edit_notebooks(&[edit("maison", Pinned(true)), edit("../x", Pinned(true))])
+                .is_err()
+        );
+        assert_eq!(card("maison"), "title: Chez moi\n");
     }
 
     #[test]

@@ -154,6 +154,33 @@ fn carnet_renomme_des_deux_cotes_garde_les_deux_versions() {
 }
 
 #[test]
+fn carnet_renomme_ici_et_illustre_la_garde_tout() {
+    use notes_core::vault::NotebookEdit::{Color, Icon, Order, Pinned};
+    let lab = lab();
+    let slug = lab.a.ensure_notebook("Travail", "perso").unwrap();
+    converge(&lab);
+    let edit = |edit| (slug.clone(), edit);
+    lab.a.rename_notebook(&slug, "Bureau").unwrap();
+    lab.a.edit_notebooks(&[edit(Order(2000)), edit(Pinned(true))]).unwrap();
+    lab.b
+        .edit_notebooks(&[
+            edit(Icon(Some("💼".into()))),
+            edit(Color(Some("blue".into()))),
+            edit(Order(500)),
+        ])
+        .unwrap();
+    sync(&lab.a).unwrap();
+    let report = sync(&lab.b).unwrap();
+    assert!(report.set_aside.is_empty());
+    converge(&lab);
+    let card = std::fs::read_to_string(lab.a.root().join(format!("notebooks/{slug}.yml"))).unwrap();
+    assert_eq!(
+        card,
+        "color: blue\nicon: 💼\norder: 2000\npinned: true\ntitle: Bureau\n"
+    );
+}
+
+#[test]
 fn synchros_simultanees_ne_perdent_aucune_note() {
     let lab = lab();
     let rounds = 5;

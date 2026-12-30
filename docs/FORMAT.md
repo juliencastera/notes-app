@@ -41,6 +41,17 @@ Les clés inconnues sont conservées. Une valeur numérique doit être citée (`
 renommé ou recoloré. Un carnet appartient à un seul profil, écrit dans son fichier ; deux profils peuvent avoir chacun un
 carnet du même nom. Couleurs : `teal`, `violet`, `green`, `blue`, `pink`.
 
+## Carnets
+
+| Clé | Obligatoire | Rôle |
+|---|---|---|
+| `title` | oui | |
+| `profile` | non | absent : `perso` |
+| `icon` | non | nom d'une icône de l'application (`house`, `briefcase`…) ou un emoji |
+| `color` | non | teinte de l'icône, parmi celles des profils |
+| `pinned` | non | `true` : en tête de la liste |
+| `order` | non | rang dans le profil, `0` d'office ; à rang égal, ordre alphabétique |
+
 ## Todos
 
 Une case à cocher Markdown, suivie de jetons facultatifs en texte simple, dans n'importe quel ordre :
@@ -66,7 +77,8 @@ Une échéance sans heure compte comme 9 h pour les rappels. Un jeton mal écrit
 | Même note, passages ou champs différents | fusionnés ; tags ajoutés et retirés des deux côtés |
 | Même note, même passage | la version distante garde sa place, la locale devient une nouvelle note `conflict_of` |
 | Modifiée d'un côté, supprimée de l'autre | la modification l'emporte |
-| Même carnet modifié des deux côtés | distant conservé, version locale dans `meta/conflicts/` |
+| Même carnet, champs différents | fusionnés ; même champ autre que le nom : le distant l'emporte |
+| Même carnet renommé des deux côtés | distant conservé, version locale dans `meta/conflicts/` |
 
 Deux lignes voisines comptent comme le même passage : cocher deux todos consécutifs sur deux PC avant toute synchro
 produit une copie de conflit.

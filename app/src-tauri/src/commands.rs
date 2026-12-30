@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, anyhow};
 use notes_core::index::{Hit, NoteRow, TodoFilter, TodoRow};
-use notes_core::vault::{Notebook, Profile};
+use notes_core::vault::{Notebook, NotebookEdit, Profile};
 use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, TodoEdit, Vault, joplin};
 use serde::{Serialize, Serializer};
 use tauri::ipc::{InvokeBody, Request};
@@ -133,6 +133,11 @@ pub fn ensure_notebook(state: State<'_, AppState>, profile: String, title: Strin
 #[tauri::command(async)]
 pub fn rename_notebook(state: State<'_, AppState>, slug: String, title: String) -> Answer<()> {
     Ok(state.get()?.vault.rename_notebook(&slug, &title)?)
+}
+
+#[tauri::command(async)]
+pub fn edit_notebooks(state: State<'_, AppState>, edits: Vec<(String, NotebookEdit)>) -> Answer<()> {
+    Ok(state.get()?.vault.edit_notebooks(&edits)?)
 }
 
 /// `notes` : celles du carnet, qui en sortent.

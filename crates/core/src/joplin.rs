@@ -182,7 +182,10 @@ impl Joplin {
         let wanted = |folder: &String| only.is_none_or(|only| only.contains(folder));
         let mut report = JoplinReport::default();
         let mut notebooks = HashMap::new();
-        for (id, title) in self.folders.iter().filter(|(id, _)| wanted(id)) {
+        let mut folders: Vec<_> = self.folders.iter().filter(|(id, _)| wanted(id)).collect();
+        // Un nouveau carnet arrive en bas : créés dans l'ordre alphabétique, ils y restent.
+        folders.sort_by_key(|(_, title)| title.to_lowercase());
+        for (id, title) in folders {
             notebooks.insert(id.as_str(), vault.notebook_titled(title, profile)?);
         }
         report.notebooks = notebooks.len();

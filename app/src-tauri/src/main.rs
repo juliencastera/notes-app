@@ -33,6 +33,7 @@ fn main() {
             commands::backlinks,
             commands::ensure_notebook,
             commands::rename_notebook,
+            commands::edit_notebooks,
             commands::remove_notebook,
             commands::restore_notebook,
             commands::save_profile,

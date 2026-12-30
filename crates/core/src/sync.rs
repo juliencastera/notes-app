@@ -210,6 +210,12 @@ fn resolve(vault: &Vault, path: &str, has_base: bool, report: &mut SyncReport) -
         .then(|| parse(&ours).zip(parse(&theirs)))
         .flatten();
     let Some((ours_note, theirs_note)) = notes else {
+        if path.starts_with("notebooks/")
+            && has_base
+            && let Some(merged) = merge_notebook(&blob(vault, 1, path)?, &ours, &theirs)
+        {
+            return vault.write_atomic(path, merged.as_bytes());
+        }
         // Carnet, configuration ou note illisible : le distant garde sa place, le local est mis de côté.
         let name = path.rsplit('/').next().unwrap_or(path);
         let aside = format!("meta/conflicts/{}-{name}", Ulid::generate());
@@ -239,6 +245,32 @@ fn resolve(vault: &Vault, path: &str, has_base: bool, report: &mut SyncReport) -
         copy: copy.meta.id,
     });
     Ok(())
+}
+
+/// Fusion champ par champ d'une fiche de carnet ; `None` si les deux côtés l'ont renommée ou si elle est illisible.
+/// Pour le reste (rang, icône, couleur, épingle), le distant l'emporte : ça ne vaut pas une mise de côté.
+fn merge_notebook(base: &[u8], ours: &[u8], theirs: &[u8]) -> Option<String> {
+    type Card = BTreeMap<String, serde_yaml_ng::Value>;
+    let parse = |bytes| serde_yaml_ng::from_slice::<Card>(bytes).ok();
+    let (base, ours, theirs) = (parse(base)?, parse(ours)?, parse(theirs)?);
+    let mut merged = theirs.clone();
+    for key in base.keys().chain(ours.keys()) {
+        let (base, ours, theirs) = (base.get(key), ours.get(key), theirs.get(key));
+        if ours == base || ours == theirs {
+            continue;
+        }
+        if theirs != base {
+            if key == "title" {
+                return None;
+            }
+            continue;
+        }
+        match ours {
+            Some(value) => merged.insert(key.clone(), value.clone()),
+            None => merged.remove(key),
+        };
+    }
+    serde_yaml_ng::to_string(&merged).ok()
 }
 
 fn blob(vault: &Vault, stage: u8, path: &str) -> Result<Vec<u8>> {
