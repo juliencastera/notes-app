@@ -41,6 +41,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   l'heure et le jour. Un choix fait à la main tient jusqu'au prochain changement d'heure.
 - **Tableaux** : le bouton de la barre ouvre une grille où choisir la taille. Dans le tableau, Tab avance, Entrée descend
   et les poignées ajoutent, déplacent, alignent ou suppriment lignes et colonnes.
+- **Échéance et rappel** : dans le texte, une pastille qui se clique pour la régler et s'efface d'un bloc. Copier un todo
+  copie aussi son rappel. Le mode Markdown montre l'écriture d'origine (`due:`, `remind:`).
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app

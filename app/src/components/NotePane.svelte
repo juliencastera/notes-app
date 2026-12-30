@@ -690,6 +690,10 @@ import TableTools from "./TableTools.svelte";
       &:hover {
         background: var(--selected);
       }
+      /* Le navigateur ne colore pas un bouton pris dans une sélection. */
+      &.chosen {
+        background: light-dark(oklch(0.86 0.06 var(--hue)), oklch(0.42 0.06 var(--hue)));
+      }
     }
     & .chip-priority {
       color: var(--warm);

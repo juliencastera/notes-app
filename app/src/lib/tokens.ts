@@ -48,10 +48,14 @@ export function staleRanges(text: string): { from: number; to: number }[] {
     .map(({ from, to }) => ({ from: from > 0 ? from - 1 : from, to }));
 }
 
-export function replaceTokens(text: string, tokens: TodoTokens): string {
+export function withoutTokens(text: string): string {
   let bare = text;
   for (const { from, to } of staleRanges(text).reverse()) bare = bare.slice(0, from) + bare.slice(to);
-  return [bare.trimEnd(), writeTokens(tokens)].filter(Boolean).join(" ");
+  return bare.trimEnd();
+}
+
+export function replaceTokens(text: string, tokens: TodoTokens): string {
+  return [withoutTokens(text), writeTokens(tokens)].filter(Boolean).join(" ");
 }
 
 export function tokenLabel({ kind, value }: Pick<Token, "kind" | "value">): string {

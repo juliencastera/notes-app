@@ -1,9 +1,9 @@
-import { Editor, Extension } from "@tiptap/core";
+import { Editor } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
-import { Plugin, TextSelection } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { TextSelection } from "@tiptap/pm/state";
 
-import { findTokens, readTokens, staleRanges, tokenLabel, writeTokens } from "../tokens";
+import { readTokens, staleRanges, writeTokens } from "../tokens";
+import { FILLER, keepReminder, tokenChips } from "./chips";
 import { richExtensions } from "./extensions";
 import { LosslessDocument } from "./lossless";
 import { editTable, insertTable, tableState } from "./table";
@@ -22,70 +22,6 @@ const ACTIVE: [Action, string, object?][] = [
   ["todo", "taskList"],
   ["quote", "blockquote"],
 ];
-
-/** Un caractère par position : les images et sauts de ligne en occupent une aussi. */
-const FILLER = "\ufffc";
-
-/** Affiche `due:2027-01-05` comme « 5 janv. ». Le jeton réapparaît dès que le curseur le touche. */
-function tokenChips(editTokens: () => void): Extension {
-  return Extension.create({
-    name: "tokenChips",
-    addProseMirrorPlugins() {
-      return [
-        new Plugin({
-          props: {
-            decorations({ doc, selection }) {
-              const decorations: Decoration[] = [];
-              doc.descendants((node, position, parent) => {
-                if (!node.isTextblock) return true;
-                if (parent?.type.name !== "taskItem") return false;
-                const text = node.textBetween(0, node.content.size, FILLER, FILLER);
-                for (const token of findTokens(text)) {
-                  const from = position + 1 + token.from;
-                  const to = position + 1 + token.to;
-                  if (token.kind === "tag") {
-                    decorations.push(Decoration.inline(from, to, { class: "token-tag" }));
-                    continue;
-                  }
-                  if (selection.from <= to && selection.to >= from) continue;
-                  const chip = () => {
-                    const button = document.createElement("button");
-                    button.type = "button";
-                    button.className = `chip chip-${token.kind}`;
-                    button.textContent = tokenLabel(token);
-                    button.dataset.at = String(from);
-                    return button;
-                  };
-                  const key = `${token.kind}:${token.value}:${from}`;
-                  decorations.push(
-                    Decoration.widget(from, chip, { key, side: -1 }),
-                    // L'espace qui précède aussi, sinon il reste barré entre deux pastilles.
-                    Decoration.inline(text[token.from - 1] === " " ? from - 1 : from, to, { class: "token-source" }),
-                  );
-                }
-                return false;
-              });
-              return DecorationSet.create(doc, decorations);
-            },
-            handleDOMEvents: {
-              mousedown(view, event) {
-                const chip = (event.target as HTMLElement).closest<HTMLElement>("[data-at]");
-                if (!chip) return false;
-                event.preventDefault();
-                // Juste avant le jeton : le curseur est dans le bon todo sans dévoiler la source.
-                const at = Math.max(Number(chip.dataset.at) - 2, 1);
-                view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at))));
-                view.focus();
-                editTokens();
-                return true;
-              },
-            },
-          },
-        }),
-      ];
-    },
-  });
-}
 
 /** Rend `null` si la note ne peut s'ouvrir qu'en Markdown. */
 export function createRichEditor(
@@ -114,6 +50,8 @@ export function createRichEditor(
         if (event.clipboardData?.getData("text/html").includes("<table")) return false;
         const files = imagesIn(event.clipboardData);
         if (files.length) events.images(files);
+        // Une fois collé : `handlePaste` passe avant l'insertion.
+        else queueMicrotask(() => !editor.isDestroyed && keepReminder(editor));
         return files.length > 0;
       },
       handleDrop(_, event) {
@@ -262,8 +200,7 @@ export function createRichEditor(
           for (const { from, to } of staleRanges(text).reverse()) tr.delete(start + from, start + to);
           const end = tr.doc.resolve(tr.mapping.map(start + text.length)).end();
           if (written) tr.insertText(` ${written}`, end);
-          // Sur le texte plutôt qu'après les jetons, pour les voir mis en forme tout de suite.
-          tr.setSelection(TextSelection.create(tr.doc, Math.max(start, written ? end - 1 : end)));
+          tr.setSelection(TextSelection.create(tr.doc, end));
           return true;
         })
         .run();

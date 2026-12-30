@@ -6,6 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 
 import { RAW_BLOCK } from "./lossless";
 import { tableExtensions } from "./table";
+import { withoutTokens } from "../tokens";
 
 /** Rattache chaque bloc à sa source d'origine ; n'apparaît ni dans le HTML ni dans le Markdown. */
 const Origin = Extension.create({
@@ -71,7 +72,10 @@ export function richExtensions({ resolveImage = (src) => src }: RichOptions = {}
     // Pas de souligné : le Markdown ne sait pas l'écrire.
     StarterKit.configure({ underline: false, link: { openOnClick: false, autolink: false } }),
     TaskList,
-    TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => `Terminé : ${node.textContent}` } }),
+    TaskItem.configure({
+      nested: true,
+      a11y: { checkboxLabel: ({ firstChild }) => `Terminé : ${withoutTokens(firstChild?.textContent ?? "")}` },
+    }),
     ...tableExtensions,
     Image.extend({
       renderHTML({ HTMLAttributes }) {
