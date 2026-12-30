@@ -1,0 +1,332 @@
+<script lang="ts">
+  import { PanelLeft, Search, SquarePen, TriangleAlert, X } from "@lucide/svelte";
+
+  import { shortDate } from "../lib/dates";
+  import { store } from "../lib/store.svelte";
+  import { ui } from "../lib/ui.svelte";
+
+  /** Hauteur fixe : seules les lignes visibles existent, la liste reste fluide avec des milliers de notes. */
+  const ROW = 76;
+  const MARGIN = 6;
+
+  let list = $state<HTMLElement>();
+  let top = $state(0);
+  let height = $state(800);
+
+  const rows = $derived(store.visible);
+  const first = $derived(Math.max(Math.floor(top / ROW) - MARGIN, 0));
+  const shown = $derived(rows?.slice(first, first + Math.ceil(height / ROW) + 2 * MARGIN) ?? []);
+  const names = $derived(new Map(store.notebooks.map(({ slug, title }) => [slug, title])));
+  const title = $derived(
+    store.scope.kind === "all"
+      ? "Toutes les notes"
+      : store.scope.kind === "tag"
+        ? `#${store.scope.value}`
+        : (names.get(store.scope.value) ?? store.scope.value),
+  );
+
+  $effect(() => {
+    void store.scope;
+    void store.query;
+    list?.scrollTo(0, 0);
+  });
+
+  function onkeydown(event: KeyboardEvent) {
+    if (!rows?.length) return;
+    const index = rows.findIndex((row) => row.id === store.selectedId);
+    const move = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }[event.key];
+    if (move !== undefined) {
+      event.preventDefault();
+      const next = Math.min(Math.max(move, 0), rows.length - 1);
+      store.select(rows[next]!.id);
+      if (!list) return;
+      if (next * ROW < list.scrollTop) list.scrollTop = next * ROW;
+      if ((next + 1) * ROW > list.scrollTop + height) list.scrollTop = (next + 1) * ROW - height;
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      ui.editor?.focus();
+    } else if (event.key === "Delete" && store.selectedId) {
+      event.preventDefault();
+      void store.remove(store.selectedId);
+    }
+  }
+
+  /** Découpe un passage trouvé autour de ses marques U+0001 … U+0002. */
+  function parts(snippet: string) {
+    return snippet.split("\u0001").flatMap((piece, index) => {
+      if (index === 0) return [{ text: piece, hit: false }];
+      const [hit = "", rest = ""] = piece.split("\u0002");
+      return [
+        { text: hit, hit: true },
+        { text: rest, hit: false },
+      ];
+    });
+  }
+</script>
+
+<section aria-label="Liste des notes">
+  <header>
+    <button
+      class="button icon"
+      title="Carnets (Ctrl+Maj+B)"
+      aria-label="Afficher ou masquer les carnets"
+      onclick={() => (ui.sidebar = !ui.sidebar)}
+    >
+      <PanelLeft size={16} />
+    </button>
+    <h1>{store.query ? "Recherche" : title}</h1>
+    <button class="button icon" title="Nouvelle note (Ctrl+N)" aria-label="Nouvelle note" onclick={() => store.create()}>
+      <SquarePen size={16} />
+    </button>
+  </header>
+
+  <div class="search">
+    <Search size={15} />
+    <input
+      id="search"
+      class="field"
+      type="text"
+      placeholder="Rechercher"
+      aria-label="Rechercher dans les notes"
+      value={store.query}
+      oninput={(event) => store.search(event.currentTarget.value)}
+      onkeydown={(event) => {
+        if (event.key === "Escape") store.search("");
+        if (event.key === "ArrowDown" || event.key === "Enter") {
+          event.preventDefault();
+          const target = store.visible?.[0];
+          if (target) store.select(target.id);
+          list?.focus();
+        }
+      }}
+    />
+    {#if store.query}
+      <button class="button icon" aria-label="Effacer la recherche" onclick={() => store.search("")}><X size={14} /></button>
+    {/if}
+  </div>
+
+  {#if store.problems.length}
+    <details class="problems">
+      <summary><TriangleAlert size={14} />
+        {store.problems.length === 1 ? "Un fichier illisible" : `${store.problems.length} fichiers illisibles`}</summary>
+      {#each store.problems as problem (problem)}<p>{problem}</p>{/each}
+    </details>
+  {/if}
+
+  {#if rows === null}
+    <div class="rows" aria-busy="true" aria-label="Chargement des notes">
+      {#each [62, 48, 70, 55, 66, 40, 58] as width, index (index)}
+        <div class="row waiting">
+          <div class="skeleton" style:width="{width}%"></div>
+          <div class="skeleton thin" style:width="92%"></div>
+          <div class="skeleton thin" style:width="{width / 2}%"></div>
+        </div>
+      {/each}
+    </div>
+  {:else if rows.length === 0}
+    <div class="empty">
+      {#if store.query}
+        <p>Aucune note ne contient « {store.query} ».</p>
+      {:else}
+        <p>Aucune note ici.</p>
+        <button class="button primary" onclick={() => store.create()}>Écrire une note</button>
+      {/if}
+    </div>
+  {:else}
+    <div
+      class="rows"
+      role="listbox"
+      aria-label="Notes"
+      tabindex="0"
+      aria-activedescendant={store.selectedId ? `note-${store.selectedId}` : undefined}
+      bind:this={list}
+      bind:clientHeight={height}
+      onscroll={() => (top = list?.scrollTop ?? 0)}
+      {onkeydown}
+    >
+      <div style:height="{rows.length * ROW}px" style:padding-top="{first * ROW}px">
+        {#each shown as note, index (note.id)}
+          {const snippet = $derived(store.hits?.get(note.id))}
+          <!-- Le clavier passe par la liste, qui garde le focus. -->
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <div
+            id="note-{note.id}"
+            class="row"
+            role="option"
+            tabindex="-1"
+            aria-selected={note.id === store.selectedId}
+            aria-setsize={rows.length}
+            aria-posinset={first + index + 1}
+            onpointerenter={() => store.prefetch(note.id)}
+            onclick={() => store.select(note.id)}
+          >
+            <strong>{note.title}</strong>
+            <p>
+              {#if snippet}
+                {#each parts(snippet) as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
+              {:else}{note.excerpt || "Note vide"}{/if}
+            </p>
+            <small>
+              <time datetime={note.updated}>{shortDate(note.updated)}</time>
+              {#if note.notebook && store.scope.kind !== "notebook"}<span>{names.get(note.notebook) ?? note.notebook}</span>{/if}
+              {#if note.conflict_of}<span class="conflict">Copie de conflit</span>{/if}
+            </small>
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
+</section>
+
+<style>
+  section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.6rem 0.6rem 0.4rem;
+  }
+
+  h1 {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9375rem;
+    font-weight: 650;
+  }
+
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0 0.6rem 0.6rem;
+
+    & > :global(svg) {
+      position: absolute;
+      left: 1.15rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    & input {
+      width: 100%;
+      padding: 0 1.9rem;
+    }
+    & .button {
+      position: absolute;
+      right: 0.7rem;
+      width: 1.6rem;
+      height: 1.6rem;
+    }
+  }
+
+  .rows {
+    flex: 1;
+    overflow-y: auto;
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+
+  .row {
+    height: 76px;
+    margin: 0 0.4rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: 8px;
+
+    &:hover {
+      background: var(--hover);
+    }
+    &[aria-selected="true"] {
+      background: var(--selected);
+    }
+
+    & strong,
+    & p {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & strong {
+      font-weight: 600;
+    }
+    & p {
+      font-size: 0.8125rem;
+      color: color-mix(in oklch, var(--text) 82%, var(--muted));
+    }
+    & small {
+      display: flex;
+      gap: 0.6rem;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .row[aria-selected="true"] small {
+    color: color-mix(in oklch, var(--muted) 60%, var(--text));
+  }
+
+  .conflict {
+    color: var(--warm);
+  }
+
+  mark {
+    border-radius: 3px;
+    color: inherit;
+    font-weight: 600;
+    background: light-dark(oklch(0.9 0.09 90), oklch(0.45 0.07 85));
+  }
+
+  .waiting {
+    display: grid;
+    align-content: center;
+    gap: 0.45rem;
+
+    &:hover {
+      background: none;
+    }
+    & .skeleton {
+      height: 0.8rem;
+    }
+    & .thin {
+      height: 0.6rem;
+    }
+  }
+
+  .empty {
+    display: grid;
+    justify-items: start;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    color: var(--muted);
+  }
+
+  .problems {
+    margin: 0 0.6rem 0.6rem;
+    font-size: 0.8125rem;
+    color: var(--warm);
+
+    & summary {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    & p {
+      padding: 0.3rem 0;
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+  }
+</style>

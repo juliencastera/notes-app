@@ -1,0 +1,191 @@
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --page: light-dark(oklch(0.995 0.002 210), oklch(0.21 0.008 225));
+  --panel: light-dark(oklch(0.977 0.005 210), oklch(0.188 0.008 225));
+  --side: light-dark(oklch(0.95 0.009 210), oklch(0.165 0.008 225));
+  --raised: light-dark(oklch(1 0 0), oklch(0.255 0.01 225));
+  --hover: light-dark(oklch(0.25 0.03 220 / 0.06), oklch(0.95 0.02 210 / 0.07));
+  --selected: light-dark(oklch(0.905 0.035 210), oklch(0.315 0.038 215));
+  --line: light-dark(oklch(0.9 0.008 215), oklch(0.295 0.01 225));
+  --text: light-dark(oklch(0.25 0.015 225), oklch(0.92 0.006 210));
+  --muted: light-dark(oklch(0.47 0.018 225), oklch(0.73 0.014 215));
+  --accent: light-dark(oklch(0.45 0.085 215), oklch(0.8 0.085 205));
+  --on-accent: light-dark(oklch(0.99 0.005 210), oklch(0.2 0.03 215));
+  --danger: light-dark(oklch(0.5 0.17 27), oklch(0.77 0.125 25));
+  --warm: light-dark(oklch(0.47 0.1 65), oklch(0.83 0.1 80));
+  --shadow: 0 1px 2px oklch(0.2 0.02 225 / 0.08), 0 10px 30px oklch(0.2 0.02 225 / 0.16);
+
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  font: 400 0.875rem/1.45 var(--sans);
+  color: var(--text);
+  background: var(--page);
+  accent-color: var(--accent);
+  scrollbar-color: color-mix(in oklch, var(--muted) 45%, transparent) transparent;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  overflow: clip;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+::selection {
+  background: light-dark(oklch(0.86 0.06 205), oklch(0.42 0.06 215));
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 1.875rem;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    background-color 120ms,
+    scale 120ms var(--ease);
+
+  &:hover {
+    background: var(--hover);
+  }
+  &:active {
+    scale: 0.96;
+  }
+  &:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  &[aria-pressed="true"],
+  &[aria-expanded="true"] {
+    background: var(--selected);
+  }
+  &.icon {
+    width: 1.875rem;
+    padding: 0;
+  }
+  &.primary {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  &.primary:hover {
+    background: color-mix(in oklch, var(--accent) 88%, var(--text));
+  }
+}
+
+.field {
+  height: 1.875rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.popup {
+  position: fixed;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.skeleton {
+  border-radius: 4px;
+  background: linear-gradient(
+      100deg,
+      transparent 35%,
+      light-dark(oklch(1 0 0 / 0.7), oklch(1 0 0 / 0.07)) 50%,
+      transparent 65%
+    )
+    150% 0 / 220% 100% no-repeat
+    var(--line);
+  animation: shimmer 1.3s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -70% 0;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

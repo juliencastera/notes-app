@@ -1,0 +1,90 @@
+<script lang="ts">
+  import { api } from "../lib/api";
+  import { store } from "../lib/store.svelte";
+  import type { NoteRow } from "../lib/types";
+
+  let { id }: { id: string } = $props();
+  let links = $state.raw<{ id: string; rows: NoteRow[] } | null>(null);
+
+  // Relu à chaque actualisation de la liste : une citation ajoutée ailleurs apparaît ici.
+  $effect(() => {
+    const wanted = id;
+    let current = true;
+    void store.todos;
+    api.backlinks(wanted).then(
+      (rows) => {
+        if (current) links = { id: wanted, rows };
+      },
+      (error: unknown) => {
+        if (current) store.fail("Citations illisibles", error);
+      },
+    );
+    return () => (current = false);
+  });
+
+  const rows = $derived(links?.id === id ? links.rows : null);
+</script>
+
+{#if rows?.length}
+  <aside aria-label="Notes qui citent celle-ci">
+    <h2>Citée dans {rows.length === 1 ? "une note" : `${rows.length} notes`}</h2>
+    <ul>
+      {#each rows as note (note.id)}
+        <li>
+          <button onpointerenter={() => store.prefetch(note.id)} onclick={() => store.select(note.id)}>
+            <strong>{note.title}</strong><span>{note.excerpt}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  </aside>
+{/if}
+
+<style>
+  aside {
+    max-width: 46rem;
+    margin: 0 1.25rem 1.5rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+
+  h2 {
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  ul {
+    list-style: none;
+    margin-inline: -0.5rem;
+  }
+
+  button {
+    display: flex;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.35rem 0.5rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    white-space: nowrap;
+
+    &:hover {
+      background: var(--hover);
+    }
+    & strong {
+      flex: none;
+      max-width: 50%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+    & span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--muted);
+    }
+  }
+</style>

@@ -1,0 +1,175 @@
+<script lang="ts">
+  import {
+    BellPlus,
+    Bold,
+    ChevronDown,
+    Code,
+    ImagePlus,
+    Italic,
+    Link2,
+    List,
+    ListOrdered,
+    ListTodo,
+    Strikethrough,
+    TextQuote,
+  } from "@lucide/svelte";
+
+  import type { Action } from "../lib/editor/types";
+  import { ui } from "../lib/ui.svelte";
+  import Reminder from "./Reminder.svelte";
+
+  let { disabled, pickImages }: { disabled: boolean; pickImages: (files: File[]) => void } = $props();
+  let picker = $state<HTMLInputElement>();
+
+  const styles: [Action, string][] = [
+    ["paragraph", "Texte"],
+    ["heading1", "Titre 1"],
+    ["heading2", "Titre 2"],
+    ["heading3", "Titre 3"],
+  ];
+  const style = $derived(styles.find(([action]) => ui.active.has(action))?.[0] ?? "paragraph");
+
+  /** Garde le curseur et la sélection dans le texte. */
+  const keepFocus = (event: Event) => event.preventDefault();
+</script>
+
+{#snippet tool(action: Action, label: string, keys: string, Icon: typeof Bold)}
+  <button
+    class="button icon"
+    {disabled}
+    title={keys ? `${label} (${keys})` : label}
+    aria-label={label}
+    aria-pressed={ui.active.has(action)}
+    onpointerdown={keepFocus}
+    onmousedown={keepFocus}
+    onclick={() => ui.editor?.run(action)}
+  >
+    <Icon size={16} />
+  </button>
+{/snippet}
+
+<div class="toolbar" role="toolbar" aria-label="Mise en forme">
+  <span class="style">
+    <select
+      {disabled}
+      aria-label="Style du paragraphe"
+      value={style}
+      onchange={(event) => ui.editor?.run(event.currentTarget.value as Action)}
+    >
+      {#each styles as [action, label] (action)}<option value={action}>{label}</option>{/each}
+    </select>
+    <ChevronDown size={14} />
+  </span>
+  <span class="gap"></span>
+  {@render tool("bold", "Gras", "Ctrl+B", Bold)}
+  {@render tool("italic", "Italique", "Ctrl+I", Italic)}
+  {@render tool("strike", "Barré", "", Strikethrough)}
+  {@render tool("code", "Code", "", Code)}
+  <span class="gap"></span>
+  {@render tool("bullets", "Liste à puces", "", List)}
+  {@render tool("numbers", "Liste numérotée", "", ListOrdered)}
+  {@render tool("quote", "Citation", "", TextQuote)}
+  <button
+    class="button icon"
+    {disabled}
+    title="Insérer une image"
+    aria-label="Insérer une image"
+    onmousedown={keepFocus}
+    onclick={() => picker?.click()}
+  >
+    <ImagePlus size={16} />
+  </button>
+  <input
+    type="file"
+    accept="image/*"
+    multiple
+    hidden
+    bind:this={picker}
+    onchange={(event) => {
+      pickImages([...(event.currentTarget.files ?? [])]);
+      event.currentTarget.value = "";
+    }}
+  />
+  <span class="gap"></span>
+  <button
+    class="button"
+    {disabled}
+    title="Todo (Ctrl+T)"
+    aria-pressed={ui.active.has("todo")}
+    onmousedown={keepFocus}
+    onclick={() => ui.editor?.run("todo")}
+  >
+    <ListTodo size={16} />Todo
+  </button>
+  <button
+    id="reminder-button"
+    class="button"
+    {disabled}
+    title="Échéance et rappel (Ctrl+R)"
+    aria-expanded={ui.reminder}
+    onmousedown={keepFocus}
+    onclick={() => (ui.reminder = !ui.reminder)}
+  >
+    <BellPlus size={16} />Rappel
+  </button>
+  <button
+    class="button"
+    {disabled}
+    title="Citer une note (Ctrl+L, ou [[ dans le texte)"
+    onmousedown={keepFocus}
+    onclick={() => (ui.palette = "link")}
+  >
+    <Link2 size={16} />Note
+  </button>
+</div>
+{#if ui.reminder && ui.editor}<Reminder editor={ui.editor} />{/if}
+
+<style>
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1px;
+    padding-bottom: 0.45rem;
+
+    & :global(svg) {
+      flex: none;
+    }
+  }
+
+  .gap {
+    width: 0.6rem;
+  }
+
+  .style {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+
+    & > :global(svg) {
+      position: absolute;
+      right: 0.4rem;
+      pointer-events: none;
+      color: var(--muted);
+    }
+  }
+
+  select {
+    appearance: none;
+    height: 1.875rem;
+    padding: 0 1.6rem 0 0.4rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+
+    &:hover {
+      background: var(--hover);
+    }
+    &:disabled {
+      opacity: 0.5;
+    }
+    & option {
+      background: var(--raised);
+    }
+  }
+</style>
