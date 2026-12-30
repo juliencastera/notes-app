@@ -2,6 +2,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
 
+  import Compare from "./components/Compare.svelte";
   import NoteList from "./components/NoteList.svelte";
   import NotePane from "./components/NotePane.svelte";
   import Palette from "./components/Palette.svelte";
@@ -65,7 +66,11 @@
       <Todos />
     {:else}
       <NoteList />
-      <NotePane />
+      {#if store.comparing}
+        <Compare id={store.comparing} />
+      {:else}
+        <NotePane />
+      {/if}
     {/if}
   </div>
   <Palette />
