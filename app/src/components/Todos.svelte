@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Bell, PanelLeft } from "@lucide/svelte";
+  import { Bell, ChevronRight, PanelLeft } from "@lucide/svelte";
   import { flip } from "svelte/animate";
   import { SvelteSet } from "svelte/reactivity";
   import { fade } from "svelte/transition";
@@ -7,7 +7,8 @@
   import { menu } from "../lib/menu.svelte";
   import { todoMenu } from "../lib/menus";
   import { store } from "../lib/store.svelte";
-  import { formatDue, localMinute } from "../lib/tokens";
+  import { byDue, dayFrom, doneToday, type Group, LATE } from "../lib/todos";
+  import { formatDue } from "../lib/tokens";
   import type { TodoRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
 
@@ -21,10 +22,6 @@
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const keyOf = (todo: TodoRow) => `${todo.note_id}:${todo.line}`;
-  const day = (offset: number) => {
-    const now = new Date();
-    return localMinute(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)).slice(0, 10);
-  };
 
   const noteTags = $derived(new Map((store.notes ?? []).map((note) => [note.id, note.tags])));
   const tags = $derived(
@@ -33,29 +30,26 @@
 
   const found = $derived(
     (store.todos ?? []).filter((todo) => {
-      if (status !== "all" && todo.done !== (status === "done") && !leaving.has(keyOf(todo))) return false;
       if (priority && todo.priority !== Number(priority)) return false;
       if (notebook && todo.notebook !== notebook) return false;
       if (tag && !todo.tags.includes(tag) && !noteTags.get(todo.note_id)?.includes(tag)) return false;
-      return !due || (todo.due !== null && todo.due.slice(0, 10) <= day(Number(due)));
+      return !due || (todo.due !== null && todo.due.slice(0, 10) <= dayFrom(Number(due)));
     }),
   );
 
   const groups = $derived.by(() => {
-    const [today, week] = [day(0), day(7)];
-    const names = ["En retard", "Aujourd'hui", "Dans les 7 jours", "Plus tard", "Sans échéance", "Terminés"];
-    const place = (todo: TodoRow) => {
-      const date = todo.due?.slice(0, 10);
-      if (todo.done && !leaving.has(keyOf(todo))) return 5;
-      if (!date) return 4;
-      return date < today ? 0 : date === today ? 1 : date <= week ? 2 : 3;
-    };
-    const sorted = names.map((name) => ({ name, todos: [] as TodoRow[] }));
-    for (const todo of found) sorted[place(todo)]!.todos.push(todo);
-    return sorted.filter((group) => group.todos.length);
+    const open = byDue(found.filter((todo) => status !== "done" && (!todo.done || leaving.has(keyOf(todo)))));
+    const done = found.filter((todo) => status !== "open" && todo.done && !leaving.has(keyOf(todo)));
+    return done.length ? [...open, { name: "Terminés", todos: done }] : open;
   });
 
+  /** Sous les todos à faire : ce qu'on vient de finir reste sous les yeux. */
+  const finished = $derived(status === "open" ? doneToday(found.filter((todo) => !leaving.has(keyOf(todo)))) : []);
+
   const filtered = $derived(Boolean(priority || notebook || tag || due));
+
+  /** Sous un titre qui dit déjà le jour, l'heure suffit. */
+  const doneLabel = (at: string) => (at.slice(0, 10) === dayFrom(0) && at.slice(11)) || formatDue(at);
 
   function toggle(todo: TodoRow) {
     const key = keyOf(todo);
@@ -70,6 +64,44 @@
     priority = notebook = tag = due = "";
   }
 </script>
+
+{#snippet rows(group: Group)}
+  <ul>
+    {#each group.todos as todo (keyOf(todo))}
+      <li
+        class={["todo", { done: todo.done }]}
+        animate:flip={{ duration: still ? 0 : 180 }}
+        out:fade={{ duration: still ? 0 : 120 }}
+        oncontextmenu={(event) => menu.show(event, "Todo", () => todoMenu(todo))}
+      >
+        <input
+          type="checkbox"
+          checked={todo.done}
+          aria-label="Terminé : {todo.text}"
+          onchange={() => toggle(todo)}
+        />
+        <button
+          title="Ouvrir dans la note"
+          onpointerenter={() => store.prefetch(todo.note_id)}
+          onclick={() => store.select(todo.note_id, todo.line)}
+        >
+          <span class="text">{todo.text || "Todo sans texte"}</span>
+          {#each todo.tags as name (name)}<span class="tag">#{name}</span>{/each}
+          <span class="note">{todo.note_title}</span>
+        </button>
+        {#if todo.priority}<span class="priority" title="Priorité {todo.priority}">P{todo.priority}</span>{/if}
+        {#if todo.remind_at && !todo.done}
+          <span class="bell" title="Rappel : {formatDue(todo.remind_at)}"><Bell size={14} /></span>
+        {/if}
+        {#if todo.done && todo.done_at}
+          <time datetime={todo.done_at} title="Terminé {formatDue(todo.done_at)}">{doneLabel(todo.done_at)}</time>
+        {:else if todo.due}
+          <time datetime={todo.due} class={{ late: group.name === LATE }}>{formatDue(todo.due)}</time>
+        {/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 <main>
   <header>
@@ -122,45 +154,28 @@
             <div class="skeleton" style:width="{width}%"></div>
           </div>
         {/each}
+        {#if finished.length}
+          <section class="finished" aria-labelledby="done-today">
+            <div class="bar">
+              <h2 id="done-today">
+                <button aria-expanded={ui.doneToday} onclick={() => ui.toggleDoneToday()}>
+                  <ChevronRight size={14} />Terminés aujourd'hui <small>{finished.length}</small>
+                </button>
+              </h2>
+              <button class="button" onclick={() => (status = "done")}>Voir les précédents</button>
+            </div>
+            {#if ui.doneToday}
+              {@render rows({ name: "Terminés aujourd'hui", todos: finished })}
+            {/if}
+          </section>
+        {/if}
       </div>
     {:else}
       <div class="column">
         {#each groups as group (group.name)}
           <section aria-label={group.name}>
-            <h2 class={{ late: group.name === "En retard" }}>{group.name} <small>{group.todos.length}</small></h2>
-            <ul>
-              {#each group.todos as todo (keyOf(todo))}
-                <li
-                  class={["todo", { done: todo.done }]}
-                  animate:flip={{ duration: still ? 0 : 180 }}
-                  out:fade={{ duration: still ? 0 : 120 }}
-                  oncontextmenu={(event) => menu.show(event, "Todo", () => todoMenu(todo))}
-                >
-                  <input
-                    type="checkbox"
-                    checked={todo.done}
-                    aria-label="Terminé : {todo.text}"
-                    onchange={() => toggle(todo)}
-                  />
-                  <button
-                    title="Ouvrir dans la note"
-                    onpointerenter={() => store.prefetch(todo.note_id)}
-                    onclick={() => store.select(todo.note_id, todo.line)}
-                  >
-                    <span class="text">{todo.text || "Todo sans texte"}</span>
-                    {#each todo.tags as name (name)}<span class="tag">#{name}</span>{/each}
-                    <span class="note">{todo.note_title}</span>
-                  </button>
-                  {#if todo.priority}<span class="priority" title="Priorité {todo.priority}">P{todo.priority}</span>{/if}
-                  {#if todo.remind_at && !todo.done}
-                    <span class="bell" title="Rappel : {formatDue(todo.remind_at)}"><Bell size={14} /></span>
-                  {/if}
-                  {#if todo.due}
-                    <time datetime={todo.due} class={{ late: group.name === "En retard" }}>{formatDue(todo.due)}</time>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
+            <h2 class={{ late: group.name === LATE }}>{group.name} <small>{group.todos.length}</small></h2>
+            {@render rows(group)}
           </section>
         {:else}
           <div class="empty">
@@ -227,6 +242,46 @@
       font-size: inherit;
       font-weight: 400;
       color: var(--muted);
+    }
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+
+    & h2 {
+      margin: 0;
+    }
+    & h2 button {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      height: 1.875rem;
+      margin-left: -0.3rem;
+      padding: 0 0.5rem 0 0.3rem;
+      border: 0;
+      border-radius: 6px;
+      background: none;
+      font: inherit;
+
+      &:hover {
+        background: var(--hover);
+      }
+      & :global(svg) {
+        color: var(--muted);
+        transition: rotate 150ms var(--ease);
+      }
+      &[aria-expanded="true"] :global(svg) {
+        rotate: 90deg;
+      }
+    }
+    & > .button {
+      color: var(--muted);
+      font-size: 0.8125rem;
     }
   }
 

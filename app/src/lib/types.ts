@@ -73,6 +73,9 @@ export interface TodoRow {
   priority: number | null;
   due: string | null;
   remind_at: string | null;
+  every: string | null;
+  /** Absent si le todo a été coché par une ancienne version. */
+  done_at: string | null;
   tags: string[];
   notebook: string | null;
 }

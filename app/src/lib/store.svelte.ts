@@ -7,6 +7,7 @@ import { newId } from "./links";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
 import { NoteSession } from "./session.svelte";
 import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
+import { localMinute } from "./tokens";
 import type { Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow } from "./types";
 
 export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
@@ -477,7 +478,8 @@ class Store {
   }
 
   toggleTodo(todo: TodoRow): Promise<void> {
-    return this.editTodo(todo, { done: !todo.done }, { done: !todo.done });
+    const done = !todo.done;
+    return this.editTodo(todo, { done }, { done, done_at: done ? localMinute(new Date()) : null });
   }
 
   /** Échéance et rappel d'un todo, depuis la liste. Annulable en recommençant : la note garde le reste de la ligne. */

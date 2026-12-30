@@ -10,6 +10,8 @@ class Ui {
   editor = $state.raw<NoteEditor | null>(null);
   active = $state.raw<ReadonlySet<Action>>(new Set());
   reminder = $state(false);
+  /** « Terminés aujourd'hui », sous les todos à faire. */
+  doneToday = $state(localStorage.getItem("done-today") !== "closed");
   /** Choix de la taille d'un nouveau tableau. */
   tablePicker = $state(false);
   /** Le tableau où l'on écrit, en texte riche. */
@@ -22,6 +24,11 @@ class Ui {
   setMode(mode: Mode): void {
     this.mode = mode;
     localStorage.setItem("mode", mode);
+  }
+
+  toggleDoneToday(): void {
+    this.doneToday = !this.doneToday;
+    localStorage.setItem("done-today", this.doneToday ? "open" : "closed");
   }
 }
 
