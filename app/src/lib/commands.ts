@@ -11,11 +11,28 @@ export interface Command {
   key?: string;
   shift?: boolean;
   run: () => void;
+  /** Ce que fait le raccourci, quand cela dépend de l'endroit où l'on est. */
+  press?: () => void;
 }
 
 function focusSearch(): void {
   store.view = "notes";
   requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.select());
+}
+
+function findHere(): void {
+  const { editor, find } = ui;
+  if (!editor || !store.selectedId) return focusSearch();
+  const chosen = editor.selectedText();
+  const query = chosen && chosen.length < 100 && !chosen.includes("\n") ? chosen : (find?.query ?? "");
+  ui.find = { note: store.selectedId, query, words: false };
+  requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#find")?.select());
+}
+
+/** Depuis la liste ou les carnets, on cherche une note ; depuis une note, un passage. */
+function findAround(): void {
+  if (document.activeElement?.closest(".note-pane")) findHere();
+  else focusSearch();
 }
 
 /** Une todo est une ligne de liste : le Markdown n'en met pas dans un tableau. */
@@ -26,7 +43,8 @@ function outsideTable(run: () => void): void {
 
 export const commands: Command[] = [
   { label: "Nouvelle note", keys: "Ctrl+N", key: "n", run: () => void store.create() },
-  { label: "Rechercher dans les notes", keys: "Ctrl+F", key: "f", run: focusSearch },
+  { label: "Rechercher dans les notes", keys: "Ctrl+Maj+F", key: "f", shift: true, run: focusSearch },
+  { label: "Rechercher dans la note ouverte", keys: "Ctrl+F", key: "f", run: findHere, press: findAround },
   { label: "Aller à une note ou une commande", keys: "Ctrl+K", key: "k", run: () => (ui.palette = "open") },
   { label: "Voir les notes", keys: "Ctrl+1", key: "1", run: () => (store.view = "notes") },
   { label: "Voir les todos", keys: "Ctrl+2", key: "2", run: () => (store.view = "todos") },

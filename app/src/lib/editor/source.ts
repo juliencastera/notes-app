@@ -6,6 +6,7 @@ import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view
 import { tags } from "@lezer/highlight";
 
 import { readTokens, replaceTokens } from "../tokens";
+import { askSource, sourceFinding } from "./finding";
 import { blankTable } from "./table";
 import { tickedByHand } from "./ticking";
 import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
@@ -74,6 +75,7 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
     extensions: [
       tickedByHand,
       history(),
+      sourceFinding,
       drawSelection(),
       EditorView.lineWrapping,
       markdown({ base: markdownLanguage }),
@@ -111,6 +113,10 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       EditorView.updateListener.of((update) => {
         if (update.docChanged) events.changed();
         if (update.docChanged || update.selectionSet || update.focusChanged) report(update.view);
+        const { ranges, current } = update.state.field(sourceFinding);
+        if (update.startState.field(sourceFinding) !== update.state.field(sourceFinding)) {
+          events.found({ total: ranges.length, current });
+        }
       }),
     ],
   });
@@ -233,6 +239,21 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       if (focus) view.focus();
     },
     focused: () => view.hasFocus,
+    find: (search, current) => view.dispatch({ effects: askSource.of({ search, current }) }),
+    showFound(step) {
+      const { search, ranges, current } = view.state.field(sourceFinding);
+      if (!ranges.length) return;
+      const next = (current + step + ranges.length) % ranges.length;
+      const scroll = EditorView.scrollIntoView(ranges[next]!.from, { y: "center" });
+      view.dispatch({ effects: [askSource.of({ search, current: next }), scroll] });
+    },
+    focusFound() {
+      const { ranges, current } = view.state.field(sourceFinding);
+      const range = ranges[current];
+      if (range) view.dispatch({ selection: { anchor: range.from, head: range.to } });
+      view.focus();
+    },
+    selectedText: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),
     destroy: () => view.destroy(),
   };
   report(view);

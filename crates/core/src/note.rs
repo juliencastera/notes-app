@@ -92,26 +92,39 @@ impl Note {
 
     /// Première phrase utile, sans balisage, pour les listes.
     pub fn excerpt(&self) -> String {
+        self.plain(400).0.chars().take(140).collect()
+    }
+
+    /// Le corps comme on le lit, sans balisage. Puis ce qui ne se lit pas mais se cherche : adresses des liens,
+    /// HTML et jetons des todos. S'arrête peu après `limit` octets de texte.
+    pub fn plain(&self, limit: usize) -> (String, String) {
         let mut text = String::new();
+        let mut hidden = String::new();
         for event in Parser::new_ext(&self.body, Options::ENABLE_TASKLISTS | Options::ENABLE_TABLES) {
             match event {
                 Event::Text(part) | Event::Code(part) => text.push_str(&part),
                 // Fin d'un bloc seulement : après un lien ou du gras, la phrase continue.
                 Event::End(tag) if !is_inline(tag) => text.push(' '),
                 Event::SoftBreak | Event::HardBreak => text.push(' '),
+                Event::Html(part) | Event::InlineHtml(part) => {
+                    hidden.push(' ');
+                    hidden.push_str(&part);
+                }
+                // Les liens vers une note ne portent qu'un identifiant.
+                Event::Start(Tag::Link { dest_url, .. }) if dest_url.contains(':') => {
+                    hidden.push(' ');
+                    hidden.push_str(&dest_url);
+                }
                 _ => {}
             }
-            if text.len() > 400 {
+            if text.len() > limit {
                 break;
             }
         }
-        text.split_whitespace()
-            .filter(|word| !crate::todo::is_token(word))
-            .collect::<Vec<_>>()
-            .join(" ")
-            .chars()
-            .take(140)
-            .collect()
+        let (tokens, words): (Vec<_>, Vec<_>) = text.split_whitespace().partition(|word| crate::todo::is_token(word));
+        hidden.push(' ');
+        hidden.push_str(&tokens.join(" "));
+        (words.join(" "), hidden.trim().to_owned())
     }
 
     /// Identifiants des notes vers lesquelles pointe le corps (liens `../AAAA/<ULID>.md`).
@@ -244,6 +257,18 @@ mod tests {
     fn l_extrait_se_lit_comme_une_phrase() {
         let body = "Voir **[le devis](x.md)**.\n\n- [ ] Appeler p:1 due:2027-01-05T09:30 remind:-1h #maison\n";
         assert_eq!(Note::new("Essai", body).excerpt(), "Voir le devis. Appeler #maison");
+    }
+
+    #[test]
+    fn ce_qui_ne_se_lit_pas_reste_cherchable() {
+        let body = "Le [plan](https://exemple.fr/x) et [Devis](../2026/01J8ZK3V5X7Y9A1B2C3D4E5F6G.md) **urgent**\n\n\
+                    - [ ] Payer due:2027-01-05 p:1 #maison\n\n<details>caché</details>\n";
+        let (text, hidden) = Note::new("Essai", body).plain(usize::MAX);
+        assert_eq!(text, "Le plan et Devis urgent Payer #maison");
+        assert_eq!(
+            hidden,
+            "https://exemple.fr/x <details>caché</details>\n due:2027-01-05 p:1"
+        );
     }
 
     #[test]

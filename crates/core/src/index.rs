@@ -12,7 +12,7 @@ use crate::vault::DEFAULT_PROFILE;
 use crate::{Note, Vault, todo};
 
 /// À incrémenter à chaque changement de schéma ou d'extraction : l'index est alors reconstruit.
-const VERSION: i64 = 6;
+const VERSION: i64 = 7;
 
 const NOTE: &str = "n.id, n.title, n.profile, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt, n.deleted";
 
@@ -29,7 +29,8 @@ CREATE TABLE todos (
 CREATE TABLE links (source TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY (source, target)) WITHOUT ROWID;
 CREATE INDEX links_target ON links (target);
 -- rowid = notes.num : retrouver une ligne FTS par une autre colonne parcourrait toute la table.
-CREATE VIRTUAL TABLE fts USING fts5(title, body, tags, tokenize = 'unicode61 remove_diacritics 2');
+-- `hidden` : ce qui se trouve sans jamais être montré.
+CREATE VIRTUAL TABLE fts USING fts5(title, body, tags, hidden, tokenize = 'unicode61 remove_diacritics 2');
 ";
 
 pub struct Index {
@@ -53,7 +54,8 @@ pub struct NoteRow {
 #[derive(Debug, Clone, Serialize)]
 pub struct Hit {
     pub id: String,
-    /// Passage trouvé ; chaque mot reconnu est entre U+0001 et U+0002.
+    /// Passage trouvé, comme on le lit ; chaque mot reconnu est entre U+0001 et U+0002. Sans marque, la note répond
+    /// par son titre, un tag, ou l'adresse d'un lien.
     pub snippet: String,
 }
 
@@ -183,7 +185,7 @@ impl Index {
         self.query_notes(
             &format!(
                 "SELECT {NOTE} FROM fts JOIN notes n ON n.num = fts.rowid
-                 WHERE fts MATCH ?1 AND (?2 IS NULL OR n.profile = ?2) ORDER BY bm25(fts, 10, 1, 5) LIMIT 50"
+                 WHERE fts MATCH ?1 AND (?2 IS NULL OR n.profile = ?2) ORDER BY bm25(fts, 10, 1, 5, 0.5) LIMIT 50"
             ),
             params![match_expression(query)?, profile],
         )
@@ -193,7 +195,7 @@ impl Index {
     pub fn search_snippets(&self, profile: Option<&str>, query: &str) -> Result<Vec<Hit>> {
         let mut statement = self.db.prepare(
             "SELECT n.id, snippet(fts, 1, char(1), char(2), '…', 14) FROM fts JOIN notes n ON n.num = fts.rowid
-             WHERE fts MATCH ?1 AND (?2 IS NULL OR n.profile = ?2) ORDER BY bm25(fts, 10, 1, 5) LIMIT 200",
+             WHERE fts MATCH ?1 AND (?2 IS NULL OR n.profile = ?2) ORDER BY bm25(fts, 10, 1, 5, 0.5) LIMIT 200",
         )?;
         let rows = statement.query_map(params![match_expression(query)?, profile], |row| {
             Ok(Hit {
@@ -357,9 +359,10 @@ fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Resul
     if meta.deleted.is_some() {
         return Ok(());
     }
+    let (text, hidden) = note.plain(usize::MAX);
     tx.execute(
-        "INSERT INTO fts (rowid, title, body, tags) VALUES (last_insert_rowid(), ?1, ?2, ?3)",
-        params![meta.title, note.body, meta.tags.join(" ")],
+        "INSERT INTO fts (rowid, title, body, tags, hidden) VALUES (last_insert_rowid(), ?1, ?2, ?3, ?4)",
+        params![meta.title, text, meta.tags.join(" "), hidden],
     )?;
     for todo in todo::extract(&note.body) {
         tx.execute(

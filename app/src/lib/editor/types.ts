@@ -1,3 +1,4 @@
+import type { Search } from "../passages";
 import type { TodoTokens } from "../tokens";
 
 export type Action =
@@ -64,6 +65,13 @@ export interface EditorEvents {
   openLink: (href: string) => void;
   editTokens: () => void;
   images: (files: File[]) => void;
+  /** Passages surlignés, et celui qu'on montre. */
+  found: (found: Found) => void;
+}
+
+export interface Found {
+  total: number;
+  current: number;
 }
 
 export interface NoteEditor {
@@ -97,6 +105,13 @@ export interface NoteEditor {
   /** Remet le curseur sans rien faire défiler. */
   place(offset: number, inner: number, focus: boolean): void;
   focused(): boolean;
+  /** Surligne ce qui répond, sans rien écrire dans la note. `current` : celui à montrer ; d'office, le meilleur. */
+  find(search: Search | null, current?: number): void;
+  /** Passe `step` passages plus loin, en boucle, et l'amène à l'écran. */
+  showFound(step: number): void;
+  /** Reprend la main sur le texte, au passage montré s'il y en a un. */
+  focusFound(): void;
+  selectedText(): string;
   destroy(): void;
 }
 

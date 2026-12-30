@@ -4,6 +4,7 @@
   import { shortDate } from "../lib/dates";
   import { menu } from "../lib/menu.svelte";
   import { listMenu, noteMenu } from "../lib/menus";
+  import { matcher, pieces } from "../lib/passages";
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
 
@@ -35,6 +36,19 @@
     list?.scrollTo(0, 0);
   });
 
+  const match = $derived(matcher({ query: store.query, words: true }));
+
+  /** Depuis une recherche, la note s'ouvre au passage trouvé. */
+  function open(id: string) {
+    ui.find = store.query.trim() ? { note: id, query: store.query, words: true } : null;
+    store.select(id);
+  }
+
+  function clear() {
+    store.search("");
+    if (ui.find?.words) ui.find = null;
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (!rows?.length) return;
     const index = rows.findIndex((row) => row.id === store.selectedId);
@@ -42,13 +56,14 @@
     if (move !== undefined) {
       event.preventDefault();
       const next = Math.min(Math.max(move, 0), rows.length - 1);
-      store.select(rows[next]!.id);
+      open(rows[next]!.id);
       if (!list) return;
       if (next * ROW < list.scrollTop) list.scrollTop = next * ROW;
       if ((next + 1) * ROW > list.scrollTop + height) list.scrollTop = (next + 1) * ROW - height;
     } else if (event.key === "Enter") {
       event.preventDefault();
-      ui.editor?.focus();
+      if (ui.find) ui.editor?.focusFound();
+      else ui.editor?.focus();
     } else if (event.key === "Delete" && index >= 0) {
       // La note ouverte peut venir d'ailleurs : on ne supprime que ce que la liste montre.
       event.preventDefault();
@@ -82,6 +97,10 @@
   }
 </script>
 
+{#snippet marked(parts: { text: string; hit: boolean }[])}
+  {#each parts as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
+{/snippet}
+
 <section aria-label="Liste des notes">
   <header>
     <button
@@ -109,17 +128,17 @@
       value={store.query}
       oninput={(event) => store.search(event.currentTarget.value)}
       onkeydown={(event) => {
-        if (event.key === "Escape") store.search("");
+        if (event.key === "Escape") clear();
         if (event.key === "ArrowDown" || event.key === "Enter") {
           event.preventDefault();
           const target = store.visible?.[0];
-          if (target) store.select(target.id);
+          if (target) open(target.id);
           list?.focus();
         }
       }}
     />
     {#if store.query}
-      <button class="button icon" aria-label="Effacer la recherche" onclick={() => store.search("")}><X size={14} /></button>
+      <button class="button icon" aria-label="Effacer la recherche" onclick={clear}><X size={14} /></button>
     {/if}
   </div>
 
@@ -183,13 +202,13 @@
             aria-setsize={rows.length}
             aria-posinset={first + index + 1}
             onpointerenter={() => store.prefetch(note.id)}
-            onclick={() => store.select(note.id)}
+            onclick={() => open(note.id)}
           >
-            <strong>{note.title}</strong>
+            <strong>{@render marked(pieces(note.title, match))}</strong>
             <p>
-              {#if snippet}
-                {#each parts(snippet) as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
-              {:else}{note.excerpt || "Note vide"}{/if}
+              <!-- Sans marque : la note répond par son titre, un tag ou l'adresse d'un lien. -->
+              {#if snippet?.includes("\u0001")}{@render marked(parts(snippet))}
+              {:else}{@render marked(pieces(note.excerpt || "Note vide", match))}{/if}
             </p>
             <small>
               <time datetime={note.updated}>{shortDate(note.updated)}</time>

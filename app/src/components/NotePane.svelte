@@ -15,6 +15,7 @@
   import { store } from "../lib/store.svelte";
   import { type Mode, ui } from "../lib/ui.svelte";
   import Backlinks from "./Backlinks.svelte";
+  import FindBar from "./FindBar.svelte";
   import Mentions from "./Mentions.svelte";
   import Prose from "./Prose.svelte";
   import TableTools from "./TableTools.svelte";
@@ -58,6 +59,10 @@
       else store.say("Ce lien ne mène ni à une note ni au web", "error");
     },
     editTokens: () => (ui.reminder = true),
+    found(next) {
+      const { total, current } = ui.found;
+      if (next.total !== total || next.current !== current) ui.found = next;
+    },
     async images(files) {
       for (const file of files) {
         const path = await attachImage(file);
@@ -168,7 +173,7 @@
   }
 </script>
 
-<main>
+<main class="note-pane">
   {#if store.selectedId || store.notes === null}
     <header>
       <div class="top">
@@ -281,6 +286,7 @@
         <button class="button primary" onclick={() => store.compare(conflict)}>Comparer</button>
       </div>
     {/if}
+    {#if session}<FindBar note={session.id} />{/if}
     <div class="scroll" bind:this={scroller}>
       {#if session}
         {#key `${session.serial} ${session.revision} ${ui.mode}`}

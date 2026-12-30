@@ -6,6 +6,7 @@ import { readTokens, staleRanges, writeTokens } from "../tokens";
 import { FILLER, keepReminder, tokenChips } from "./chips";
 import { ticking } from "./ticking";
 import { richExtensions } from "./extensions";
+import { askRich, finding, richFinding } from "./finding";
 import { LosslessDocument } from "./lossless";
 import { editTable, insertTable, tableState } from "./table";
 import { type Action, type EditorEvents, imagesIn, INLINE, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
@@ -31,7 +32,7 @@ export function createRichEditor(
   events: EditorEvents,
   resolveImage: (src: string) => string,
 ): NoteEditor | null {
-  const extensions = [...richExtensions({ resolveImage }), tokenChips(events.editTokens), ticking];
+  const extensions = [...richExtensions({ resolveImage }), tokenChips(events.editTokens), ticking, finding];
   const manager = new MarkdownManager({ extensions });
   const editor = new Editor({
     element: host,
@@ -94,6 +95,8 @@ export function createRichEditor(
   const report = () => {
     const active = ACTIVE.filter(([, name, attributes]) => editor.isActive(name, attributes));
     events.active(new Set(active.map(([action]) => action)));
+    const { ranges, current } = richFinding(editor.state);
+    events.found({ total: ranges.length, current });
     if (editor.isFocused) events.table(tableState(editor));
     const mention = editor.isFocused ? mentionRange() : null;
     if (!mention) return events.mention(null);
@@ -111,6 +114,8 @@ export function createRichEditor(
   });
 
   report();
+
+  const showCurrent = () => editor.view.dom.querySelector(".found.current")?.scrollIntoView({ block: "center" });
 
   const line = () => {
     const { $from } = editor.state.selection;
@@ -232,6 +237,29 @@ export function createRichEditor(
       if (focus) editor.view.focus();
     },
     focused: () => editor.view.hasFocus(),
+    find: (search, current) => editor.view.dispatch(askRich(editor.state, { search, current })),
+    showFound(step) {
+      const { search, ranges, current } = richFinding(editor.state);
+      if (!ranges.length) return;
+      const next = (current + step + ranges.length) % ranges.length;
+      editor.view.dispatch(askRich(editor.state, { search, current: next }));
+      showCurrent();
+    },
+    focusFound() {
+      const { ranges, current } = richFinding(editor.state);
+      const range = ranges[current];
+      if (range) {
+        const { doc, tr } = editor.state;
+        const ends = [doc.resolve(range.from), doc.resolve(range.to)] as const;
+        const selection = ends[0].parent.isTextblock ? TextSelection.between(...ends) : TextSelection.near(ends[0]);
+        editor.view.dispatch(tr.setSelection(selection));
+      }
+      editor.view.focus();
+    },
+    selectedText() {
+      const { from, to } = editor.state.selection;
+      return editor.state.doc.textBetween(from, to, "\n", " ");
+    },
     destroy: () => editor.destroy(),
   };
 }

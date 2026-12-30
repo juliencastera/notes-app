@@ -1,4 +1,5 @@
-import type { Action, NoteEditor, TableState } from "./editor/types";
+import type { Action, Found, NoteEditor, TableState } from "./editor/types";
+import type { Search } from "./passages";
 
 export type Mode = "rich" | "source";
 
@@ -25,6 +26,9 @@ class Ui {
   tablePicker = $state(false);
   /** Le tableau où l'on écrit, en texte riche. */
   table = $state.raw<TableState | null>(null);
+  /** Recherche dans le texte d'une note ; elle se ferme avec elle. */
+  find = $state.raw<(Search & { note: string }) | null>(null);
+  found = $state.raw<Found>({ total: 0, current: 0 });
   joplin = $state(false);
   question = $state.raw<Question | null>(null);
   /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */

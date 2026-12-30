@@ -27,6 +27,16 @@
       outline: none;
     }
 
+    & .found {
+      border-radius: 2px;
+      color: inherit;
+      background: light-dark(oklch(0.9 0.09 85), oklch(0.42 0.07 75));
+
+      &.current {
+        outline: 2px solid light-dark(oklch(0.62 0.13 70), oklch(0.78 0.12 80));
+      }
+    }
+
     /* Une note que le texte riche ne sait pas montrer, en lecture seule. */
     & > .source {
       flex: 1;

@@ -68,7 +68,7 @@
     event.preventDefault();
     event.stopPropagation();
     // Derrière une fenêtre ouverte, on ne verrait pas ce que le raccourci a fait.
-    if (!document.querySelector("dialog[open]")) command.run();
+    if (!document.querySelector("dialog[open]")) (command.press ?? command.run)();
   }
 
   /** Celui du navigateur (« Actualiser », « Imprimer »…) n'a de sens que dans un champ ou sur un texte choisi. */
