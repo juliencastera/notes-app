@@ -21,6 +21,8 @@
       flex: 1;
       min-width: 0;
       max-width: 46rem;
+      /* Centré dans une grande fenêtre ; la page en donne la mesure. */
+      margin-left: var(--gutter, 0px);
       padding: 1.25rem 1.25rem 4rem;
       font-size: 0.9688rem;
       line-height: 1.65;

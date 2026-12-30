@@ -66,7 +66,7 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.35rem 1rem;
+    padding: 0.35rem calc(1rem + var(--gutter, 0px));
     border-bottom: 1px solid var(--line);
     background: var(--panel);
   }

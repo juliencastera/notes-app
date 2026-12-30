@@ -13,7 +13,7 @@
 </script>
 
 <script lang="ts">
-  import { Trash2, X } from "@lucide/svelte";
+  import { Maximize2, Minimize2, Trash2, X } from "@lucide/svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { tick, untrack } from "svelte";
 
@@ -214,7 +214,8 @@
 
 <main class="note-pane">
   {#if store.selectedId || store.notes === null}
-    <header>
+    <!-- En mode concentration, les outils n'apparaissent qu'au survol, ou quand on s'en sert. -->
+    <header class={{ quiet: ui.focus && !ui.reminder && !ui.tablePicker }}>
       <div class="top">
         <input
           id="note-title"
@@ -242,6 +243,15 @@
           <button class="button" aria-pressed={ui.mode === "rich"} onclick={() => ui.setMode("rich")}>Texte</button>
           <button class="button" aria-pressed={ui.mode === "source"} onclick={() => ui.setMode("source")}>Markdown</button>
         </div>
+        <button
+          class={["button icon focus", { on: ui.focus }]}
+          title={ui.focus ? "Quitter le mode concentration (F11)" : "Mode concentration (F11)"}
+          aria-label="Mode concentration"
+          aria-pressed={ui.focus}
+          onclick={() => ui.toggleFocus()}
+        >
+          {#if ui.focus}<Minimize2 size={16} />{:else}<Maximize2 size={16} />{/if}
+        </button>
         <button
           class="button icon"
           title="Supprimer la note"
@@ -365,11 +375,25 @@
     flex-direction: column;
     min-width: 0;
     background: var(--page);
+    container-type: inline-size;
+    /* Ce qui reste de chaque côté d'une colonne de texte. */
+    --gutter: max(0px, (100cqi - 46rem) / 2);
   }
 
   header {
-    padding: 0.6rem 1rem 0;
+    padding: 0.6rem calc(1rem + var(--gutter)) 0;
     border-bottom: 1px solid var(--line);
+
+    & > :global(:not(.top)) {
+      transition: opacity 0.15s;
+    }
+    &.quiet:not(:hover, :focus-within) {
+      border-color: transparent;
+
+      & > :global(:not(.top)) {
+        opacity: 0;
+      }
+    }
   }
 
   .top,
@@ -489,7 +513,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.45rem 1rem 0.45rem 1.25rem;
+    padding: 0.45rem calc(1rem + var(--gutter)) 0.45rem calc(1.25rem + var(--gutter));
     border-bottom: 1px solid var(--line);
     background: var(--panel);
   }
@@ -506,7 +530,9 @@
     display: grid;
     align-content: start;
     gap: 0.9rem;
+    width: 100%;
     max-width: 46rem;
+    margin-left: var(--gutter);
     padding: 1.75rem 1.25rem;
 
     & div {
@@ -514,6 +540,26 @@
     }
     /* Une note déjà en mémoire s'affiche sans passer par là : pas de clignotement pour quelques millisecondes. */
     animation: appear 0s 80ms both;
+  }
+
+  @container (width < 34rem) {
+    .focus:not(.on) {
+      display: none;
+    }
+  }
+
+  /* Peu de hauteur : elle va d'abord au texte. */
+  @media (height < 600px) {
+    header {
+      padding-top: 0.25rem;
+    }
+    .title {
+      height: 1.9rem;
+      font-size: 1.1rem;
+    }
+    .meta {
+      padding-block: 0 0.1rem;
+    }
   }
 
   @keyframes appear {

@@ -43,8 +43,8 @@
 
 <style>
   aside {
-    max-width: 46rem;
-    margin: 0 1.25rem 1.5rem;
+    max-width: 43.5rem;
+    margin: 0 1.25rem 1.5rem calc(1.25rem + var(--gutter, 0px));
     padding-top: 0.9rem;
     border-top: 1px solid var(--line);
   }

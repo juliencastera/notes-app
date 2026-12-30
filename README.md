@@ -77,6 +77,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+B, Ctrl+I | Gras, italique |
 | Ctrl+S | Synchroniser |
 | Ctrl+Maj+P | Profil suivant |
+| F11 | Mode concentration : ne garder que la page |
 | Ctrl+Maj+B, Ctrl+Maj+L | Carnets, thème |
 | Ctrl+, | Réglages : profils, corbeille, serveur, version |
 | Flèches, Entrée, Ctrl+Entrée, Suppr | Dans la corbeille : parcourir, lire, restaurer, effacer |

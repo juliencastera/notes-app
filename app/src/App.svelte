@@ -21,6 +21,9 @@
   import { store } from "./lib/store.svelte";
   import { ui } from "./lib/ui.svelte";
 
+  /** Mode concentration ; sans note à l'écran, il attend. */
+  const alone = $derived(ui.focus && store.view === "notes" && store.selectedId !== null);
+
   $effect(() => {
     document.documentElement.dataset.profile = store.profile.color;
   });
@@ -91,7 +94,7 @@
 {#if store.phase === "welcome"}
   <Welcome />
 {:else}
-  <div class={["app", { "no-side": !ui.sidebar, wide: store.view !== "notes" }]}>
+  <div class={["app", { alone, "no-side": !ui.sidebar, wide: store.view !== "notes" }]}>
     <Sidebar />
     {#if store.view === "todos"}
       {#key store.profile.slug}<Todos />{/key}
@@ -129,13 +132,17 @@
     &.no-side.wide {
       grid-template-columns: minmax(0, 1fr);
     }
-    &.no-side > :global(.sidebar) {
+    &.no-side > :global(.sidebar),
+    &.alone > :global(:not(main)) {
       display: none;
+    }
+    &.alone {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
   @media (width < 900px) {
-    .app {
+    .app:not(.alone) {
       grid-template-columns: 11rem 14rem minmax(0, 1fr);
 
       &.wide {

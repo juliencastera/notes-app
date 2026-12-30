@@ -15,6 +15,8 @@ export interface Question {
 /** Ce qui ne concerne que l'affichage. */
 class Ui {
   sidebar = $state(true);
+  /** Mode concentration : plus que la page. */
+  focus = $state(false);
   mode = $state<Mode>(localStorage.getItem("mode") === "source" ? "source" : "rich");
   palette = $state<"closed" | "open" | "link" | "file">("closed");
   editor = $state.raw<NoteEditor | null>(null);
@@ -34,6 +36,12 @@ class Ui {
   /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */
   settings = $state<"closed" | "open" | "new-profile">("closed");
   closeAnyway = false;
+
+  toggleFocus(): void {
+    this.focus = !this.focus;
+    // Ce qui avait le focus vient peut-être de disparaître avec la liste.
+    if (this.focus && !document.activeElement?.closest(".note-pane")) this.editor?.focus();
+  }
 
   setMode(mode: Mode): void {
     this.mode = mode;

@@ -31,13 +31,16 @@
   ];
   const style = $derived(styles.find(([action]) => ui.active.has(action))?.[0] ?? "paragraph");
 
+  /** Laissées de côté dans une page étroite ; le clic droit les propose aussi. */
+  const SPARE: ReadonlySet<Action> = new Set(["strike", "code", "quote"]);
+
   /** Garde le curseur et la sélection dans le texte. */
   const keepFocus = (event: Event) => event.preventDefault();
 </script>
 
 {#snippet tool(action: Action, label: string, keys: string, Icon: typeof Bold)}
   <button
-    class="button icon"
+    class={["button icon", { spare: SPARE.has(action) }]}
     disabled={disabled || (ui.table !== null && !INLINE.has(action))}
     title={keys ? `${label} (${keys})` : label}
     aria-label={label}
@@ -113,7 +116,7 @@
     onmousedown={keepFocus}
     onclick={() => ui.editor?.run("todo")}
   >
-    <ListTodo size={16} />Todo
+    <ListTodo size={16} /><span class="label">Todo</span>
   </button>
   <button
     id="reminder-button"
@@ -124,7 +127,7 @@
     onmousedown={keepFocus}
     onclick={() => (ui.reminder = !ui.reminder)}
   >
-    <BellPlus size={16} />Rappel
+    <BellPlus size={16} /><span class="label">Rappel</span>
   </button>
   <button
     class="button"
@@ -133,7 +136,7 @@
     onmousedown={keepFocus}
     onclick={() => (ui.palette = "link")}
   >
-    <Link2 size={16} />Note
+    <Link2 size={16} /><span class="label">Note</span>
   </button>
 </div>
 {#if ui.reminder && ui.editor}<Reminder editor={ui.editor} />{/if}
@@ -154,6 +157,27 @@
 
   .gap {
     width: 0.6rem;
+  }
+
+  @container (width < 34rem) {
+    .spare {
+      display: none;
+    }
+    .gap {
+      width: 0;
+    }
+    .label {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    .button:has(.label) {
+      width: 1.875rem;
+      padding: 0;
+      justify-content: center;
+    }
   }
 
   .style {

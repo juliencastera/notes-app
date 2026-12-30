@@ -12,13 +12,20 @@ export interface Command {
   shift?: boolean;
   /** Avec Alt au lieu de Ctrl. */
   alt?: boolean;
+  /** Seule, sans Ctrl. */
+  bare?: boolean;
   run: () => void;
   /** Ce que fait le raccourci, quand cela dépend de l'endroit où l'on est. */
   press?: () => void;
 }
 
-function focusSearch(): void {
+function showNotes(): void {
+  ui.focus = false;
   store.view = "notes";
+}
+
+function focusSearch(): void {
+  showNotes();
   requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.select());
 }
 
@@ -50,7 +57,7 @@ export const commands: Command[] = [
   { label: "Aller à une note, un carnet, un tag ou une commande", keys: "Ctrl+K", key: "k", run: () => (ui.palette = "open") },
   { label: "Revenir à la note d'avant", keys: "Alt+←", key: "arrowleft", alt: true, run: () => store.go(-1) },
   { label: "Repartir vers la note d'après", keys: "Alt+→", key: "arrowright", alt: true, run: () => store.go(1) },
-  { label: "Voir les notes", keys: "Ctrl+1", key: "1", run: () => (store.view = "notes") },
+  { label: "Voir les notes", keys: "Ctrl+1", key: "1", run: showNotes },
   { label: "Voir les todos", keys: "Ctrl+2", key: "2", run: () => (store.view = "todos") },
   { label: "Voir la corbeille", keys: "Ctrl+3", key: "3", run: () => (store.view = "trash") },
   { label: "Synchroniser", keys: "Ctrl+S", key: "s", run: () => void store.syncNow() },
@@ -79,7 +86,8 @@ export const commands: Command[] = [
     shift: true,
     run: () => (ui.tablePicker = ui.editor !== null),
   },
-  { label: "Afficher ou masquer les carnets", keys: "Ctrl+Maj+B", key: "b", shift: true, run: () => (ui.sidebar = !ui.sidebar) },
+  { label: "Afficher ou masquer les carnets", keys: "Ctrl+Maj+B", key: "b", shift: true, run: () => (ui.focus ? (ui.focus = false) : (ui.sidebar = !ui.sidebar)) },
+  { label: "Mode concentration : plus que la page", keys: "F11", key: "f11", bare: true, run: () => ui.toggleFocus() },
   { label: "Thème clair ou sombre", keys: "Ctrl+Maj+L", key: "l", shift: true, run: toggleTheme },
 ];
 
@@ -119,6 +127,7 @@ export function profileCommands(): Command[] {
 }
 
 export function matches(event: KeyboardEvent, command: Command): boolean {
+  if (command.bare) return event.key.toLowerCase() === command.key && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
   if (command.alt) {
     return event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === command.key;
   }

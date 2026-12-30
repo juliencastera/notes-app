@@ -21,6 +21,11 @@
   /** La note ouverte, sur laquelle les actions portent. */
   const opened = $derived(store.view === "notes" ? store.notes?.find(({ id }) => id === store.selectedId) : undefined);
 
+  function goTo(scope: typeof store.scope) {
+    ui.focus = false;
+    store.show(scope);
+  }
+
   const items = $derived.by((): Item[] => {
     if (ui.palette === "closed") return [];
     const text = fold(query.trim());
@@ -78,7 +83,7 @@
               label: notebook.title,
               hint: "Carnet",
               notebook,
-              run: () => store.show({ kind: "notebook", value: notebook.slug }),
+              run: () => goTo({ kind: "notebook", value: notebook.slug }),
             })),
           ...store.tags
             .filter(([tag]) => answers(`#${tag}`))
@@ -87,7 +92,7 @@
               label: tag,
               hint: count > 1 ? `${count} notes` : "1 note",
               icon: Hash,
-              run: () => store.show({ kind: "tag", value: tag }),
+              run: () => goTo({ kind: "tag", value: tag }),
             })),
         ]
       : [];
