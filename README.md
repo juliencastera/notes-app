@@ -45,6 +45,9 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   ou avec Alt+↑ et Alt+↓. Tout est synchronisé avec les notes.
 - **Échéance et rappel** : dans le texte, une pastille qui se clique pour la régler et s'efface d'un bloc. Copier un todo
   copie aussi son rappel. Le mode Markdown montre l'écriture d'origine (`due:`, `remind:`).
+- **Todos** : ce qui est fini aujourd'hui reste sous la liste, et l'onglet « Terminés » garde l'historique par jour. Le
+  champ du haut ajoute à la note « À trier » du profil. Cocher un todo répété écrit le suivant ; coché en retard, il
+  saute les jours manqués.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app

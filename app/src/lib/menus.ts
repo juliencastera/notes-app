@@ -26,6 +26,7 @@ import {
   Pin,
   PinOff,
   RefreshCw,
+  Repeat,
   Scissors,
   SquarePen,
   Strikethrough,
@@ -41,7 +42,7 @@ import { hrefTo } from "./links";
 import type { Entry, Item } from "./menu.svelte";
 import { LOST, peersOf } from "./notebooks";
 import { store } from "./store.svelte";
-import { formatDue } from "./tokens";
+import { formatDue, REPEATS } from "./tokens";
 import type { TodoRow } from "./types";
 import { ui } from "./ui.svelte";
 import { laterChoices, soonChoices } from "./when";
@@ -188,6 +189,17 @@ export function todoMenu(todo: TodoRow): Entry[] {
           label,
           checked: todo.priority === value,
           run: () => store.prioritizeTodo(todo, value),
+        })),
+    },
+    {
+      label: "Répéter",
+      icon: Repeat,
+      disabled: todo.done,
+      items: () =>
+        ([[null, "Jamais"], ...REPEATS] as const).map(([value, label]) => ({
+          label,
+          checked: todo.every === value,
+          run: () => store.repeatTodo(todo, value),
         })),
     },
     ...when(todo.due || todo.remind_at, {

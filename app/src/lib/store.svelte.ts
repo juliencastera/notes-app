@@ -7,7 +7,7 @@ import { newId } from "./links";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
 import { NoteSession } from "./session.svelte";
 import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
-import { postponed, remindToken } from "./todos";
+import { dayFrom, postponed, remindToken } from "./todos";
 import { localMinute } from "./tokens";
 import type { Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow } from "./types";
 
@@ -511,7 +511,12 @@ class Store {
 
   /** Échéance et rappel d'un todo, depuis la liste. Annulable en recommençant : la note garde le reste de la ligne. */
   planTodo(todo: TodoRow, due: string | null, remind: string | null): void {
-    void this.editTodo(todo, { plan: { due, remind } }, { due, remind_at: remind && due });
+    void this.editTodo(todo, { plan: { due, remind } }, { due, remind_at: remind && due, every: due && todo.every });
+  }
+
+  /** Sans échéance, la première est aujourd'hui. */
+  repeatTodo(todo: TodoRow, every: string | null): void {
+    void this.editTodo(todo, { repeat: every }, { every, due: todo.due ?? (every && dayFrom(0)) });
   }
 
   prioritizeTodo(todo: TodoRow, priority: number | null): void {

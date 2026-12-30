@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Bell, ChevronRight, PanelLeft, Plus } from "@lucide/svelte";
+  import { Bell, ChevronRight, PanelLeft, Plus, Repeat } from "@lucide/svelte";
   import { flip } from "svelte/animate";
   import { SvelteSet } from "svelte/reactivity";
   import { fade } from "svelte/transition";
@@ -8,7 +8,7 @@
   import { todoMenu } from "../lib/menus";
   import { store } from "../lib/store.svelte";
   import { byDone, byDue, dayFrom, doneToday, type Group, LATE } from "../lib/todos";
-  import { formatDue } from "../lib/tokens";
+  import { formatDue, tokenLabel } from "../lib/tokens";
   import type { TodoRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
 
@@ -108,6 +108,9 @@
           <span class="note">{todo.note_title}</span>
         </button>
         {#if todo.priority}<span class="priority" title="Priorité {todo.priority}">P{todo.priority}</span>{/if}
+        {#if todo.every}
+          <span class="bell" title="Se répète {tokenLabel({ kind: 'every', value: todo.every })}"><Repeat size={14} /></span>
+        {/if}
         {#if todo.remind_at && !todo.done}
           <span class="bell" title="Rappel : {formatDue(todo.remind_at)}"><Bell size={14} /></span>
         {/if}

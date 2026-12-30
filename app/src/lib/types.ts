@@ -45,7 +45,8 @@ export type TodoEdit =
   | { done: boolean }
   | { plan: { due: string | null; remind: string | null } }
   | { priority: number | null }
-  | { postpone: string };
+  | { postpone: string }
+  | { repeat: string | null };
 
 export interface Profile {
   slug: string;

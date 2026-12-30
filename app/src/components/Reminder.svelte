@@ -3,7 +3,7 @@
 
   import type { NoteEditor } from "../lib/editor/types";
   import { server } from "../lib/server.svelte";
-  import { formatDue, tokenLabel } from "../lib/tokens";
+  import { formatDue, REPEATS, tokenLabel } from "../lib/tokens";
   import { ui } from "../lib/ui.svelte";
   import { laterChoices, soonChoices } from "../lib/when";
 
@@ -15,6 +15,7 @@
   let time = $state(initial.due?.slice(11) ?? "");
   const delay = initial.remind ?? "-0m";
   let remind = $state(delay);
+  let every = $state(initial.every ?? "");
   let priority = $state(initial.priority ?? "");
   let panel = $state<HTMLElement>();
   let position = $state({ left: 0, top: 0 });
@@ -36,7 +37,7 @@
 
   function apply(due: string | null, alert = remind) {
     ui.reminder = false;
-    editor.setTokens({ due, remind: due ? alert : null, priority: priority || null, every: due ? initial.every : null });
+    editor.setTokens({ due, remind: due ? alert : null, priority: priority || null, every: (due && every) || null });
   }
 
   /** Un choix rapide donne l'heure de l'alerte elle-même, quel que soit le délai réglé plus bas. */
@@ -112,6 +113,11 @@
         <label><input class="sr-only" type="radio" name="remind" {value} bind:group={remind} />{label}</label>
       {/each}
     </fieldset>
+    <label for="due-every">Répéter</label>
+    <select id="due-every" class="field" bind:value={every} disabled={!day}>
+      <option value="">jamais</option>
+      {#each REPEATS as [value, label] (value)}<option {value}>{label.toLowerCase()}</option>{/each}
+    </select>
     <label for="due-priority">Priorité</label>
     <select id="due-priority" class="field" bind:value={priority}>
       <option value="">aucune</option>
