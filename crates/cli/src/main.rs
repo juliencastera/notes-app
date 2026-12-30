@@ -1,11 +1,11 @@
 use std::io::Read;
 use std::path::PathBuf;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use chrono::NaiveDate;
 use clap::{Parser, Subcommand, ValueEnum};
 use notes_core::index::{NoteRow, TodoFilter};
-use notes_core::{Index, Note, Vault, sync, vault::slugify};
+use notes_core::{Index, Joplin, Note, Vault, joplin, sync, vault::slugify};
 
 /// Notes Markdown locales, synchronisées par Git.
 #[derive(Parser)]
@@ -68,6 +68,11 @@ enum Command {
     },
     /// Ajoute à la fin de SOURCE un lien vers CIBLE
     Link { source: String, target: String },
+    /// Importe les notes, carnets, tags et images de Joplin, sans rien y modifier ; relançable sans doublon
+    ImportJoplin {
+        /// Dossier du profil (par défaut, celui de Joplin sur ce PC)
+        profile: Option<PathBuf>,
+    },
     /// Commite, récupère, fusionne et envoie
     Sync,
 }
@@ -180,6 +185,19 @@ fn run(cli: Cli) -> Result<()> {
                 Ok(())
             })?;
             println!("{} → {}", source.title, target.title);
+        }
+        Command::ImportJoplin { profile } => {
+            let profile = profile
+                .or_else(joplin::default_profile)
+                .context("Joplin introuvable sur ce PC : indique le dossier de son profil")?;
+            let report = Joplin::open(&profile)?.import(&vault)?;
+            for problem in &report.problems {
+                eprintln!("non repris : {problem}");
+            }
+            println!(
+                "{} notes importées, {} déjà présentes, {} carnets, {} pièces jointes.",
+                report.notes, report.known, report.notebooks, report.assets
+            );
         }
         Command::Sync => {
             let report = sync(&vault)?;

@@ -154,13 +154,32 @@ impl Vault {
     pub fn ensure_notebook(&self, title: &str) -> Result<String> {
         let _guard = self.write_lock()?;
         let slug = slugify(title);
-        let path = format!("notebooks/{slug}.yml");
-        if !self.root.join(&path).exists() {
-            let title = serde_yaml_ng::Value::from(title);
-            let yaml = serde_yaml_ng::to_string(&std::collections::BTreeMap::from([("title", title)]))?;
-            self.write_atomic(&path, yaml.as_bytes())?;
+        if !self.root.join(format!("notebooks/{slug}.yml")).exists() {
+            self.write_notebook(&slug, title)?;
         }
         Ok(slug)
+    }
+
+    /// Comme `ensure_notebook`, mais au titre exact : « C » et « C++ », de même slug, restent deux carnets.
+    pub(crate) fn notebook_titled(&self, title: &str) -> Result<String> {
+        let _guard = self.write_lock()?;
+        let notebooks = self.notebooks()?;
+        if let Some(notebook) = notebooks.iter().find(|notebook| notebook.title == title) {
+            return Ok(notebook.slug.clone());
+        }
+        let slug = slugify(title);
+        let free = (1..)
+            .map(|n| if n == 1 { slug.clone() } else { format!("{slug}-{n}") })
+            .find(|slug| notebooks.iter().all(|notebook| notebook.slug != *slug))
+            .context("aucun nom de carnet libre")?;
+        self.write_notebook(&free, title)?;
+        Ok(free)
+    }
+
+    fn write_notebook(&self, slug: &str, title: &str) -> Result<()> {
+        let title = serde_yaml_ng::Value::from(title);
+        let yaml = serde_yaml_ng::to_string(&std::collections::BTreeMap::from([("title", title)]))?;
+        self.write_atomic(&format!("notebooks/{slug}.yml"), yaml.as_bytes())
     }
 
     pub fn notebooks(&self) -> Result<Vec<Notebook>> {

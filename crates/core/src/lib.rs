@@ -5,6 +5,7 @@
 mod edit;
 mod git;
 pub mod index;
+pub mod joplin;
 pub mod note;
 pub mod sync;
 pub mod todo;
@@ -12,6 +13,7 @@ pub mod vault;
 
 pub use edit::Saved;
 pub use index::Index;
+pub use joplin::{Joplin, JoplinReport};
 pub use note::Note;
 pub use sync::{SyncReport, sync, sync_quietly};
 pub use vault::Vault;
