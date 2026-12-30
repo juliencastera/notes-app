@@ -44,6 +44,7 @@
     });
     // La CLI ou une synchro ont pu modifier des fichiers pendant qu'on était ailleurs.
     const focus = window.onFocusChanged(({ payload: focused }) => {
+      if (focused) store.arrive();
       if (focused) void store.reload();
       else void store.session?.flush();
       // On revient peut-être d'un autre PC, ou on y va.

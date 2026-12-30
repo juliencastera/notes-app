@@ -3,6 +3,7 @@
 
   import { checkVersion, server } from "../lib/server.svelte";
   import { DEFAULT_PROFILE, store } from "../lib/store.svelte";
+  import type { Opening } from "../lib/opening";
   import { ui } from "../lib/ui.svelte";
   import Colors from "./Colors.svelte";
 
@@ -46,6 +47,30 @@
     else void store.editProfile(slug, { title }).then(() => (input.value = current()));
   }
 
+  const DAYS = [
+    [1, "L", "Lundi"],
+    [2, "M", "Mardi"],
+    [3, "M", "Mercredi"],
+    [4, "J", "Jeudi"],
+    [5, "V", "Vendredi"],
+    [6, "S", "Samedi"],
+    [0, "D", "Dimanche"],
+  ] as const;
+
+  /** La règle affichée : ses profils existent encore, ou à défaut le premier qui n'est pas celui de base. */
+  const opening = $derived.by((): Opening => {
+    const { opening, profiles } = store;
+    const known = (slug: string) => profiles.some((profile) => profile.slug === slug);
+    const work = profiles.find(({ slug }) => slug !== DEFAULT_PROFILE)?.slug ?? DEFAULT_PROFILE;
+    return {
+      ...opening,
+      profile: known(opening.profile) ? opening.profile : work,
+      other: known(opening.other) ? opening.other : DEFAULT_PROFILE,
+    };
+  });
+
+  const setOpening = (change: Partial<Opening>) => store.setOpening({ ...opening, ...change });
+
   async function add(event: Event) {
     event.preventDefault();
     if (name.trim() && (await store.addProfile(name.trim()))) dialog?.close();
@@ -64,6 +89,12 @@
     }
   }
 </script>
+
+{#snippet choice(label: string, value: string, choose: (slug: string) => void)}
+  <select class="field" aria-label={label} {value} onchange={(event) => choose(event.currentTarget.value)}>
+    {#each store.profiles as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
+  </select>
+{/snippet}
 
 <dialog
   bind:this={dialog}
@@ -105,6 +136,66 @@
         </form>
       </section>
 
+      {#if store.profiles.length > 1}
+        <section aria-labelledby="settings-opening">
+          <h2 id="settings-opening">Profil à l'ouverture</h2>
+          <p>Réglage propre à ce PC. Tu peux toujours changer de profil à la main.</p>
+          <select
+            class="field"
+            aria-labelledby="settings-opening"
+            value={opening.kind}
+            onchange={(event) => setOpening({ kind: event.currentTarget.value as Opening["kind"] })}
+          >
+            <option value="last">Le dernier utilisé</option>
+            <option value="always">Toujours le même</option>
+            <option value="hours">Selon l'heure</option>
+          </select>
+          {#if opening.kind !== "last"}
+            <div class="opening">
+              {@render choice("Profil", opening.profile, (profile) => setOpening({ profile }))}
+              {#if opening.kind === "hours"}
+                <span>de</span>
+                <input
+                  class="field"
+                  type="time"
+                  aria-label="Début"
+                  value={opening.from}
+                  onchange={(event) => event.currentTarget.value && setOpening({ from: event.currentTarget.value })}
+                />
+                <span>à</span>
+                <input
+                  class="field"
+                  type="time"
+                  aria-label="Fin"
+                  value={opening.to}
+                  onchange={(event) => event.currentTarget.value && setOpening({ to: event.currentTarget.value })}
+                />
+                <div class="days" role="group" aria-label="Jours">
+                  {#each DAYS as [day, letter, name] (day)}
+                    <label title={name}>
+                      <input
+                        class="sr-only"
+                        type="checkbox"
+                        aria-label={name}
+                        checked={opening.days.includes(day)}
+                        onchange={() =>
+                          setOpening({
+                            days: opening.days.includes(day)
+                              ? opening.days.filter((other) => other !== day)
+                              : [...opening.days, day],
+                          })}
+                      />{letter}
+                    </label>
+                  {/each}
+                </div>
+                <span>Sinon</span>
+                {@render choice("Profil le reste du temps", opening.other, (other) => setOpening({ other }))}
+              {/if}
+            </div>
+          {/if}
+        </section>
+      {/if}
+
       <section aria-labelledby="settings-server">
         <h2 id="settings-server">Serveur</h2>
         <p class={{ failed: server.link.state === "failed" }} role="status">{link}</p>
@@ -141,6 +232,38 @@
 </dialog>
 
 <style>
+  .opening {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+  }
+
+  .days {
+    display: flex;
+    gap: 0.2rem;
+    width: 100%;
+
+    & label {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 1.9rem;
+      height: 1.75rem;
+      border-radius: 6px;
+      background: var(--hover);
+    }
+    & label:has(:checked) {
+      color: var(--on-accent);
+      background: var(--accent);
+    }
+    & label:has(:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
   dialog {
     width: min(35rem, 92vw);
     max-height: 88dvh;

@@ -4,6 +4,7 @@ import { SvelteMap } from "svelte/reactivity";
 import { api } from "./api";
 import { AutoSync, type Outcome } from "./autosync";
 import { newId } from "./links";
+import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
 import { NoteSession } from "./session.svelte";
 import type { Note, Notebook, NoteRow, Profile, SyncReport, TodoEdit, TodoRow } from "./types";
 
@@ -58,8 +59,12 @@ class Store {
   everyTodo = $state.raw<TodoRow[] | null>(null);
   private declared = $state.raw<Notebook[]>([]);
   private cards = $state.raw<Profile[]>(knownProfiles());
+  /** Quel profil montrer en arrivant, sur ce PC. */
+  opening = $state.raw<Opening>(readOpening());
+  /** Ce que ce réglage a donné la dernière fois : un choix fait à la main tient jusqu'à ce qu'il change. */
+  private expected = expectedProfile(this.opening);
   /** Profil demandé. Il peut manquer tant que ce PC ne l'a pas reçu. */
-  private wanted = $state(recall<Profile>("profile")?.slug ?? this.cards[0]!.slug);
+  private wanted = $state(this.expected ?? recall<Profile>("profile")?.slug ?? this.cards[0]!.slug);
   problems = $state.raw<string[]>([]);
   query = $state("");
   /** Passages trouvés par la recherche plein texte ; `null` tant qu'elle n'a pas répondu. */
@@ -241,6 +246,29 @@ class Store {
     this.selectedId = null;
     this.session = null;
     this.keepProfile();
+  }
+
+  /** Change la règle, et l'applique tout de suite. */
+  setOpening(opening: Opening): void {
+    this.opening = opening;
+    writeOpening(opening);
+    this.expected = expectedProfile(opening);
+    if (this.expected && this.profiles.some(({ slug }) => slug === this.expected)) this.switchTo(this.expected);
+  }
+
+  /** De retour dans la fenêtre : l'heure a pu changer de profil. Jamais pendant qu'on écrit. */
+  arrive(): void {
+    const expected = expectedProfile(this.opening);
+    if (expected === this.expected) return;
+    this.expected = expected;
+    const before = this.profile;
+    const next = this.profiles.find(({ slug }) => slug === expected);
+    if (this.phase !== "ready" || !next || next === before) return;
+    this.switchTo(next.slug);
+    this.say(`Profil ${next.title}, selon l'heure`, "info", {
+      label: `Revenir à ${before.title}`,
+      run: () => this.switchTo(before.slug),
+    });
   }
 
   private keepProfile(): void {
