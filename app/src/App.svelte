@@ -61,11 +61,13 @@
     const command = commands.find((candidate) => matches(event, candidate));
     if (!command) return;
     event.preventDefault();
+    event.stopPropagation();
     command.run();
   }
 </script>
 
-<svelte:window {onkeydown} />
+<!-- Avant l'éditeur, dont certains raccourcis (Ctrl+E, Ctrl+Maj+B) ont un autre sens. -->
+<svelte:window onkeydowncapture={onkeydown} />
 
 {#if store.phase === "welcome"}
   <Welcome />
