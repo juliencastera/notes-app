@@ -8,8 +8,8 @@ Notes Markdown locales, synchronisées entre plusieurs PC par un dépôt GitHub 
 ## État
 
 L'application de bureau, la CLI, les profils, la synchro automatique, le règlement des conflits et l'import Joplin
-fonctionnent. Le serveur (rappels Telegram, Google Agenda, nouvelles en direct) est écrit et testé, mais pas encore
-installé : d'ici là, un rappel s'écrit et s'affiche dans l'app, sans alerte.
+fonctionnent. Le serveur envoie les rappels par Telegram et prévient les PC des nouveautés ; sans lui, un rappel
+s'affiche dans l'app, sans alerte. Google Agenda reste à essayer avec un vrai compte.
 
 ## Installer
 
@@ -37,6 +37,12 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 - **Profils** : « Perso » existe d'office ; ajoute « Pro » depuis le menu en haut à gauche. L'app n'en montre qu'un à la
   fois : notes, todos, carnets, tags et recherche. Tous partagent le même dépôt GitHub. Le menu au-dessus d'une note la
   range dans un autre profil.
+- **Profil à l'ouverture** : dans les réglages, sur chaque PC, choisis le dernier utilisé, toujours le même, ou selon
+  l'heure et le jour. Un choix fait à la main tient jusqu'au prochain changement d'heure.
+- **Tableaux** : le bouton de la barre ouvre une grille où choisir la taille. Dans le tableau, Tab avance, Entrée descend
+  et les poignées ajoutent, déplacent, alignent ou suppriment lignes et colonnes.
+- **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
+  l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
   cherche aussi des nouveautés chaque minute (5 min en arrière-plan). L'état s'affiche en bas à gauche.
 - **Conflits** : si le même passage change sur deux PC, les deux versions sont gardées. « Comparer » permet de choisir
@@ -55,6 +61,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+T | Transformer la ligne en todo |
 | Ctrl+R | Échéance, rappel, priorité |
 | Ctrl+L, ou `[[` dans le texte | Citer une note |
+| Ctrl+Maj+T | Insérer un tableau |
 | Ctrl+B, Ctrl+I | Gras, italique |
 | Ctrl+S | Synchroniser |
 | Ctrl+Maj+P | Profil suivant |
@@ -81,14 +88,16 @@ Sans `--remote`, le coffre reste local. L'app et la CLI peuvent travailler en m�
 
 ## Serveur
 
-Facultatif. Il lit le dépôt de notes, sans pouvoir y écrire, et envoie les rappels même PC éteints.
+Facultatif. Il lit le dépôt de notes et envoie les rappels même PC éteints. Sous chaque rappel Telegram, « +15 min » et
+« Demain » le redemandent plus tard, et « Fait » coche le todo dans la note.
 
 ```powershell
 docker build -f crates/server/Dockerfile -t notes-server .
 ```
 
 Le conteneur tourne sans privilège et en lecture seule. Il lui faut un volume `/data` accessible à l'utilisateur 568, une
-clé de déploiement GitHub en lecture seule, et un proxy HTTPS devant le port 8080.
+clé de déploiement GitHub, et un proxy HTTPS devant le port 8080. Une clé en lecture seule suffit à tout, sauf au bouton
+« Fait » : pour lui, coche *Allow write access* en ajoutant la clé au dépôt de notes.
 
 | Variable | Rôle |
 |---|---|
@@ -104,7 +113,8 @@ clé de déploiement GitHub en lecture seule, et un proxy HTTPS devant le port 8
 seuls les profils nommés sont servis.
 
 - Webhook GitHub : `https://<adresse>/webhook/github`, type `application/json`, événement *push*.
-- `notes-server check`, dans le conteneur, essaie chaque réglage et envoie un message Telegram.
+- `notes-server check`, dans le conteneur, essaie chaque réglage, dit si « Fait » pourra écrire, et envoie un
+  message Telegram.
 
 ## Tests
 

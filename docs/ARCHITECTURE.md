@@ -16,8 +16,8 @@
  ┌──────────────────────────┼─────────────────────────────┐      │
  │                  GitHub, dépôt privé                   │      │
  └────────┬─────────────────┼───────────────▲─────────────┘      │
-          │ webhook         │               │ fetch, clé en       │
-          ▼                 │               │ LECTURE SEULE       │
+          │ webhook         │               │ fetch ; push pour   │
+          ▼                 │               │ « Fait » seulement  │
    proxy HTTPS ───────► ┌───┴───────────────┴─────────────┐      │
                         │  notes-server (TrueNAS)         ├──────┘
                         │  copie · index · planificateur  │
@@ -81,6 +81,9 @@ Règle retenue : **un bloc auquel on n'a pas touché est réécrit octet pour oc
 Limite assumée : modifier un bloc en mode riche peut en normaliser l'écriture. `app/tests/lossless.test.ts` contient le
 corpus d'allers-retours.
 
+Un tableau reste un tableau Markdown ordinaire : une ligne d'en-tête, l'alignement par colonne, `<br>` pour un retour à la
+ligne dans une cellule. Les cellules fusionnées, que Markdown ne sait pas écrire, sont séparées au collage.
+
 ## Interface instantanée
 
 **Un clic change l'écran tout de suite, le disque suit.** En cas d'échec, on revient en arrière et on le dit.
@@ -119,7 +122,11 @@ repris : la corbeille, les copies de conflit de Joplin et les notes encore chiff
   (note + texte + heure), donc un redémarrage ne renvoie rien. Un rappel manqué part au retour, jusqu'à 3 jours après.
 - **Destinations** : chaque profil peut avoir sa conversation Telegram et son agenda. Une conversation qui refuse les
   messages est réessayée de plus en plus rarement, sans retenir les autres.
-- **Droits** : clé de déploiement en lecture seule. Cocher un todo depuis Telegram demanderait l'écriture.
+- **Boutons** : le serveur attend les appuis par *long polling*, donc sans adresse de plus à ouvrir, et ignore les
+  conversations qui ne sont pas les siennes. Un report reste dans son journal et ne touche pas aux notes ; il tombe si le
+  todo est coché ou son rappel changé.
+- **Droits** : « Fait » est la seule écriture. Il repart d'une copie fraîche, coche, commite et pousse ; si un PC a poussé
+  entre-temps, il recommence. Avec une clé en lecture seule, Telegram affiche le refus et le reste marche.
 - **Déploiement** : image construite sur le PC et poussée dans un registre privé, secrets uniquement sur le NAS. Pas de
   bleu/vert ni de Postgres : deux planificateurs actifs doubleraient les rappels, et une coupure de quelques secondes
   ne se voit pas.
@@ -146,5 +153,5 @@ profil.
 |---|---|---|
 | **1. MVP** | *Fait, à éprouver au quotidien.* App Tauri : liste, éditeur double mode, recherche, vue todos, thèmes, raccourcis, pièces jointes | Tu y écris tes notes tous les jours, et le corpus d'allers-retours passe |
 | **2. CLI et conflits** | *Fait, à éprouver au quotidien.* Synchro automatique, écran de comparaison des conflits, import Joplin | Deux PC utilisés une semaine sans intervention |
-| **3. NAS et Telegram** | *Écrit et testé, pas encore déployé.* `notes-server`, image Docker, webhook, rappels | Un rappel arrive à l'heure, et une seule fois, même après un redémarrage |
+| **3. NAS et Telegram** | *Fait, à éprouver au quotidien.* `notes-server`, image Docker, webhook, rappels et leurs boutons | Un rappel arrive à l'heure, et une seule fois, même après un redémarrage |
 | **4. Finition** | *Fait, l'agenda reste à essayer avec un vrai compte.* Profils, installeurs, annonce des nouvelles versions, Google Agenda en sens unique | Décision prise sur l'agenda |
