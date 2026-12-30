@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
 use ulid::Ulid;
 
@@ -19,6 +19,8 @@ use crate::note::{self, Note};
 use crate::vault::{Vault, hostname};
 
 const MAX_ROUNDS: u32 = 8;
+/// Abandonne un transfert figé (Wi-Fi perdu en route) au lieu d'attendre sans fin.
+const STALLED: [&str; 4] = ["-c", "http.lowSpeedLimit=100", "-c", "http.lowSpeedTime=20"];
 
 #[derive(Debug, Default, Serialize)]
 pub struct SyncReport {
@@ -40,7 +42,20 @@ pub struct Conflict {
     pub copy: String,
 }
 
+/// Synchro demandée par l'utilisateur : Git peut ouvrir une fenêtre de connexion à GitHub.
 pub fn sync(vault: &Vault) -> Result<SyncReport> {
+    run(vault, &[])
+}
+
+/// Synchro lancée par l'application elle-même : si GitHub demande de se reconnecter, elle échoue sans rien afficher.
+pub fn sync_quietly(vault: &Vault) -> Result<SyncReport> {
+    run(
+        vault,
+        &[("GCM_INTERACTIVE", "0"), ("GIT_ASKPASS", ""), ("SSH_ASKPASS", "")],
+    )
+}
+
+fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
     let guard = File::create(vault.local("sync.lock"))?;
     match guard.try_lock() {
         Ok(()) => {}
@@ -69,8 +84,14 @@ pub fn sync(vault: &Vault) -> Result<SyncReport> {
     let upstream = format!("refs/remotes/origin/{branch}");
 
     for round in 0..MAX_ROUNDS {
-        git.run(["fetch", "--quiet", "--prune", "origin"])
-            .context("GitHub injoignable ; tes modifications sont commitées sur ce PC et partiront plus tard")?;
+        let mut args = STALLED.to_vec();
+        args.extend(["fetch", "--quiet", "--prune", "origin"]);
+        let fetch = git.output_with(args, env)?;
+        ensure!(
+            fetch.status.success(),
+            "GitHub injoignable ; tes modifications sont commitées sur ce PC et partiront plus tard : {}",
+            stderr(&fetch)
+        );
 
         if git.ok(["rev-parse", "--verify", "--quiet", &upstream])? {
             if count(vault, &format!("HEAD..{upstream}"))? > 0 {
@@ -85,7 +106,9 @@ pub fn sync(vault: &Vault) -> Result<SyncReport> {
         }
 
         let refspec = format!("HEAD:refs/heads/{branch}");
-        let push = git.output(["push", "--quiet", "origin", &refspec])?;
+        let mut args = STALLED.to_vec();
+        args.extend(["push", "--quiet", "origin", &refspec]);
+        let push = git.output_with(args, env)?;
         if push.status.success() {
             report.sent = true;
             return Ok(report);

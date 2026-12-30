@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use notes_core::{Index, Note, Vault, sync};
+use notes_core::{Index, Note, Vault, sync, sync_quietly};
 use tempfile::TempDir;
 
 struct Lab {
@@ -201,7 +201,11 @@ fn hors_ligne_le_travail_reste_commite() {
         lab.a.root(),
         &["remote", "set-url", "origin", absent.to_str().unwrap()]
     ));
-    assert!(sync(&lab.a).is_err());
+    let error = sync_quietly(&lab.a).unwrap_err().to_string();
+    assert!(
+        error.contains("commitées sur ce PC") && error.contains("absent.git"),
+        "{error}"
+    );
     assert!(git(lab.a.root(), &["diff", "--quiet", "HEAD"]));
     assert_eq!(all_notes(&lab.a).len(), 1);
 }

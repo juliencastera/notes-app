@@ -13,5 +13,5 @@ pub mod vault;
 pub use edit::Saved;
 pub use index::Index;
 pub use note::Note;
-pub use sync::{SyncReport, sync};
+pub use sync::{SyncReport, sync, sync_quietly};
 pub use vault::Vault;

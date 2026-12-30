@@ -11,12 +11,21 @@ pub struct Git<'a>(pub &'a Path);
 
 impl Git<'_> {
     pub fn output<S: AsRef<OsStr>>(&self, args: impl IntoIterator<Item = S>) -> Result<Output> {
+        self.output_with(args, &[])
+    }
+
+    pub fn output_with<S: AsRef<OsStr>>(
+        &self,
+        args: impl IntoIterator<Item = S>,
+        env: &[(&str, &str)],
+    ) -> Result<Output> {
         let mut command = Command::new("git");
         command
             .current_dir(self.0)
             .args(args)
             .env("LC_ALL", "C")
-            .env("GIT_TERMINAL_PROMPT", "0");
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .envs(env.iter().copied());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
