@@ -11,12 +11,14 @@
     ListOrdered,
     ListTodo,
     Strikethrough,
+    Table,
     TextQuote,
   } from "@lucide/svelte";
 
-  import type { Action } from "../lib/editor/types";
+  import { type Action, INLINE } from "../lib/editor/types";
   import { ui } from "../lib/ui.svelte";
   import Reminder from "./Reminder.svelte";
+import TablePicker from "./TablePicker.svelte";
 
   let { disabled, pickImages }: { disabled: boolean; pickImages: (files: File[]) => void } = $props();
   let picker = $state<HTMLInputElement>();
@@ -36,7 +38,7 @@
 {#snippet tool(action: Action, label: string, keys: string, Icon: typeof Bold)}
   <button
     class="button icon"
-    {disabled}
+    disabled={disabled || (ui.table !== null && !INLINE.has(action))}
     title={keys ? `${label} (${keys})` : label}
     aria-label={label}
     aria-pressed={ui.active.has(action)}
@@ -51,7 +53,7 @@
 <div class="toolbar" role="toolbar" aria-label="Mise en forme">
   <span class="style">
     <select
-      {disabled}
+      disabled={disabled || ui.table !== null}
       aria-label="Style du paragraphe"
       value={style}
       onchange={(event) => ui.editor?.run(event.currentTarget.value as Action)}
@@ -79,6 +81,18 @@
   >
     <ImagePlus size={16} />
   </button>
+  <button
+    id="table-button"
+    class="button icon"
+    {disabled}
+    title="Insérer un tableau (Ctrl+Maj+T)"
+    aria-label="Insérer un tableau"
+    aria-expanded={ui.tablePicker}
+    onmousedown={keepFocus}
+    onclick={() => (ui.tablePicker = !ui.tablePicker)}
+  >
+    <Table size={16} />
+  </button>
   <input
     type="file"
     accept="image/*"
@@ -93,7 +107,7 @@
   <span class="gap"></span>
   <button
     class="button"
-    {disabled}
+    disabled={disabled || ui.table !== null}
     title="Todo (Ctrl+T)"
     aria-pressed={ui.active.has("todo")}
     onmousedown={keepFocus}
@@ -104,7 +118,7 @@
   <button
     id="reminder-button"
     class="button"
-    {disabled}
+    disabled={disabled || ui.table !== null}
     title="Échéance et rappel (Ctrl+R)"
     aria-expanded={ui.reminder}
     onmousedown={keepFocus}
@@ -123,6 +137,7 @@
   </button>
 </div>
 {#if ui.reminder && ui.editor}<Reminder editor={ui.editor} />{/if}
+{#if ui.tablePicker && ui.editor}<TablePicker editor={ui.editor} />{/if}
 
 <style>
   .toolbar {

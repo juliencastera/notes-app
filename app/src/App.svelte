@@ -4,6 +4,7 @@
 
   import Compare from "./components/Compare.svelte";
   import Joplin from "./components/Joplin.svelte";
+  import Menu from "./components/Menu.svelte";
   import NoteList from "./components/NoteList.svelte";
   import NotePane from "./components/NotePane.svelte";
   import Palette from "./components/Palette.svelte";
@@ -13,6 +14,7 @@
   import Todos from "./components/Todos.svelte";
   import Welcome from "./components/Welcome.svelte";
   import { commands, matches } from "./lib/commands";
+  import { menu } from "./lib/menu.svelte";
   import { checkVersion, server } from "./lib/server.svelte";
   import { store } from "./lib/store.svelte";
   import { ui } from "./lib/ui.svelte";
@@ -89,6 +91,7 @@
   <Joplin />
   <Settings />
 {/if}
+{#if menu.current}{#key menu.current}<Menu opened={menu.current} />{/key}{/if}
 <Toasts />
 
 <style>

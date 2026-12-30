@@ -9,6 +9,7 @@ import type { MarkdownManager } from "@tiptap/markdown";
 import type { Node as ProseMirrorNode, Schema } from "@tiptap/pm/model";
 
 import { type Block, containsHtml, splitBlocks } from "./blocks";
+import { compactTable } from "./table";
 
 export const RAW_BLOCK = "rawBlock";
 
@@ -101,14 +102,15 @@ export class LosslessDocument {
       return undefined;
     }
     const back = this.simplify(this.manager.serialize({ type: "doc", content: [node] }).trim());
-    return skeleton(back) === skeleton(block.text) ? node : undefined;
+    const essence = (text: string) => skeleton(node.type === "table" ? bareRows(text) : text);
+    return essence(back) === essence(block.text) ? node : undefined;
   }
 
   private toMarkdown(node: ProseMirrorNode): string {
     if (node.type.name === RAW_BLOCK) return node.attrs.source;
     const json = node.toJSON() as JSONContent;
     const text = this.manager.serialize({ type: "doc", content: [json] }).trim();
-    return this.simplify(text);
+    return this.simplify(node.type.name === "table" ? compactTable(text) : text);
   }
 
   /**
@@ -142,6 +144,14 @@ function shorten(match: string): string {
   return { "&lt;": "<", "&gt;": ">", "&amp;": "&" }[match] ?? match;
 }
 
+/** Les barres des deux bouts et les cellules vides en fin de ligne sont facultatives. */
+function bareRows(table: string): string {
+  return table
+    .split("\n")
+    .map((row) => `|${row.trim().replace(/^\|/, "").replace(/(?<!\\)(?:\s*\|)+$/, "")}`)
+    .join("\n");
+}
+
 /**
  * Ce qui doit survivre à un aller-retour. N'ignore que la mise en page du source : espaces, choix entre `*`, `-`, `+`
  * et `_`, longueur des traits, échappements superflus. Un seul caractère de texte perdu rend le bloc intouchable.
@@ -149,6 +159,7 @@ function shorten(match: string): string {
 function skeleton(markdown: string): string {
   return markdown
     .replace(/\\([!-/:-@[-`{-~])/g, "$1")
+    .replace(/<br\s*\/?>/gi, "<br>")
     .replace(/^(.+)\n=+$/gm, "# $1")
     .replace(/^(.+)\n-+$/gm, "## $1")
     .replace(/^[\s|:-]*\|[\s|:-]*$/gm, (row) => row.replace(/-+/g, "-"))

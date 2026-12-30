@@ -1,11 +1,11 @@
 import { Extension, type Extensions, Node } from "@tiptap/core";
 import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 
 import { RAW_BLOCK } from "./lossless";
+import { tableExtensions } from "./table";
 
 /** Rattache chaque bloc à sa source d'origine ; n'apparaît ni dans le HTML ni dans le Markdown. */
 const Origin = Extension.create({
@@ -72,7 +72,7 @@ export function richExtensions({ resolveImage = (src) => src }: RichOptions = {}
     StarterKit.configure({ underline: false, link: { openOnClick: false, autolink: false } }),
     TaskList,
     TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => `Terminé : ${node.textContent}` } }),
-    TableKit.configure({ table: { resizable: false } }),
+    ...tableExtensions,
     Image.extend({
       renderHTML({ HTMLAttributes }) {
         return ["img", { ...HTMLAttributes, src: resolveImage(HTMLAttributes.src ?? ""), loading: "lazy" }];

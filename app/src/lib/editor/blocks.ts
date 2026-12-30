@@ -71,6 +71,9 @@ export function containsHtml(token: Token): boolean {
     header?: { tokens: Token[] }[];
     rows?: { tokens: Token[] }[][];
   };
-  const cells = [...(header ?? []), ...(rows ?? []).flat()].flatMap((cell) => cell.tokens);
+  const cells = [...(header ?? []), ...(rows ?? []).flat()].flatMap((cell) =>
+    // Seul moyen d'aller à la ligne dans une cellule, et l'éditeur riche le comprend.
+    cell.tokens.filter(({ type, raw }) => type !== "html" || !/^<br\s*\/?>$/i.test(raw)),
+  );
   return [...(tokens ?? []), ...(items ?? []), ...cells].some(containsHtml);
 }

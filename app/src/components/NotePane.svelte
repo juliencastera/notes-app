@@ -14,6 +14,7 @@
   import { type Mode, ui } from "../lib/ui.svelte";
   import Backlinks from "./Backlinks.svelte";
   import Mentions from "./Mentions.svelte";
+import TableTools from "./TableTools.svelte";
   import Toolbar from "./Toolbar.svelte";
 
   let mention = $state.raw<Mention | null>(null);
@@ -43,6 +44,7 @@
     changed: () => store.session?.touch(),
     active: (actions) => (ui.active = actions),
     mention: (next) => (mention = next),
+    table: (table) => (ui.table = table),
     mentionKey: (event) => mentions?.onkeydown(event) ?? false,
     openLink(href) {
       const id = noteIdOf(href);
@@ -119,6 +121,7 @@
         place ??= remember(self);
         mounted = null;
         ui.editor = null;
+        ui.table = null;
         mention = null;
       }
       current.destroy();
@@ -261,6 +264,9 @@
         {#key `${session.serial} ${session.revision} ${ui.mode}`}
           <div class="editor" {@attach (host) => untrack(() => mount(host, session, ui.mode))}></div>
         {/key}
+        {#if ui.table && ui.editor}
+          <TableTools table={ui.table} editor={ui.editor} scroller={scroller!} />
+        {/if}
         <Backlinks id={session.id} />
       {:else}
         <div class="waiting" aria-busy="true" aria-label="Chargement de la note">
@@ -418,6 +424,7 @@
   }
 
   .scroll {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -571,17 +578,32 @@
         max-width: 100%;
         border-radius: 6px;
       }
+      /* La marge laisse la place aux poignées : rien ne bouge quand elles apparaissent. */
       & .tableWrapper {
         overflow-x: auto;
+        margin-block: 1.25em 1.6em;
       }
       & table {
         border-collapse: collapse;
+        /* Un tableau trop large défile : on n'y coupe pas les mots pour qu'il tienne. */
+        overflow-wrap: break-word;
         font-variant-numeric: tabular-nums;
       }
       & :is(td, th) {
         padding: 0.35rem 0.7rem;
         border: 1px solid var(--line);
+        min-width: 6rem;
         text-align: left;
+        vertical-align: top;
+      }
+      & [align="center"] {
+        text-align: center;
+      }
+      & [align="right"] {
+        text-align: right;
+      }
+      & .selectedCell {
+        background: color-mix(in oklch, var(--accent) 16%, transparent);
       }
       & th {
         background: var(--panel);

@@ -1,4 +1,4 @@
-import type { Action, NoteEditor } from "./editor/types";
+import type { Action, NoteEditor, TableState } from "./editor/types";
 
 export type Mode = "rich" | "source";
 
@@ -10,6 +10,10 @@ class Ui {
   editor = $state.raw<NoteEditor | null>(null);
   active = $state.raw<ReadonlySet<Action>>(new Set());
   reminder = $state(false);
+  /** Choix de la taille d'un nouveau tableau. */
+  tablePicker = $state(false);
+  /** Le tableau où l'on écrit, en texte riche. */
+  table = $state.raw<TableState | null>(null);
   joplin = $state(false);
   /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */
   settings = $state<"closed" | "open" | "new-profile">("closed");

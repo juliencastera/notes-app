@@ -6,7 +6,8 @@ import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view
 import { tags } from "@lezer/highlight";
 
 import { readTokens, replaceTokens } from "../tokens";
-import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION } from "./types";
+import { blankTable } from "./table";
+import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 
 const highlight = HighlightStyle.define([
   { tag: tags.heading, fontWeight: "650" },
@@ -172,6 +173,40 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       view.dispatch(view.state.replaceSelection(`![${alt.replace(/[\\[\]]/g, "\\$&")}](${src})`));
       view.focus();
     },
+    insertTable(rows, columns) {
+      const { from, to, text } = currentLine();
+      const blank = !text.trim();
+      const lead = blank ? "" : "\n\n";
+      const at = blank ? from : to;
+      view.dispatch({
+        changes: { from: at, to, insert: `${lead}${blankTable(rows, columns)}\n` },
+        selection: { anchor: at + lead.length + 2 },
+        scrollIntoView: true,
+      });
+      view.focus();
+    },
+    // Le configurateur ne s'affiche qu'en texte riche ; ici, on modifie les barres elles-mêmes.
+    editTable: () => undefined,
+    inTable: () => false,
+    aim(x, y) {
+      const { from, to, empty } = view.state.selection.main;
+      const at = view.posAtCoords({ x, y });
+      if (at === null || (!empty && at >= from && at <= to)) return;
+      view.dispatch({ selection: { anchor: at } });
+    },
+    hasSelection: () => !view.state.selection.main.empty,
+    copy(cut) {
+      view.focus();
+      return document.execCommand(cut ? "cut" : "copy");
+    },
+    async paste() {
+      const { text, files } = await readClipboard();
+      view.focus();
+      if (files.length && !text) events.images(files);
+      else view.dispatch(view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
+    },
+    // Le lien se lit et se modifie dans le texte même.
+    unlink: () => undefined,
     tokens: () => readTokens(currentLine().text),
     setTokens(tokens) {
       if (!/^\s*[-*+] \[[ xX]\] /.test(currentLine().text)) editor.run("todo");

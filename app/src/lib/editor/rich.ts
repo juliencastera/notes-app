@@ -6,7 +6,8 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { findTokens, readTokens, staleRanges, tokenLabel, writeTokens } from "../tokens";
 import { richExtensions } from "./extensions";
 import { LosslessDocument } from "./lossless";
-import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION } from "./types";
+import { editTable, insertTable, tableState } from "./table";
+import { type Action, type EditorEvents, imagesIn, INLINE, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 
 const ACTIVE: [Action, string, object?][] = [
   ["heading1", "heading", { level: 1 }],
@@ -109,6 +110,8 @@ export function createRichEditor(
         return true;
       },
       handlePaste(_, event) {
+        // Excel joint une photo des cellules copiées : on veut les cellules.
+        if (event.clipboardData?.getData("text/html").includes("<table")) return false;
         const files = imagesIn(event.clipboardData);
         if (files.length) events.images(files);
         return files.length > 0;
@@ -152,6 +155,7 @@ export function createRichEditor(
   const report = () => {
     const active = ACTIVE.filter(([, name, attributes]) => editor.isActive(name, attributes));
     events.active(new Set(active.map(([action]) => action)));
+    if (editor.isFocused) events.table(tableState(editor));
     const mention = editor.isFocused ? mentionRange() : null;
     if (!mention) return events.mention(null);
     const { left, top, bottom } = editor.view.coordsAtPos(mention.from);
@@ -159,6 +163,13 @@ export function createRichEditor(
   };
   editor.on("update", events.changed);
   editor.on("transaction", reportSoon);
+  editor.on("focus", reportSoon);
+  editor.on("blur", ({ event }) => {
+    if ((event.relatedTarget as Element | null)?.closest(".table-tools, .menu")) return;
+    queueMicrotask(() => {
+      if (!editor.isDestroyed && !editor.isFocused) events.table(null);
+    });
+  });
 
   report();
 
@@ -184,6 +195,7 @@ export function createRichEditor(
     focus: () => void editor.commands.focus(),
     body: () => lossless.serialize(editor.state.doc).markdown,
     run(action) {
+      if (editor.isActive("table") && !INLINE.has(action)) return;
       const chain = editor.chain().focus();
       const steps: Record<Action, () => typeof chain> = {
         paragraph: () => chain.clearNodes(),
@@ -215,8 +227,31 @@ export function createRichEditor(
     insertImage(src, alt) {
       editor.chain().focus().insertContent({ type: "image", attrs: { src, alt } }).run();
     },
+    insertTable: (rows, columns) => insertTable(editor, rows, columns),
+    editTable: (action) => editTable(editor, action),
+    inTable: () => editor.isActive("table"),
+    aim(x, y) {
+      const { selection, doc, tr } = editor.state;
+      const at = editor.view.posAtCoords({ left: x, top: y })?.pos;
+      if (at === undefined || (!selection.empty && at >= selection.from && at <= selection.to)) return;
+      editor.view.dispatch(tr.setSelection(TextSelection.near(doc.resolve(at))));
+    },
+    hasSelection: () => !editor.state.selection.empty,
+    copy(cut) {
+      editor.view.focus();
+      return document.execCommand(cut ? "cut" : "copy");
+    },
+    async paste() {
+      const { html, text, files } = await readClipboard();
+      editor.view.focus();
+      if (files.length && !html.includes("<table")) events.images(files);
+      else if (html) editor.view.pasteHTML(html);
+      else if (text) editor.view.pasteText(text);
+    },
+    unlink: () => void editor.chain().focus().extendMarkRange("link").unsetLink().run(),
     tokens: () => readTokens(line().text),
     setTokens(tokens) {
+      if (editor.isActive("table")) return;
       if (!editor.isActive("taskItem")) editor.chain().focus().clearNodes().toggleTaskList().run();
       const { start, text } = line();
       const written = writeTokens(tokens);

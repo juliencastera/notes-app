@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Command, commands, profileCommands } from "../lib/commands";
+  import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
   import { hrefTo } from "../lib/links";
   import { fold, store } from "../lib/store.svelte";
@@ -29,7 +29,7 @@
       run: command.run,
     });
     const notes = (store.notes ?? []).filter((note) => !linking || note.id !== store.selectedId);
-    const actions = linking ? [] : [...profileCommands(), ...commands].filter((c) => c.key !== "k" && fold(c.label).includes(text));
+    const actions = linking ? [] : [...tableCommands(), ...profileCommands(), ...commands].filter((c) => c.key !== "k" && fold(c.label).includes(text));
     const found = findNotes(notes, query, text ? 30 : linking ? 30 : 6).map(fromNote);
     const creation: Item[] =
       linking && text

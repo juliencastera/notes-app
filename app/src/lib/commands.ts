@@ -1,3 +1,4 @@
+import type { TableAction } from "./editor/types";
 import { store } from "./store.svelte";
 import { toggleTheme } from "./theme.svelte";
 import { ui } from "./ui.svelte";
@@ -15,6 +16,12 @@ export interface Command {
 function focusSearch(): void {
   store.view = "notes";
   requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.select());
+}
+
+/** Une todo est une ligne de liste : le Markdown n'en met pas dans un tableau. */
+function outsideTable(run: () => void): void {
+  if (ui.editor?.inTable()) store.say("Pas de todo ni de rappel dans un tableau");
+  else run();
 }
 
 export const commands: Command[] = [
@@ -39,11 +46,38 @@ export const commands: Command[] = [
   { label: "Réglages", keys: "Ctrl+,", key: ",", run: () => (ui.settings = "open") },
   { label: "Importer depuis Joplin", run: () => (ui.joplin = true) },
   { label: "Citer une note", keys: "Ctrl+L", key: "l", run: () => ui.editor && (ui.palette = "link") },
-  { label: "Échéance et rappel", keys: "Ctrl+R", key: "r", run: () => (ui.reminder = ui.editor !== null) },
-  { label: "Todo", keys: "Ctrl+T", key: "t", run: () => ui.editor?.run("todo") },
+  { label: "Échéance et rappel", keys: "Ctrl+R", key: "r", run: () => outsideTable(() => (ui.reminder = ui.editor !== null)) },
+  { label: "Todo", keys: "Ctrl+T", key: "t", run: () => outsideTable(() => ui.editor?.run("todo")) },
+  {
+    label: "Insérer un tableau",
+    keys: "Ctrl+Maj+T",
+    key: "t",
+    shift: true,
+    run: () => (ui.tablePicker = ui.editor !== null),
+  },
   { label: "Afficher ou masquer les carnets", keys: "Ctrl+Maj+B", key: "b", shift: true, run: () => (ui.sidebar = !ui.sidebar) },
   { label: "Thème clair ou sombre", keys: "Ctrl+Maj+L", key: "l", shift: true, run: toggleTheme },
 ];
+
+const TABLE_ACTIONS: [TableAction, string][] = [
+  ["rowAbove", "Tableau : ligne au-dessus"],
+  ["rowBelow", "Tableau : ligne en dessous"],
+  ["columnBefore", "Tableau : colonne à gauche"],
+  ["columnAfter", "Tableau : colonne à droite"],
+  ["left", "Tableau : aligner la colonne à gauche"],
+  ["center", "Tableau : centrer la colonne"],
+  ["right", "Tableau : aligner la colonne à droite"],
+  ["rowDelete", "Tableau : supprimer la ligne"],
+  ["columnDelete", "Tableau : supprimer la colonne"],
+  ["delete", "Supprimer le tableau"],
+];
+
+/** Tout le configurateur au clavier, quand le curseur est dans un tableau. */
+export function tableCommands(): Command[] {
+  const { editor } = ui;
+  if (!editor?.inTable()) return [];
+  return TABLE_ACTIONS.map(([action, label]) => ({ label, run: () => editor.editTable(action) }));
+}
 
 /** Aller directement à un autre profil, ou y ranger la note ouverte. */
 export function profileCommands(): Command[] {
