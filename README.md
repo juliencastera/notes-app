@@ -82,6 +82,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+, | Réglages : profils, corbeille, serveur, version |
 | Flèches, Entrée, Ctrl+Entrée, Suppr | Dans la corbeille : parcourir, lire, restaurer, effacer |
 | Flèches, Entrée, Suppr | Dans la liste : parcourir, écrire, supprimer (annulable) |
+| Ctrl+clic, Maj+clic, Maj+flèches, Ctrl+A | Dans la liste : choisir plusieurs notes, puis les ranger ou les supprimer ensemble |
 
 ## CLI
 

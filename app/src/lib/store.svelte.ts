@@ -11,7 +11,7 @@ import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
 import { dayFrom, postponed, remindToken } from "./todos";
 import { localMinute } from "./tokens";
 import { type Binned, binned, nextOf } from "./trash";
-import type { Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow, Trash } from "./types";
+import type { Meta, Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow, Trash } from "./types";
 
 export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
 
@@ -163,6 +163,14 @@ class Store {
     return binned(this.trash.notes.filter(mine), this.trash.notebooks.filter(mine), this.declared.filter(mine));
   });
 
+  private picked = $state.raw<ReadonlySet<string>>(new Set());
+  /** D'où part une sélection à la touche Maj, et où elle s'arrête. */
+  private anchor: string | null = null;
+  head = $state.raw<string | null>(null);
+
+  /** Les notes choisies ensemble, dans l'ordre de la liste ; seules comptent celles qu'elle montre. */
+  chosen = $derived.by((): NoteRow[] => (this.picked.size ? (this.visible?.filter(({ id }) => this.picked.has(id)) ?? []) : []));
+
   conflicts = $derived(this.notes?.filter((note) => note.conflict_of) ?? []);
 
   openTodos = $derived(this.todos?.filter((todo) => !todo.done).length ?? 0);
@@ -254,6 +262,37 @@ class Store {
         this.fail("Recherche impossible", error);
       }
     }, 90);
+  }
+
+  /** Ajoute la note aux notes choisies, ou l'en retire. La première fois, celle qu'on lit en fait partie. */
+  pick(id: string): void {
+    const { visible, selectedId } = this;
+    const from = this.chosen.map((note) => note.id);
+    if (!from.length && selectedId && visible?.some((note) => note.id === selectedId)) from.push(selectedId);
+    this.picked = new Set(from.includes(id) ? from.filter((other) => other !== id) : [...from, id]);
+    this.anchor = this.head = id;
+  }
+
+  /** Choisit toutes les notes jusqu'à celle-ci. */
+  pickTo(id: string): void {
+    const list = this.visible?.map((note) => note.id) ?? [];
+    const kept = this.chosen.length ? this.anchor : this.selectedId;
+    const start = Math.max(list.indexOf(kept ?? id), 0);
+    const end = list.indexOf(id);
+    this.anchor = list[start] ?? id;
+    this.head = id;
+    this.picked = new Set(list.slice(Math.min(start, end), Math.max(start, end) + 1));
+  }
+
+  pickAll(): void {
+    this.picked = new Set(this.visible?.map(({ id }) => id));
+    this.anchor = this.visible?.[0]?.id ?? null;
+    this.head = this.visible?.at(-1)?.id ?? null;
+  }
+
+  unpick(): void {
+    this.picked = new Set();
+    this.anchor = this.head = null;
   }
 
   /** Montre un autre profil, là où on l'avait laissé. */
@@ -397,6 +436,7 @@ class Store {
 
   /** Montre un carnet, un tag… et la note qu'on y lisait, sinon la première. */
   show(scope: Scope): void {
+    this.unpick();
     this.view = "notes";
     this.scope = scope;
     this.query = "";
@@ -532,6 +572,7 @@ class Store {
   }
 
   private open(id: string): void {
+    this.unpick();
     if (this.selectedId !== id) this.quit();
     this.comparing = null;
     this.selectedId = id;
@@ -603,34 +644,37 @@ class Store {
   }
 
   /** À la corbeille. Annulable. */
-  async remove(id: string): Promise<void> {
-    const row = this.rows?.find((note) => note.id === id);
-    if (!row) return;
+  async remove(...ids: string[]): Promise<void> {
+    const wanted = new Set(ids);
+    const blank = ids.filter((id) => this.sessions.get(id)?.blank);
+    const rows = this.rows?.filter(({ id }) => wanted.has(id) && !blank.includes(id)) ?? [];
     const list = this.visible ?? [];
-    const position = list.findIndex((note) => note.id === id);
-    const neighbour = list[position + 1] ?? list[position - 1];
-    if (this.sessions.get(id)?.blank) {
-      this.scrap(id);
-      if (this.selectedId === id) this.quit();
-      if (neighbour) this.select(neighbour.id);
-      return;
-    }
-    this.bin([row]);
-    if (this.selectedId === id) {
+    const position = list.findIndex((note) => note.id === this.selectedId);
+    const left = (note: NoteRow) => !wanted.has(note.id);
+    const neighbour = list.slice(position + 1).find(left) ?? list.slice(0, Math.max(position, 0)).findLast(left);
+    const leaving = this.selectedId !== null && wanted.has(this.selectedId);
+    this.unpick();
+    // Jamais écrite : il n'y a rien à mettre à la corbeille.
+    for (const id of blank) this.scrap(id);
+    if (rows.length) this.bin(rows);
+    if (leaving) {
       this.selectedId = null;
       this.session = null;
       if (neighbour) this.select(neighbour.id);
     }
+    const [first] = rows;
+    if (!first) return;
+    const gone = rows.map(({ id }) => id);
     const done = await this.write(async () => {
       // D'abord les dernières frappes, pour que la corbeille rende bien tout.
-      await this.forget([id]);
-      await api.trashNote(id);
+      await this.forget(gone);
+      for (const id of gone) await api.trashNote(id);
     }, "Suppression impossible");
     if (!done) return;
     this.refreshSoon();
-    this.say(`« ${nameOf(row)} » est dans la corbeille`, "info", {
+    this.say(rows.length > 1 ? `${rows.length} notes sont dans la corbeille` : `« ${nameOf(first)} » est dans la corbeille`, "info", {
       label: "Annuler",
-      run: () => void this.restoreNotes([id], id),
+      run: () => void this.restoreNotes(gone, leaving ? gone.find((id) => id === list[position]?.id) : gone[0]),
     });
   }
 
@@ -811,8 +855,48 @@ class Store {
     return this.sessions.get(id);
   }
 
-  async setNotebook(id: string, notebook: string | null): Promise<void> {
-    (await this.sessionOf(id))?.editMeta({ notebook });
+  /** Change ces notes ensemble ; `change` rend `null` pour celles qui n'ont rien à changer. Rend les autres, telles qu'avant. */
+  private async editAll(ids: string[], change: (meta: Meta) => Partial<Meta> | null): Promise<Meta[]> {
+    const sessions = await Promise.all(ids.map((id) => this.sessionOf(id)));
+    return sessions.flatMap((session) => {
+      if (!session) return [];
+      const { meta } = session.draft;
+      const edit = change(meta);
+      if (!edit) return [];
+      session.editMeta(edit);
+      void session.flush();
+      return meta;
+    });
+  }
+
+  /** Dit ce qui vient d'être rangé, et comment revenir en arrière. */
+  private filed(before: Meta[], where: string, back: (meta: Meta, was: Meta) => Partial<Meta>): void {
+    const [first] = before;
+    if (!first) return;
+    const row = this.rows?.find(({ id }) => id === first.id);
+    const what = before.length > 1 ? `${before.length} notes` : `« ${row ? nameOf(row) : first.title} »`;
+    const known = new Map(before.map((meta) => [meta.id, meta]));
+    this.say(`${what} ${where}`, "info", {
+      label: "Annuler",
+      run: () => void this.editAll([...known.keys()], (meta) => back(meta, known.get(meta.id)!)),
+    });
+  }
+
+  /** Range des notes dans un carnet, ou hors de tout carnet. */
+  async fileNotes(ids: string[], notebook: string | null): Promise<void> {
+    const before = await this.editAll(ids, (meta) => ((meta.notebook ?? null) === notebook ? null : { notebook }));
+    const title = this.notebooks.find(({ slug }) => slug === notebook)?.title;
+    this.filed(before, title ? `→ carnet « ${title} »` : "→ aucun carnet", (_, was) => ({ notebook: was.notebook ?? null }));
+  }
+
+  /** Ajoute (ou retire) un tag à des notes. */
+  async tagNotes(ids: string[], tag: string, on = true): Promise<void> {
+    const put = ({ tags = [] }: Meta, wanted: boolean) => {
+      if (tags.includes(tag) === wanted) return null;
+      return { tags: wanted ? [...tags, tag] : tags.filter((other) => other !== tag) };
+    };
+    const before = await this.editAll(ids, (meta) => put(meta, on));
+    this.filed(before, on ? `→ tag #${tag}` : `sans le tag #${tag}`, (meta) => put(meta, !on) ?? {});
   }
 
   async toggleTag(id: string, tag: string): Promise<void> {
@@ -1124,7 +1208,7 @@ class Store {
       notebook: meta.notebook ?? null,
       tags: meta.tags ?? [],
       conflict_of: meta.conflict_of ?? null,
-      updated: new Date().toISOString(),
+      updated: session.written || !known ? new Date().toISOString() : known.updated,
       excerpt: known?.excerpt ?? "",
     };
   }
@@ -1133,7 +1217,7 @@ class Store {
     save: api.saveNote,
     changed: (session: NoteSession) => {
       const rest = (this.rows ?? []).filter((note) => note.id !== session.id);
-      this.rows = [this.rowOf(session), ...rest];
+      this.rows = sortRows([this.rowOf(session), ...rest]);
     },
     saved: (session: NoteSession) => {
       this.touched();

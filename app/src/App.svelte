@@ -2,6 +2,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
 
+  import Carried from "./components/Carried.svelte";
   import Compare from "./components/Compare.svelte";
   import Confirm from "./components/Confirm.svelte";
   import Joplin from "./components/Joplin.svelte";
@@ -94,7 +95,7 @@
 {#if store.phase === "welcome"}
   <Welcome />
 {:else}
-  <div class={["app", { alone, "no-side": !ui.sidebar, wide: store.view !== "notes" }]}>
+  <div class={["app", { alone, "no-side": !ui.sidebar && !ui.carry, wide: store.view !== "notes" }]}>
     <Sidebar />
     {#if store.view === "todos"}
       {#key store.profile.slug}<Todos />{/key}
@@ -115,6 +116,7 @@
   {#if ui.question}<Confirm question={ui.question} />{/if}
 {/if}
 {#if menu.current}{#key menu.current}<Menu opened={menu.current} />{/key}{/if}
+<Carried />
 <Toasts />
 
 <style>

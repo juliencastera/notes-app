@@ -48,6 +48,7 @@ impl Vault {
             None
         };
 
+        let before = current.clone();
         let mut note = match current {
             Some(current) if base != Some(&current) => {
                 let merged = note::merge(base, edited, &current, |b, o, t| merge_text(self, b, o, t))?;
@@ -77,7 +78,10 @@ impl Vault {
             }
             _ => edited.clone(),
         };
-        note.meta.updated = now();
+        note.meta.updated = match before {
+            Some(before) if before.reads_like(&note) => before.meta.updated,
+            _ => now(),
+        };
         self.write_note(&note)?;
         Ok(Saved { note, conflict: false })
     }
@@ -309,6 +313,43 @@ mod tests {
             )
             .unwrap();
         assert_eq!(body(), format!("\n{source}"));
+    }
+
+    #[test]
+    fn ranger_une_note_ne_la_date_pas() {
+        let (_dir, vault) = vault();
+        let mut note = Note::new("n", "\ntexte\n");
+        note.meta.updated -= chrono::Duration::days(3);
+        vault.save(&note).unwrap();
+        let mut filed = note.clone();
+        filed.meta.notebook = Some("maison".into());
+        filed.meta.tags = vec!["urgent".into()];
+        let saved = vault.save_edit(Some(&note), &filed).unwrap().note;
+        assert_eq!((&saved, saved.meta.updated), (&filed, note.meta.updated));
+        // Rangée ici pendant que la CLI écrit : c'est le texte qui la date, et le carnet est gardé.
+        vault
+            .update(&note.meta.id, |note| {
+                note.body.push_str("suite\n");
+                Ok(())
+            })
+            .unwrap();
+        let written = vault.load(&note.meta.id).unwrap().meta.updated;
+        assert!(written > note.meta.updated);
+        let mut moved = saved.clone();
+        moved.meta.notebook = None;
+        let merged = vault.save_edit(Some(&saved), &moved).unwrap().note;
+        assert_eq!((merged.meta.updated, merged.meta.notebook), (written, None));
+        assert!(merged.body.ends_with("texte\nsuite\n"));
+        vault
+            .update(&note.meta.id, |note| {
+                note.meta.tags.clear();
+                Ok(())
+            })
+            .unwrap();
+        let mut renamed = vault.load(&note.meta.id).unwrap();
+        assert_eq!(renamed.meta.updated, written);
+        renamed.meta.title = "m".into();
+        assert!(vault.save_edit(None, &renamed).unwrap().note.meta.updated > note.meta.updated);
     }
 
     #[test]

@@ -31,6 +31,8 @@ class Ui {
   /** Recherche dans le texte d'une note ; elle se ferme avec elle. */
   find = $state.raw<(Search & { note: string }) | null>(null);
   found = $state.raw<Found>({ total: 0, current: 0 });
+  /** Notes tenues à la souris, et l'endroit de la barre latérale où elles iraient. */
+  carry = $state.raw<{ ids: string[]; label: string; x: number; y: number; over: string | null } | null>(null);
   joplin = $state(false);
   question = $state.raw<Question | null>(null);
   /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */

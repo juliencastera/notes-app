@@ -5,11 +5,13 @@
   import { flip } from "svelte/animate";
 
   import { shortDate } from "../lib/dates";
+  import { edgeSpeed } from "../lib/drop";
   import { menu } from "../lib/menu.svelte";
   import { notebookMenu, tagMenu } from "../lib/menus";
   import { LOST, peersOf } from "../lib/notebooks";
   import { type Scope, store } from "../lib/store.svelte";
   import { toggleTheme } from "../lib/theme.svelte";
+  import { ui } from "../lib/ui.svelte";
   import NotebookLook from "./NotebookLook.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import ProfileMenu from "./ProfileMenu.svelte";
@@ -109,14 +111,27 @@
   /** Près d'un bord, la liste défile sous le carnet tenu. */
   function scroll() {
     if (!drag) return;
-    const { top, bottom } = scroller!.getBoundingClientRect();
-    const edge = 32;
-    const depth = pointerY < top + edge ? pointerY - top - edge : Math.max(0, pointerY - bottom + edge);
     const before = scroller!.scrollTop;
-    scroller!.scrollTop += Math.max(-edge, Math.min(depth, edge)) / 4;
+    scroller!.scrollTop += edgeSpeed(pointerY, scroller!.getBoundingClientRect());
     if (scroller!.scrollTop !== before) aim();
     requestAnimationFrame(scroll);
   }
+
+  const carrying = $derived(ui.carry !== null);
+  $effect(() => {
+    if (!carrying) return;
+    let frame = 0;
+    const step = () => {
+      const at = ui.carry;
+      const box = scroller!.getBoundingClientRect();
+      if (at && at.x < box.right) scroller!.scrollTop += edgeSpeed(at.y, box);
+      frame = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(frame);
+  });
+
+  const drop = (target: string) => ({ "data-drop": target, "data-over": ui.carry?.over === target || undefined });
 
   function release() {
     const dropped = drag;
@@ -208,6 +223,7 @@
         {const scope = $derived({ kind: "notebook", value: slug } as const)}
         <li
           data-slug={slug}
+          {...drop(`notebook:${slug}`)}
           class={{ held: drag?.slug === slug }}
           style:translate={drag?.slug === slug ? `0 ${drag.shift}px` : undefined}
           animate:flip={{ duration: still ? 0 : 160 }}
@@ -270,7 +286,7 @@
       <ul>
         {#each store.tags as [tag, count] (tag)}
           {const scope = $derived({ kind: "tag", value: tag } as const)}
-          <li>
+          <li {...drop(`tag:${tag}`)}>
             <button
               aria-current={current(scope) || undefined}
               onclick={() => store.show(scope)}
@@ -285,7 +301,7 @@
   </div>
 
   <ul class="bin">
-    <li>
+    <li {...drop("trash")}>
       <button aria-current={store.view === "trash" || undefined} onclick={() => (store.view = "trash")}>
         <Trash2 size={16} /><span>Corbeille</span>
         <small>{store.bins.length || ""}</small>
@@ -354,6 +370,12 @@
       pointer-events: none;
       z-index: 2;
     }
+  }
+
+  [data-over] button {
+    background: var(--selected);
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 
   .held {

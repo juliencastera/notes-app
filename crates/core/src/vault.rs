@@ -166,9 +166,12 @@ impl Vault {
     /// Relit la note, la modifie et la réécrit sous un seul verrou : une synchro ne peut pas s'intercaler.
     pub fn update(&self, id: &str, edit: impl FnOnce(&mut Note) -> Result<()>) -> Result<()> {
         let _guard = self.write_lock()?;
-        let mut note = self.load(id)?;
+        let before = self.load(id)?;
+        let mut note = before.clone();
         edit(&mut note)?;
-        note.meta.updated = now();
+        if !note.reads_like(&before) {
+            note.meta.updated = now();
+        }
         self.write_note(&note)
     }
 

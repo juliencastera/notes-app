@@ -90,6 +90,11 @@ impl Note {
         Ok(format!("---\n{yaml}---\n{}", self.body))
     }
 
+    /// Le même titre et le même texte : ranger une note ne la fait pas remonter dans les listes.
+    pub(crate) fn reads_like(&self, other: &Note) -> bool {
+        self.body == other.body && self.meta.title == other.meta.title
+    }
+
     /// Première phrase utile, sans balisage, pour les listes.
     pub fn excerpt(&self) -> String {
         self.plain(400).0.chars().take(140).collect()

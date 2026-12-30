@@ -54,6 +54,9 @@ export class NoteSession {
     return this.version !== this.savedVersion;
   }
 
+  /** Titre ou texte modifié depuis le dernier enregistrement. */
+  written = false;
+
   /** Jamais écrite, ni dans l'éditeur ni sur le disque. */
   get blank(): boolean {
     return this.base === null && this.version === 0;
@@ -61,12 +64,13 @@ export class NoteSession {
 
   editMeta(change: Partial<Meta>): void {
     this.draft = { ...this.draft, meta: { ...this.draft.meta, ...change } };
-    this.touch();
+    this.touch("title" in change);
   }
 
-  /** Signale une frappe dans l'éditeur. */
-  touch(): void {
+  /** Signale une frappe dans l'éditeur. `text` : faux quand on ne fait que ranger la note, qui garde alors sa date. */
+  touch(text = true): void {
     this.version++;
+    this.written ||= text;
     if (this.status !== "saving") this.status = "dirty";
     this.schedule(SAVE_DELAY);
     this.hooks.changed(this);
@@ -124,6 +128,7 @@ export class NoteSession {
     try {
       const { note, conflict } = await this.hooks.save(this.base, sent);
       this.savedVersion = version;
+      if (this.version === version) this.written = false;
       const untouched = this.version === version;
       if (conflict) {
         // Notre texte vit désormais dans une copie : on continue d'y écrire, l'original reste intact.

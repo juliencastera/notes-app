@@ -62,12 +62,12 @@ export function noteMenu(id: string): Entry[] {
   if (!note) return [];
   const { editor } = ui;
   const notebooks = (): Entry[] => [
-    { label: "Aucun carnet", checked: !note.notebook, run: () => void store.setNotebook(id, null) },
+    { label: "Aucun carnet", checked: !note.notebook, run: () => void store.fileNotes([id], null) },
     ...store.notebooks.map((notebook) => ({
       label: notebook.title,
       notebook,
       checked: note.notebook === notebook.slug,
-      run: () => void store.setNotebook(id, notebook.slug),
+      run: () => void store.fileNotes([id], notebook.slug),
     })),
   ];
   const tags = (): Entry[] =>
@@ -99,6 +99,39 @@ export function noteMenu(id: string): Entry[] {
     ...when(store.profiles.length > 1, { label: "Changer de profil", icon: ArrowRightLeft, items: profiles }),
     "line",
     { label: "Supprimer", icon: Trash2, hint: "Suppr", run: () => void store.remove(id) },
+  ];
+}
+
+/** Plusieurs notes à la fois. */
+export function notesMenu(ids: string[]): Entry[] {
+  const rows = () => store.rows?.filter((row) => ids.includes(row.id)) ?? [];
+  const inAll = (slug: string | null) => rows().every((row) => row.notebook === slug);
+  return [
+    { note: `${ids.length} notes` },
+    {
+      label: "Ranger dans un carnet",
+      icon: Notebook,
+      items: () => [
+        { label: "Aucun carnet", checked: inAll(null), run: () => void store.fileNotes(ids, null) },
+        ...store.notebooks.map((notebook) => ({
+          label: notebook.title,
+          notebook,
+          checked: inAll(notebook.slug),
+          run: () => void store.fileNotes(ids, notebook.slug),
+        })),
+      ],
+    },
+    ...when(store.tags.length, {
+      label: "Tags",
+      icon: Hash,
+      items: () =>
+        store.tags.map(([tag]) => {
+          const all = rows().every((row) => row.tags.includes(tag));
+          return { label: `#${tag}`, checked: all, run: () => void store.tagNotes(ids, tag, !all) };
+        }),
+    }),
+    "line",
+    { label: `Supprimer les ${ids.length} notes`, icon: Trash2, hint: "Suppr", run: () => void store.remove(...ids) },
   ];
 }
 

@@ -91,7 +91,9 @@ vi.mock("../src/lib/api", () => ({
       return { meta: { ...meta, created: meta.updated } as Meta, body: id };
     },
     saveNote: async (_: Note | null, note: Note) => {
-      saved.push(note.meta.id);
+      const { id, title, notebook = null, tags = [] } = note.meta;
+      saved.push(id);
+      change([id], { title, notebook, tags });
       return { note, conflict: false };
     },
     trashNote: async (id: string) => (await slow(), change([id], { deleted: T0 })),
@@ -285,6 +287,46 @@ test("ouvrir un carnet montre sa note, ou rien s'il est vide", async () => {
   await both(() => expect([store.selectedId, store.session]).toEqual([null, null]));
   store.show({ kind: "notebook", value: "travaux" });
   expect(store.selectedId).toBe("a");
+});
+
+test("choisir plusieurs notes et les ranger ensemble", async () => {
+  disk.notebooks = [book("travaux"), book("maison")];
+  disk.notes = ["d", "c", "b", "a"].map((id, day) => ({ ...row(id, "travaux"), updated: `2027-01-0${4 - day}T08:00:00Z` }));
+  const { store, both } = await opened();
+  const { movedBy } = await import("../src/lib/drop");
+  const chosen = () => store.chosen.map(({ id }) => id).join(" ");
+  const books = () => store.rows!.map(({ id, notebook }) => `${id}:${notebook}`).join(" ");
+  store.pick("b");
+  expect(chosen()).toBe("d b");
+  store.pick("d");
+  store.pickTo("a");
+  // La sélection repart de la dernière note touchée.
+  expect(chosen()).toBe("d c b a");
+  store.pick("c");
+  store.pick("d");
+  expect(chosen()).toBe("b a");
+  await store.fileNotes(["b", "a"], "maison");
+  // Rangées, elles gardent leur date et leur place.
+  await both(() => expect(books()).toBe("d:travaux c:travaux b:maison a:maison"));
+  expect(store.rows!.at(-1)!.updated).toBe("2027-01-01T08:00:00Z");
+  expect(movedBy("notebook:maison", store.rows!).map(({ id }) => id)).toEqual(["d", "c"]);
+  store.toasts.at(-1)!.action!.run();
+  await vi.waitFor(() => expect(books()).toBe("d:travaux c:travaux b:travaux a:travaux"));
+
+  await store.tagNotes(["d", "a"], "urgent");
+  expect(movedBy("tag:urgent", store.rows!).map(({ id }) => id)).toEqual(["c", "b"]);
+  await store.tagNotes(["d", "c"], "urgent");
+  store.toasts.at(-1)!.action!.run();
+  // « d » l'avait déjà : annuler le second geste le lui laisse.
+  await vi.waitFor(() => expect(store.rows!.filter(({ tags }) => tags.length).map(({ id }) => id)).toEqual(["d", "a"]));
+
+  store.select("c");
+  store.pickAll();
+  store.pick("a");
+  await store.remove("d", "c", "b");
+  expect([ids(store.notes), store.selectedId, chosen()]).toEqual(["a", "a", ""]);
+  store.toasts.at(-1)!.action!.run();
+  await both(() => expect([ids(store.notes), store.selectedId]).toEqual(["a b c d", "c"]));
 });
 
 test("un carnet sans ses notes, et retour", async () => {

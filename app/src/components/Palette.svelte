@@ -18,8 +18,13 @@
   const linking = $derived(ui.palette === "link");
   type Item = { key: string; label: string; hint: string; icon?: typeof FileText; notebook?: Partial<Notebook>; run: () => void };
 
-  /** La note ouverte, sur laquelle les actions portent. */
-  const opened = $derived(store.view === "notes" ? store.notes?.find(({ id }) => id === store.selectedId) : undefined);
+  /** Les notes sur lesquelles les actions portent : celles choisies dans la liste, sinon celle qu'on lit. */
+  const targets = $derived.by((): NoteRow[] => {
+    if (store.view !== "notes") return [];
+    return store.chosen.length ? store.chosen : (store.notes?.filter(({ id }) => id === store.selectedId) ?? []);
+  });
+  const many = $derived(store.chosen.length > 1);
+  const named = $derived(many ? `${targets.length} notes` : targets[0] ? nameOf(targets[0]) : "");
 
   function goTo(scope: typeof store.scope) {
     ui.focus = false;
@@ -31,16 +36,16 @@
     const text = fold(query.trim());
     const answers = (label: string) => text.split(/\s+/).every((word) => fold(label).includes(word));
     if (ui.palette === "file") {
-      if (!opened) return [];
-      const { id, notebook: current } = opened;
+      if (!targets.length) return [];
+      const ids = targets.map(({ id }) => id);
       return [{ slug: null, title: "Aucun carnet" }, ...store.notebooks]
         .filter(({ title }) => answers(title))
         .map((notebook) => ({
           key: `b:${notebook.slug}`,
           label: notebook.title,
-          hint: notebook.slug === current ? "Elle y est déjà" : "",
+          hint: targets.every((note) => note.notebook === notebook.slug) ? (many ? "Elles y sont déjà" : "Elle y est déjà") : "",
           ...(notebook.slug !== null && { notebook }),
-          run: () => void store.setNotebook(id, notebook.slug),
+          run: () => void store.fileNotes(ids, notebook.slug),
         }));
     }
     const fromNote = (note: NoteRow): Item => ({
@@ -97,14 +102,15 @@
         ]
       : [];
     const onNote: Item[] = [];
-    if (opened) {
-      const { id } = opened;
-      const hint = nameOf(opened);
-      onNote.push(
-        { key: "file", label: "Ranger la note ouverte…", hint, icon: NotebookPen, run: () => (ui.palette = "file") },
-        { key: "copy", label: "Dupliquer la note ouverte", hint, icon: CopyPlus, run: () => void store.duplicate(id) },
-        { key: "bin", label: "Supprimer la note ouverte", hint, icon: Trash2, run: () => void store.remove(id) },
-      );
+    const [first] = targets;
+    if (first) {
+      const which = many ? `les ${named} choisies` : "la note ouverte";
+      const hint = many ? "" : named;
+      const ids = targets.map(({ id }) => id);
+      onNote.push({ key: "file", label: `Ranger ${which}…`, hint, icon: NotebookPen, run: () => (ui.palette = "file") });
+      if (!many)
+        onNote.push({ key: "copy", label: "Dupliquer la note ouverte", hint, icon: CopyPlus, run: () => void store.duplicate(first.id) });
+      onNote.push({ key: "bin", label: `Supprimer ${which}`, hint, icon: Trash2, run: () => void store.remove(...ids) });
     }
     // Les titres d'abord, sans repousser trop loin les carnets, les tags et les commandes.
     return [
@@ -160,8 +166,8 @@
         aria-activedescendant="item-{index}"
         placeholder={linking
           ? "Quelle note citer ?"
-          : ui.palette === "file" && opened
-            ? `Ranger « ${nameOf(opened)} » dans…`
+          : ui.palette === "file"
+            ? `Ranger ${many ? named : `« ${named} »`} dans…`
             : "Une note, un carnet, un tag ou une commande"}
         value={query}
         oninput={(event) => {

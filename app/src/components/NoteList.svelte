@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { PanelLeft, Search, SquarePen, TriangleAlert, X } from "@lucide/svelte";
+  import { NotebookPen, PanelLeft, Search, SquarePen, Trash2, TriangleAlert, X } from "@lucide/svelte";
 
   import { shortDate } from "../lib/dates";
+  import { dropOn, movedBy } from "../lib/drop";
   import { menu } from "../lib/menu.svelte";
-  import { listMenu, noteMenu } from "../lib/menus";
+  import { listMenu, noteMenu, notesMenu } from "../lib/menus";
   import { nameOf, restOf } from "../lib/names";
   import { matcher, pieces } from "../lib/passages";
   import { store } from "../lib/store.svelte";
@@ -19,6 +20,8 @@
   let height = $state(800);
 
   const rows = $derived(store.visible);
+  const chosen = $derived(new Set(store.chosen.map(({ id }) => id)));
+  const held = $derived(new Set(ui.carry?.ids));
   const first = $derived(Math.max(Math.floor(top / ROW) - MARGIN, 0));
   const shown = $derived(rows?.slice(first, first + Math.ceil(height / ROW) + 2 * MARGIN) ?? []);
   const names = $derived(new Map(store.notebooks.map((notebook) => [notebook.slug, notebook])));
@@ -43,7 +46,59 @@
   /** Depuis une recherche, la note s'ouvre au passage trouvé. */
   function open(id: string) {
     ui.find = store.query.trim() ? { note: id, query: store.query, words: true } : null;
+    store.unpick();
     store.select(id);
+  }
+
+  function onclick(event: MouseEvent, id: string) {
+    if (dragged) return;
+    if (event.shiftKey) store.pickTo(id);
+    else if (event.ctrlKey || event.metaKey) store.pick(id);
+    else open(id);
+  }
+
+  /** Appui sur une note : un clic, tant que la souris n'a pas bougé. */
+  let press: { id: string; pointer: number; x: number; y: number } | null = null;
+  /** Le relâchement est suivi d'un clic, qui n'en est pas un. */
+  let dragged = false;
+
+  function grab(event: PointerEvent) {
+    dragged = false;
+    const row = (event.target as Element).closest<HTMLElement>("[id^=note-]");
+    if (!row || event.button !== 0 || event.pointerType === "touch") return;
+    press = { id: row.id.slice("note-".length), pointer: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function follow({ pointerId, clientX: x, clientY: y }: PointerEvent) {
+    if (!press || pointerId !== press.pointer) return;
+    if (!ui.carry) {
+      if (Math.hypot(x - press.x, y - press.y) < 6) return;
+      list!.setPointerCapture(pointerId);
+      dragged = true;
+    }
+    const { id } = press;
+    // Prise hors du lot, une note part seule.
+    const ids = ui.carry?.ids ?? (chosen.has(id) ? [...chosen] : [id]);
+    const notes = store.rows?.filter((row) => ids.includes(row.id)) ?? [];
+    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]")?.dataset.drop;
+    const held = notes.find((row) => row.id === id);
+    ui.carry = {
+      ids,
+      x,
+      y,
+      label: ui.carry?.label ?? (held ? nameOf(held) : ""),
+      over: target && movedBy(target, notes).length ? target : null,
+    };
+  }
+
+  function release() {
+    const { carry } = ui;
+    cancel();
+    if (carry?.over) dropOn(carry.over, carry.ids);
+  }
+
+  function cancel() {
+    press = ui.carry = null;
   }
 
   function clear() {
@@ -53,12 +108,15 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (!rows?.length) return;
-    const index = rows.findIndex((row) => row.id === store.selectedId);
+    const extending = event.shiftKey || chosen.size > 0;
+    const from = (extending && store.head) || store.selectedId;
+    const index = rows.findIndex((row) => row.id === from);
     const move = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }[event.key];
     if (move !== undefined) {
       event.preventDefault();
       const next = Math.min(Math.max(move, 0), rows.length - 1);
-      open(rows[next]!.id);
+      if (event.shiftKey) store.pickTo(rows[next]!.id);
+      else open(rows[next]!.id);
       if (!list) return;
       if (next * ROW < list.scrollTop) list.scrollTop = next * ROW;
       if ((next + 1) * ROW > list.scrollTop + height) list.scrollTop = (next + 1) * ROW - height;
@@ -66,6 +124,15 @@
       event.preventDefault();
       if (ui.find) ui.editor?.focusFound();
       else ui.editor?.focus();
+    } else if (event.key.toLowerCase() === "a" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+      event.preventDefault();
+      store.pickAll();
+    } else if (event.key === "Escape" && chosen.size) {
+      event.preventDefault();
+      store.unpick();
+    } else if (event.key === "Delete" && chosen.size) {
+      event.preventDefault();
+      void store.remove(...chosen);
     } else if (event.key === "Delete" && index >= 0) {
       // La note ouverte peut venir d'ailleurs : on ne supprime que ce que la liste montre.
       event.preventDefault();
@@ -79,11 +146,13 @@
   function oncontextmenu(event: MouseEvent) {
     const row = (event.target as Element).closest<HTMLElement>("[id^=note-]");
     // Au clavier, c'est la liste qui a le focus : le menu porte sur la note choisie.
-    const chosen = event.button === 2 ? null : document.querySelector(`#note-${store.selectedId}`);
-    const target = row ?? chosen;
+    const current = event.button === 2 ? null : document.querySelector(`#note-${store.head ?? store.selectedId}`);
+    const target = row ?? current;
     if (!target) return void menu.show(event, "Notes", listMenu);
     const id = target.id.slice("note-".length);
-    if (menu.show(event, "Note", () => noteMenu(id), chosen?.getBoundingClientRect())) aimed = id;
+    const ids = [...chosen];
+    if (ids.length > 1 && chosen.has(id)) menu.show(event, "Notes choisies", () => notesMenu(ids), current?.getBoundingClientRect());
+    else if (menu.show(event, "Note", () => noteMenu(id), current?.getBoundingClientRect())) aimed = id;
   }
 
   /** Découpe un passage trouvé autour de ses marques U+0001 … U+0002. */
@@ -103,20 +172,42 @@
   {#each parts as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
 {/snippet}
 
+<svelte:window
+  onkeydowncapture={(event) => {
+    if (!ui.carry || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancel();
+  }}
+/>
+
 <section aria-label="Liste des notes">
   <header>
-    <button
-      class="button icon"
-      title="Carnets (Ctrl+Maj+B)"
-      aria-label="Afficher ou masquer les carnets"
-      onclick={() => (ui.sidebar = !ui.sidebar)}
-    >
-      <PanelLeft size={16} />
-    </button>
-    <h1>{store.query ? "Recherche" : title}</h1>
-    <button class="button icon" title="Nouvelle note (Ctrl+N)" aria-label="Nouvelle note" onclick={() => store.create()}>
-      <SquarePen size={16} />
-    </button>
+    {#if chosen.size}
+      <h1 class="count" role="status">{chosen.size === 1 ? "1 choisie" : `${chosen.size} choisies`}</h1>
+      <button class="button icon" title="Ranger dans un carnet" aria-label="Ranger les notes choisies" onclick={() => (ui.palette = "file")}>
+        <NotebookPen size={16} />
+      </button>
+      <button class="button icon" title="Supprimer (Suppr)" aria-label="Supprimer les notes choisies" onclick={() => store.remove(...chosen)}>
+        <Trash2 size={16} />
+      </button>
+      <button class="button icon" title="Ne plus choisir (Échap)" aria-label="Ne plus choisir" onclick={() => store.unpick()}>
+        <X size={16} />
+      </button>
+    {:else}
+      <button
+        class="button icon"
+        title="Carnets (Ctrl+Maj+B)"
+        aria-label="Afficher ou masquer les carnets"
+        onclick={() => (ui.sidebar = !ui.sidebar)}
+      >
+        <PanelLeft size={16} />
+      </button>
+      <h1>{store.query ? "Recherche" : title}</h1>
+      <button class="button icon" title="Nouvelle note (Ctrl+N)" aria-label="Nouvelle note" onclick={() => store.create()}>
+        <SquarePen size={16} />
+      </button>
+    {/if}
   </header>
 
   <div class="search">
@@ -182,11 +273,17 @@
       class="rows"
       role="listbox"
       aria-label="Notes"
+      aria-multiselectable="true"
       tabindex="0"
-      aria-activedescendant={store.selectedId ? `note-${store.selectedId}` : undefined}
+      aria-activedescendant={store.selectedId ? `note-${store.head ?? store.selectedId}` : undefined}
       bind:this={list}
       bind:clientHeight={height}
       onscroll={() => (top = list?.scrollTop ?? 0)}
+      onpointerdown={grab}
+      onpointermove={follow}
+      onpointerup={release}
+      onpointercancel={cancel}
+      onlostpointercapture={cancel}
       {onkeydown}
       {oncontextmenu}
     >
@@ -197,14 +294,14 @@
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
             id="note-{note.id}"
-            class={["row", { aimed: menu.current && aimed === note.id }]}
+            class={["row", { aimed: menu.current && aimed === note.id, held: held.has(note.id) }]}
             role="option"
             tabindex="-1"
-            aria-selected={note.id === store.selectedId}
+            aria-selected={chosen.size ? chosen.has(note.id) : note.id === store.selectedId}
             aria-setsize={rows.length}
             aria-posinset={first + index + 1}
             onpointerenter={() => store.prefetch(note.id)}
-            onclick={() => open(note.id)}
+            onclick={(event) => onclick(event, note.id)}
           >
             <strong>{@render marked(pieces(nameOf(note), match))}</strong>
             <p>
@@ -337,6 +434,14 @@
     & > :global(i) {
       scale: 0.85;
     }
+  }
+
+  .count {
+    padding-left: 0.35rem;
+  }
+
+  .held {
+    opacity: 0.5;
   }
 
   .conflict {
