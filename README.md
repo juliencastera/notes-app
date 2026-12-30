@@ -64,7 +64,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Raccourci | Action |
 |---|---|
 | Ctrl+N | Nouvelle note |
-| Ctrl+K | Aller à une note ou une commande |
+| Ctrl+K | Aller à une note, un carnet, un tag ou une commande ; ranger, dupliquer ou supprimer la note ouverte |
 | Ctrl+F | Rechercher dans la note ouverte, ou dans toutes depuis la liste |
 | Alt+← / Alt+→ | Revenir à la note d'avant, ou repartir (aussi avec les boutons latéraux de la souris) |
 | Ctrl+Maj+F | Rechercher dans toutes les notes |

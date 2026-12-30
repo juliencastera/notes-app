@@ -8,6 +8,7 @@
   import { matcher, pieces } from "../lib/passages";
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
+  import NotebookMark from "./NotebookMark.svelte";
 
   /** Hauteur fixe : seules les lignes visibles existent, la liste reste fluide avec des milliers de notes. */
   const ROW = 76;
@@ -20,7 +21,7 @@
   const rows = $derived(store.visible);
   const first = $derived(Math.max(Math.floor(top / ROW) - MARGIN, 0));
   const shown = $derived(rows?.slice(first, first + Math.ceil(height / ROW) + 2 * MARGIN) ?? []);
-  const names = $derived(new Map(store.notebooks.map(({ slug, title }) => [slug, title])));
+  const names = $derived(new Map(store.notebooks.map((notebook) => [notebook.slug, notebook])));
   const title = $derived(
     store.scope.kind === "all"
       ? "Toutes les notes"
@@ -28,7 +29,7 @@
         ? "Conflits"
         : store.scope.kind === "tag"
         ? `#${store.scope.value}`
-        : (names.get(store.scope.value) ?? store.scope.value),
+        : (names.get(store.scope.value)?.title ?? store.scope.value),
   );
 
   $effect(() => {
@@ -213,7 +214,8 @@
             </p>
             <small>
               <time datetime={note.updated}>{shortDate(note.updated)}</time>
-              {#if note.notebook && (store.query || store.scope.kind !== "notebook")}<span>{names.get(note.notebook) ?? note.notebook}</span>{/if}
+              {#if note.notebook && (store.query || store.scope.kind !== "notebook")}{const notebook = $derived(names.get(note.notebook))}
+                <span class="in"><NotebookMark notebook={notebook ?? {}} />{notebook?.title ?? note.notebook}</span>{/if}
               {#if note.conflict_of}<span class="conflict">Copie de conflit</span>{/if}
             </small>
           </div>
@@ -325,6 +327,16 @@
 
   .row[aria-selected="true"] small {
     color: color-mix(in oklch, var(--muted) 60%, var(--text));
+  }
+
+  .in {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+
+    & > :global(i) {
+      scale: 0.85;
+    }
   }
 
   .conflict {

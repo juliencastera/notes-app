@@ -16,7 +16,7 @@ export interface Question {
 class Ui {
   sidebar = $state(true);
   mode = $state<Mode>(localStorage.getItem("mode") === "source" ? "source" : "rich");
-  palette = $state<"closed" | "open" | "link">("closed");
+  palette = $state<"closed" | "open" | "link" | "file">("closed");
   editor = $state.raw<NoteEditor | null>(null);
   active = $state.raw<ReadonlySet<Action>>(new Set());
   reminder = $state(false);

@@ -32,6 +32,7 @@
   import Backlinks from "./Backlinks.svelte";
   import FindBar from "./FindBar.svelte";
   import Mentions from "./Mentions.svelte";
+  import NotebookMark from "./NotebookMark.svelte";
   import Prose from "./Prose.svelte";
   import TableTools from "./TableTools.svelte";
   import Toolbar from "./Toolbar.svelte";
@@ -265,10 +266,13 @@
             }}
           />
         {:else}
+          {const slug = $derived((session ? session.draft.meta.notebook : row?.notebook) ?? "")}
+          {const notebook = $derived(store.notebooks.find((other) => other.slug === slug))}
+          {#if notebook}<NotebookMark {notebook} />{/if}
           <select
             aria-label="Carnet"
             disabled={!session}
-            value={(session ? session.draft.meta.notebook : row?.notebook) ?? ""}
+            value={slug}
             onchange={(event) => chooseNotebook(event.currentTarget.value)}
           >
             <option value="">Aucun carnet</option>

@@ -1,24 +1,46 @@
 <script lang="ts">
+  import { CopyPlus, FileText, Hash, NotebookPen, Trash2 } from "@lucide/svelte";
+
   import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
   import { hrefTo } from "../lib/links";
   import { nameOf } from "../lib/names";
   import { fold, store } from "../lib/store.svelte";
-  import type { NoteRow } from "../lib/types";
+  import type { Notebook, NoteRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
+  import NotebookMark from "./NotebookMark.svelte";
 
   let dialog = $state<HTMLDialogElement>();
+  let input = $state<HTMLInputElement>();
   let query = $state("");
   let index = $state(0);
 
   const linking = $derived(ui.palette === "link");
-  type Item = { key: string; label: string; hint: string; run: () => void };
+  type Item = { key: string; label: string; hint: string; icon?: typeof FileText; notebook?: Partial<Notebook>; run: () => void };
+
+  /** La note ouverte, sur laquelle les actions portent. */
+  const opened = $derived(store.view === "notes" ? store.notes?.find(({ id }) => id === store.selectedId) : undefined);
 
   const items = $derived.by((): Item[] => {
     if (ui.palette === "closed") return [];
     const text = fold(query.trim());
+    const answers = (label: string) => text.split(/\s+/).every((word) => fold(label).includes(word));
+    if (ui.palette === "file") {
+      if (!opened) return [];
+      const { id, notebook: current } = opened;
+      return [{ slug: null, title: "Aucun carnet" }, ...store.notebooks]
+        .filter(({ title }) => answers(title))
+        .map((notebook) => ({
+          key: `b:${notebook.slug}`,
+          label: notebook.title,
+          hint: notebook.slug === current ? "Elle y est déjà" : "",
+          ...(notebook.slug !== null && { notebook }),
+          run: () => void store.setNotebook(id, notebook.slug),
+        }));
+    }
     const fromNote = (note: NoteRow): Item => ({
       key: note.id,
+      icon: FileText,
       label: nameOf(note),
       hint: store.notebooks.find(({ slug }) => slug === note.notebook)?.title ?? "",
       run: () => (linking ? ui.editor?.insertLink(nameOf(note), hrefTo(note.id)) : store.select(note.id)),
@@ -30,7 +52,7 @@
       run: command.run,
     });
     const notes = (store.notes ?? []).filter((note) => !linking || note.id !== store.selectedId);
-    const actions = linking ? [] : [...tableCommands(), ...profileCommands(), ...commands].filter((c) => c.key !== "k" && fold(c.label).includes(text));
+    const actions = linking ? [] : [...tableCommands(), ...profileCommands(), ...commands].filter((c) => c.key !== "k" && answers(c.label));
     const found = findNotes(notes, query, text ? 30 : linking ? 30 : 6).map(fromNote);
     const creation: Item[] =
       linking && text
@@ -46,18 +68,60 @@
             },
           ]
         : [];
-    return [...found, ...actions.map(fromCommand), ...creation];
+    if (linking) return [...found, ...creation];
+    const places: Item[] = text
+      ? [
+          ...store.notebooks
+            .filter(({ title }) => answers(title))
+            .map((notebook) => ({
+              key: `b:${notebook.slug}`,
+              label: notebook.title,
+              hint: "Carnet",
+              notebook,
+              run: () => store.show({ kind: "notebook", value: notebook.slug }),
+            })),
+          ...store.tags
+            .filter(([tag]) => answers(`#${tag}`))
+            .map(([tag, count]) => ({
+              key: `t:${tag}`,
+              label: tag,
+              hint: count > 1 ? `${count} notes` : "1 note",
+              icon: Hash,
+              run: () => store.show({ kind: "tag", value: tag }),
+            })),
+        ]
+      : [];
+    const onNote: Item[] = [];
+    if (opened) {
+      const { id } = opened;
+      const hint = nameOf(opened);
+      onNote.push(
+        { key: "file", label: "Ranger la note ouverte…", hint, icon: NotebookPen, run: () => (ui.palette = "file") },
+        { key: "copy", label: "Dupliquer la note ouverte", hint, icon: CopyPlus, run: () => void store.duplicate(id) },
+        { key: "bin", label: "Supprimer la note ouverte", hint, icon: Trash2, run: () => void store.remove(id) },
+      );
+    }
+    // Les titres d'abord, sans repousser trop loin les carnets, les tags et les commandes.
+    return [
+      ...found.slice(0, 7),
+      ...places,
+      ...onNote.filter(({ label }) => answers(label)),
+      ...actions.map(fromCommand),
+      ...found.slice(7),
+    ];
   });
 
   $effect(() => {
     if (ui.palette === "closed") return;
     query = "";
     index = 0;
-    dialog?.showModal();
+    if (!dialog?.open) dialog?.showModal();
+    input?.focus();
   });
 
   function choose(item: Item | undefined) {
     if (!item) return;
+    if (item.key === "file") return item.run();
     // D'abord fermer : le navigateur rend le focus à l'éditeur, où l'action peut alors écrire.
     dialog?.close();
     item.run();
@@ -75,7 +139,7 @@
 
 <dialog
   bind:this={dialog}
-  aria-label={linking ? "Citer une note" : "Aller à"}
+  aria-label={linking ? "Citer une note" : ui.palette === "file" ? "Ranger dans un carnet" : "Aller à"}
   onclose={() => (ui.palette = "closed")}
   onclick={(event) => event.target === dialog && dialog?.close()}
 >
@@ -84,11 +148,16 @@
       <!-- svelte-ignore a11y_autofocus -->
       <input
         autofocus
+        bind:this={input}
         role="combobox"
         aria-expanded="true"
         aria-controls="palette-items"
         aria-activedescendant="item-{index}"
-        placeholder={linking ? "Quelle note citer ?" : "Une note ou une commande"}
+        placeholder={linking
+          ? "Quelle note citer ?"
+          : ui.palette === "file" && opened
+            ? `Ranger « ${nameOf(opened)} » dans…`
+            : "Une note, un carnet, un tag ou une commande"}
         value={query}
         oninput={(event) => {
           query = event.currentTarget.value;
@@ -106,6 +175,9 @@
             onpointermove={() => (index = position)}
             onclick={() => choose(item)}
           >
+            {#if item.notebook}<NotebookMark notebook={item.notebook} />
+            {:else if item.icon}{const Icon = $derived(item.icon)}<Icon size={16} />
+            {:else}<i></i>{/if}
             <span>{item.label}</span><small>{item.hint}</small>
           </button>
         {:else}
@@ -153,8 +225,7 @@
   button {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
+    gap: 0.6rem;
     width: 100%;
     min-height: 2.1rem;
     padding: 0 0.65rem;
@@ -166,13 +237,26 @@
     &[aria-selected="true"] {
       background: var(--selected);
     }
-    & span {
+    & i {
+      width: 16px;
+    }
+    & i,
+    & > :global(svg) {
+      flex: none;
+    }
+    & > :global(svg) {
+      color: var(--muted);
+    }
+    & span,
+    & small {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
     & small {
-      flex: none;
+      flex: 0 0 auto;
+      max-width: 45%;
+      margin-left: auto;
       color: color-mix(in oklch, var(--muted) 75%, var(--text));
       font-size: 0.75rem;
     }

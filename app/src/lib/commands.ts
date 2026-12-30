@@ -47,7 +47,7 @@ export const commands: Command[] = [
   { label: "Nouvelle note", keys: "Ctrl+N", key: "n", run: () => void store.create() },
   { label: "Rechercher dans les notes", keys: "Ctrl+Maj+F", key: "f", shift: true, run: focusSearch },
   { label: "Rechercher dans la note ouverte", keys: "Ctrl+F", key: "f", run: findHere, press: findAround },
-  { label: "Aller à une note ou une commande", keys: "Ctrl+K", key: "k", run: () => (ui.palette = "open") },
+  { label: "Aller à une note, un carnet, un tag ou une commande", keys: "Ctrl+K", key: "k", run: () => (ui.palette = "open") },
   { label: "Revenir à la note d'avant", keys: "Alt+←", key: "arrowleft", alt: true, run: () => store.go(-1) },
   { label: "Repartir vers la note d'après", keys: "Alt+→", key: "arrowright", alt: true, run: () => store.go(1) },
   { label: "Voir les notes", keys: "Ctrl+1", key: "1", run: () => (store.view = "notes") },

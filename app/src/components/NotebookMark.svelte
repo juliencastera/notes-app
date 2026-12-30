@@ -5,7 +5,7 @@
   import { emojiIn } from "../lib/notebooks";
   import type { Notebook } from "../lib/types";
 
-  let { notebook }: { notebook: Pick<Notebook, "icon" | "color"> } = $props();
+  let { notebook }: { notebook: Partial<Pick<Notebook, "icon" | "color">> } = $props();
 
   // Une icône inconnue vient d'une version plus récente : on montre celle d'office.
   const Icon = $derived(ICONS.find(([name]) => name === notebook.icon)?.[1] ?? Plain);
