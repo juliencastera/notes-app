@@ -14,6 +14,11 @@ on:
 permissions:
   contents: read
 
+# Un nouveau push rend inutile la vérification du précédent ; une release, elle, va toujours au bout.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   package:
     strategy:
