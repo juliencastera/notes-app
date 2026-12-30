@@ -1,18 +1,36 @@
 <script lang="ts">
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import { ChevronRight } from "@lucide/svelte";
   import { onMount, tick } from "svelte";
 
-  import { type Item, menu, type Opened } from "../lib/menu.svelte";
+  import { type Entry, headsFor, type Item, menu, type Opened } from "../lib/menu.svelte";
 
   let { opened }: { opened: Opened } = $props();
 
   let panel = $state<HTMLElement>();
-  let level = $state.raw<Item | null>(null);
+  let side = $state<HTMLElement>();
   let position = $state({ left: 0, top: 0 });
-  const entries = $derived(level?.items ? level.items() : opened.entries());
+  let sidePosition = $state({ left: 0, top: 0 });
+  /** Élément dont le sous-menu est ouvert, par son nom : `entries` refait ses éléments dès qu'une coche change. */
+  let expanded = $state<string | null>(null);
+  const entries = $derived(opened.entries());
+  const level = $derived(
+    entries.find((entry): entry is Item => entry !== "line" && "label" in entry && entry.label === expanded),
+  );
   const before = document.activeElement as HTMLElement | null;
 
-  const buttons = () => [...panel!.querySelectorAll<HTMLButtonElement>("button:enabled")];
+  /** De quoi traverser le menu sans déplier au passage. */
+  const PAUSE = 80;
+  /** Au repos plus longtemps, la souris n'allait pas vers le sous-menu. */
+  const REST = 300;
+  let timer = 0;
+  let hovered: HTMLButtonElement | null = null;
+  /** Où la souris a quitté l'élément déplié, puis sa dernière position. */
+  let exit = { x: 0, y: 0 };
+  let last = { x: 0, y: 0 };
+
+  const buttons = (of: HTMLElement) => [...of.querySelectorAll<HTMLButtonElement>("button:enabled")];
+  const trigger = () => panel!.querySelector<HTMLButtonElement>("[aria-expanded=true]");
+  const clamp = (value: number, size: number, room: number) => Math.max(8, Math.min(value, room - size - 8));
 
   function place() {
     const { anchor } = opened;
@@ -20,55 +38,106 @@
     const gap = anchor.height ? 4 : 0;
     const below = anchor.bottom + gap;
     const top = below + height > innerHeight - 8 ? anchor.top - height - gap : below;
-    position = {
-      left: Math.max(8, Math.min(anchor.left, innerWidth - width - 8)),
-      top: Math.max(8, Math.min(top, innerHeight - height - 8)),
-    };
+    position = { left: clamp(anchor.left, width, innerWidth), top: clamp(top, height, innerHeight) };
+  }
+
+  /** À droite de son élément, sinon à gauche. */
+  function placeSide() {
+    const main = panel!.getBoundingClientRect();
+    const { width, height } = side!.getBoundingClientRect();
+    const right = main.right - 3;
+    const left = right + width > innerWidth - 8 ? main.left - width + 3 : right;
+    const first = side!.querySelector("button")!.offsetTop;
+    const top = trigger()!.getBoundingClientRect().top - first;
+    sidePosition = { left: clamp(left, width, innerWidth), top: clamp(top, height, innerHeight) };
   }
 
   onMount(() => {
     place();
-    if (opened.keyboard) buttons()[0]?.focus({ preventScroll: true });
+    if (opened.keyboard) focus(buttons(panel!)[0]);
     else panel!.focus({ preventScroll: true });
+    return () => clearTimeout(timer);
   });
 
-  async function go(next: Item | null, keyboard: boolean) {
-    const from = level;
-    level = next;
-    await tick();
-    place();
-    const back = from && buttons().find((button) => button.dataset.label === from.label);
-    if (keyboard) (back ?? buttons()[next ? 1 : 0] ?? buttons()[0])?.focus();
-    else panel!.focus();
+  async function expand(label: string | null, enter = false) {
+    clearTimeout(timer);
+    if (expanded !== label) {
+      expanded = label;
+      await tick();
+      if (side) placeSide();
+    }
+    if (enter && side) buttons(side)[0]?.focus({ preventScroll: true });
+  }
+
+  /** Choisit un élément du premier niveau, et déplie le sien s'il en a. */
+  function focus(button: HTMLButtonElement | undefined, pause = 0) {
+    if (!button) return;
+    clearTimeout(timer);
+    button.focus({ preventScroll: true });
+    button.scrollIntoView({ block: "nearest" });
+    const label = button.ariaHasPopup ? button.dataset.label! : null;
+    if (label === expanded) return;
+    if (!label || !pause) return void expand(label);
+    expanded = null;
+    timer = window.setTimeout(() => void expand(label), pause);
+  }
+
+  function onpointermove(event: PointerEvent & { currentTarget: HTMLButtonElement }) {
+    if (event.pointerType === "touch") return;
+    const button = event.currentTarget;
+    const point = { x: event.clientX, y: event.clientY };
+    const from = last;
+    last = point;
+    if (side?.contains(button)) {
+      clearTimeout(timer);
+      hovered = button;
+      return button.focus({ preventScroll: true });
+    }
+    if (button.dataset.label === expanded) exit = point;
+    else if (side && headsFor(exit, from, point, side.getBoundingClientRect())) {
+      // En route vers le sous-menu : les éléments traversés ne le referment pas.
+      clearTimeout(timer);
+      timer = window.setTimeout(() => focus(button), REST);
+      return;
+    }
+    if (hovered === button && document.activeElement === button) return;
+    hovered = button;
+    focus(button, PAUSE);
   }
 
   function choose(item: Item, event: MouseEvent) {
     // Entrée ou Espace : le clic n'a pas de rang.
-    if (item.items) return void go(item, event.detail === 0);
+    if (item.items) return void expand(item.label, event.detail === 0);
     if (!item.stay) leave();
     item.run?.();
   }
 
   /** Le focus revient d'où il venait avant d'agir : l'action peut alors écrire dans l'éditeur. */
   function leave() {
+    clearTimeout(timer);
     menu.close();
     before?.focus({ preventScroll: true });
   }
 
   function onkeydown(event: KeyboardEvent) {
-    const all = buttons();
+    const inSide = side?.contains(document.activeElement) ?? false;
+    const all = buttons(inSide ? side! : panel!);
     const at = all.indexOf(document.activeElement as HTMLButtonElement);
     const { key } = event;
     const inRow = Boolean(all[at]?.closest(".row"));
-    if (key === "Escape" || key === "Tab") {
-      if (key === "Escape" && level) void go(null, true);
-      else leave();
-    } else if (key === "ArrowDown" || (key === "ArrowRight" && inRow)) all[(at + 1) % all.length]?.focus();
-    else if (key === "ArrowUp" || (key === "ArrowLeft" && inRow)) all.at(at > 0 ? at - 1 : -1)?.focus();
-    else if (key === "Home") all[0]?.focus();
-    else if (key === "End") all.at(-1)?.focus();
-    else if (key === "ArrowRight" && all[at]?.ariaHasPopup) all[at]!.click();
-    else if (key === "ArrowLeft" && level) void go(null, true);
+    const go = (button: HTMLButtonElement | undefined) => (inSide ? button?.focus() : focus(button));
+    const back = () => {
+      trigger()?.focus();
+      void expand(null);
+    };
+    if (key === "Tab") leave();
+    else if (key === "Escape") inSide ? back() : leave();
+    else if (key === "ArrowDown" || (key === "ArrowRight" && inRow)) go(all[(at + 1) % all.length]);
+    else if (key === "ArrowUp" || (key === "ArrowLeft" && inRow)) go(all.at(at > 0 ? at - 1 : -1));
+    else if (key === "Home") go(all[0]);
+    else if (key === "End") go(all.at(-1));
+    else if (key === "ArrowRight" && all[at]?.ariaHasPopup) void expand(all[at]!.dataset.label!, true);
+    else if (key === "ArrowLeft" && inSide) back();
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -76,7 +145,8 @@
 </script>
 
 <svelte:window
-  onpointerdown={(event) => !panel?.contains(event.target as Node) && menu.dismiss(event.target as Node)}
+  onpointerdown={({ target }) =>
+    !panel?.contains(target as Node) && !side?.contains(target as Node) && menu.dismiss(target as Node)}
   onresize={() => menu.close()}
   onblur={() => menu.close()}
 />
@@ -92,7 +162,8 @@
     aria-haspopup={item.items ? "menu" : undefined}
     aria-label={compact ? item.label : undefined}
     title={compact ? `${item.label}${item.hint ? ` (${item.hint})` : ""}` : undefined}
-    onpointermove={(event) => event.currentTarget.focus({ preventScroll: true })}
+    aria-expanded={item.items ? expanded === item.label : undefined}
+    {onpointermove}
     onclick={(event) => choose(item, event)}
   >
     {#if item.icon}{const Icon = $derived(item.icon)}<Icon size={16} />{:else if !compact}<i></i>{/if}
@@ -104,24 +175,7 @@
   </button>
 {/snippet}
 
-<!-- Le clic droit sur le menu lui-même n'ouvre rien. -->
-<div
-  class="popup menu"
-  role="menu"
-  tabindex="-1"
-  aria-label={level?.label ?? opened.label}
-  bind:this={panel}
-  style:left="{position.left}px"
-  style:top="{position.top}px"
-  oncontextmenu={(event) => event.preventDefault()}
-  {onkeydown}
->
-  {#if level}
-    <button type="button" role="menuitem" tabindex="-1" class="back" onclick={(event) => go(null, event.detail === 0)}>
-      <ChevronLeft size={16} /><span>{level.label}</span>
-    </button>
-    <hr />
-  {/if}
+{#snippet list(entries: Entry[])}
   {#each entries as entry, index (index)}
     {#if entry === "line"}<hr />
     {:else if "row" in entry}
@@ -129,7 +183,37 @@
     {:else if "note" in entry}<p>{entry.note}</p>
     {:else}{@render button(entry, false)}{/if}
   {/each}
+{/snippet}
+
+<!-- Le clic droit sur le menu lui-même n'ouvre rien. -->
+<div
+  class="popup menu"
+  role="menu"
+  tabindex="-1"
+  aria-label={opened.label}
+  bind:this={panel}
+  style:left="{position.left}px"
+  style:top="{position.top}px"
+  oncontextmenu={(event) => event.preventDefault()}
+  {onkeydown}
+>
+  {@render list(entries)}
 </div>
+{#if level?.items}
+  <div
+    class="popup menu"
+    role="menu"
+    tabindex="-1"
+    aria-label={level.label}
+    bind:this={side}
+    style:left="{sidePosition.left}px"
+    style:top="{sidePosition.top}px"
+    oncontextmenu={(event) => event.preventDefault()}
+    {onkeydown}
+  >
+    {@render list(level.items())}
+  </div>
+{/if}
 
 <style>
   .menu {
@@ -153,7 +237,8 @@
     background: none;
     text-align: left;
 
-    &:focus {
+    &:focus,
+    &[aria-expanded="true"] {
       outline: none;
       background: var(--hover);
     }
@@ -174,10 +259,6 @@
     &[aria-checked="true"] :global(svg) {
       color: var(--text);
     }
-  }
-
-  .back {
-    font-weight: 600;
   }
 
   i {

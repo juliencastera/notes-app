@@ -11,7 +11,7 @@ export interface Item {
   run?: () => void;
   /** Reste ouvert après le clic, pour cocher plusieurs choix. */
   stay?: boolean;
-  /** Un second niveau, affiché à la place du premier. */
+  /** Un second niveau, déplié à côté au survol. */
   items?: () => Entry[];
 }
 
@@ -27,6 +27,32 @@ export interface Opened {
   keyboard: boolean;
   /** Le bouton qui l'a ouvert : cliquer dessus une seconde fois le ferme. */
   button?: Element;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** La souris, partie de `exit`, va-t-elle vers le sous-menu `side` ? Vrai tant qu'elle avance dans le triangle qui les relie. */
+export function headsFor(
+  exit: Point,
+  from: Point,
+  to: Point,
+  side: Pick<DOMRect, "left" | "right" | "top" | "bottom">,
+): boolean {
+  const right = side.left + side.right > 2 * exit.x;
+  const edge = right ? side.left : side.right;
+  if (right ? to.x < from.x : to.x > from.x) return false;
+  const ratio = (to.x - exit.x) / (edge - exit.x || 1);
+  // Quelques pixels de jeu : les premiers pas d'une diagonale sont presque verticaux.
+  const slack = 6;
+  return (
+    ratio >= 0 &&
+    ratio <= 1.05 &&
+    to.y >= exit.y + (side.top - exit.y) * ratio - slack &&
+    to.y <= exit.y + (side.bottom - exit.y) * ratio + slack
+  );
 }
 
 class Menu {
