@@ -75,26 +75,29 @@ async fn google(
     method: Method,
     headers: HeaderMap,
     body: String,
-) -> StatusCode {
+) -> (StatusCode, Json<Value>) {
     assert_eq!(headers["authorization"], "Bearer jeton");
     let mut events = world.events.lock().unwrap();
     let id = path
         .strip_prefix("boulot@groupe/events")
         .expect(&path)
         .trim_start_matches('/');
-    match method {
+    let status = match method {
+        Method::GET => StatusCode::OK,
         Method::POST | Method::PUT => {
             let event: Value = serde_json::from_str(&body).unwrap();
             let known = event["id"].as_str().unwrap().to_owned();
             if method == Method::POST && events.contains_key(&known) {
-                return StatusCode::CONFLICT;
+                StatusCode::CONFLICT
+            } else {
+                events.insert(known, event);
+                StatusCode::OK
             }
-            events.insert(known, event);
-            StatusCode::OK
         }
         Method::DELETE if events.remove(id).is_some() => StatusCode::NO_CONTENT,
         _ => StatusCode::GONE,
-    }
+    };
+    (status, Json(json!({ "accessRole": "writer" })))
 }
 
 async fn listen(router: Router) -> String {
@@ -200,7 +203,7 @@ async fn du_todo_au_rappel() {
     std::fs::write(dir.path().join("google.json"), google_key(&url)).unwrap();
 
     let path = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
-    let env: HashMap<String, String> = [
+    let mut env: HashMap<String, String> = [
         ("NOTES_REPO", path("moi/notes")),
         ("TELEGRAM_CHAT_ID", "11".into()),
         ("TELEGRAM_CHAT_ID_PRO", "22".into()),
@@ -301,6 +304,14 @@ async fn du_todo_au_rappel() {
     let health = client.get(format!("{}/health", second.url)).send().await.unwrap();
     assert_eq!(health.status(), StatusCode::OK);
     second.task.abort();
+
+    // La vérification des réglages signale la conversation qui refuse, et se tait une fois celle-ci retirée.
+    let server = |env: &HashMap<String, String>| Server::new(Config::new(env).unwrap()).unwrap();
+    assert!(!server(&env).check().await);
+    env.remove("TELEGRAM_CHAT_ID_MUET");
+    assert!(server(&env).check().await);
+    let trial = world.messages().pop().unwrap();
+    assert!(trial.1.contains("arriveront ici"), "{}", trial.1);
 }
 
 fn find(vault: &Vault, text: &str) -> String {

@@ -110,7 +110,9 @@ impl Server {
         let served = |routes: &Routes, target: &str| {
             let names = listed.iter().filter(|profile| routes.to(&profile.slug) == Some(target));
             let names: Vec<_> = names.map(|profile| profile.title.as_str()).collect();
-            if names.is_empty() {
+            if listed.is_empty() {
+                "profils pas encore connus".into()
+            } else if names.is_empty() {
                 "aucun profil existant".into()
             } else {
                 names.join(", ")
@@ -119,7 +121,7 @@ impl Server {
         if let Some((bot, chats)) = &self.telegram {
             for chat in chats.all() {
                 let names = served(chats, chat);
-                let text = format!("Les rappels arriveront ici : {}.", telegram::escape(&names));
+                let text = format!("Les rappels arriveront ici ({}).", telegram::escape(&names));
                 let sent = bot.send(chat, &text).await.map_err(|refusal| anyhow!(refusal.reason));
                 report(
                     format!("Telegram, {names}"),

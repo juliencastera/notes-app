@@ -3,3 +3,6 @@ node_modules/
 dist/
 .env
 /app/src-tauri/gen/
+
+# Détails du NAS : ce dépôt est public, ils restent sur le PC.
+/deploy/

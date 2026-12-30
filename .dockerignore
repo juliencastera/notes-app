@@ -1,0 +1,8 @@
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!docs/exemple-note.md
+!app/src-tauri/Cargo.toml
+!app/src-tauri/build.rs
+!app/src-tauri/src
