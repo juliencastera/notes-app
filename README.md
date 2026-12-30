@@ -50,6 +50,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   saute les jours manqués.
 - **Corbeille** : notes et carnets supprimés y attendent, sur tous les PC. Un carnet part avec ses notes, ou sans elles. Le
   ménage se fait après 30 jours ; la durée se change dans la corbeille ou les réglages, et vaut pour tous les PC.
+  Un clic ou Entrée montre une note supprimée en lecture seule, avec de quoi la restaurer ou l'effacer.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
@@ -76,6 +77,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+Maj+P | Profil suivant |
 | Ctrl+Maj+B, Ctrl+Maj+L | Carnets, thème |
 | Ctrl+, | Réglages : profils, corbeille, serveur, version |
+| Flèches, Entrée, Ctrl+Entrée, Suppr | Dans la corbeille : parcourir, lire, restaurer, effacer |
 | Flèches, Entrée, Suppr | Dans la liste : parcourir, écrire, supprimer (annulable) |
 
 ## CLI

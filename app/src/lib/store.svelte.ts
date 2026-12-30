@@ -9,7 +9,7 @@ import { NoteSession } from "./session.svelte";
 import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
 import { dayFrom, postponed, remindToken } from "./todos";
 import { localMinute } from "./tokens";
-import { type Binned, binned } from "./trash";
+import { type Binned, binned, nextOf } from "./trash";
 import type { Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow, Trash } from "./types";
 
 export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
@@ -67,6 +67,8 @@ class Store {
   private declared = $state.raw<Notebook[]>([]);
   /** La corbeille de tous les profils. */
   trash = $state.raw<Trash>({ notes: [], notebooks: [], days: 30 });
+  /** Note de la corbeille qu'on est en train de lire. */
+  previewing = $state<string | null>(null);
   /** Dernier geste en cours d'enregistrement. */
   private writing: Promise<void> = Promise.resolve();
   /** Dernier todo ajouté depuis la liste. */
@@ -153,7 +155,7 @@ class Store {
   /** La corbeille du profil à l'écran. */
   bins = $derived.by(() => {
     const mine = ({ profile }: { profile: string }) => profile === this.profile.slug;
-    return binned(this.trash.notes.filter(mine), this.trash.notebooks.filter(mine));
+    return binned(this.trash.notes.filter(mine), this.trash.notebooks.filter(mine), this.declared.filter(mine));
   });
 
   conflicts = $derived(this.notes?.filter((note) => note.conflict_of) ?? []);
@@ -204,7 +206,10 @@ class Store {
       // Un geste pendant la lecture : ce qu'on vient de lire est déjà dépassé.
       if (writing !== this.writing) return this.refreshSoon();
       this.declared = library.notebooks;
-      this.trash = library.trash;
+      const read = this.trash.notes.find(({ id }) => id === this.previewing);
+      this.setTrash(library.trash);
+      // Un geste d'ici l'aurait déjà retirée : c'est un autre PC, ou le ménage.
+      if (read && read.id !== this.previewing && this.view === "trash") this.say(`« ${read.title} » n'est plus dans la corbeille`);
       this.cards = library.profiles;
       this.problems = library.problems;
       this.everyTodo = todos;
@@ -267,6 +272,7 @@ class Store {
     this.query = "";
     this.hits = null;
     this.comparing = null;
+    this.previewing = null;
     this.selectedId = null;
     this.session = null;
     this.keepProfile();
@@ -394,9 +400,40 @@ class Store {
   /** Un lien, ou un autre PC, mène à une note supprimée. */
   private inTrash({ id, title }: { id: string; title: string }): void {
     this.say(`« ${title} » est dans la corbeille`, "info", {
-      label: "Restaurer",
-      run: () => void this.restoreNotes([id], id),
+      label: "Voir",
+      run: () => void this.peek(id),
     });
+  }
+
+  /** Montre une note de la corbeille, sans l'en sortir. */
+  async peek(id: string): Promise<void> {
+    const find = () => this.trash.notes.find((note) => note.id === id);
+    if (!find()) await this.refresh();
+    const note = find();
+    if (!note) return this.say("Cette note n'est plus dans la corbeille");
+    if (note.profile !== this.profile.slug) this.enterProfile(note.profile);
+    this.view = "trash";
+    this.previewing = id;
+  }
+
+  /** Le texte d'une note de la corbeille. Ne passe pas par une session : rien ne pourra l'enregistrer. */
+  async readBinned(id: string): Promise<Note> {
+    const { writing } = this;
+    // On vient peut-être de la supprimer : ses dernières frappes s'enregistrent encore.
+    await writing;
+    const note = await api.readNote(id);
+    return writing === this.writing ? note : this.readBinned(id);
+  }
+
+  /** Si la note qu'on lisait n'y est plus, la suivante prend sa place. */
+  private setTrash(trash: Trash): void {
+    const order = () => this.bins.flatMap(({ notes }) => notes.map(({ id }) => id));
+    const before = order();
+    this.trash = trash;
+    const { previewing } = this;
+    if (!previewing) return;
+    const now = order();
+    if (!now.includes(previewing)) this.previewing = nextOf(before, now, previewing);
   }
 
   /** La note ouverte vient d'être supprimée ailleurs. */
@@ -545,21 +582,30 @@ class Store {
 
   private drop(ids: Set<string>, slugs: Set<string>): void {
     const { notes, notebooks } = this.trash;
-    this.trash = {
+    this.setTrash({
       ...this.trash,
       notes: notes.filter(({ id }) => !ids.has(id)),
       notebooks: notebooks.filter(({ slug }) => !slugs.has(slug)),
-    };
+    });
   }
 
-  /** `open` : celle à ouvrir ensuite. */
+  /** `open` : celle à ouvrir ensuite. Sinon on reste dans la corbeille, et une note seule propose de s'ouvrir. */
   async restoreNotes(ids: string[], open?: string): Promise<void> {
     const wanted = new Set(ids);
     const slugs = this.trash.notes.flatMap(({ id, notebook }) => (wanted.has(id) && notebook) || []);
+    const [title] = this.trash.notes.flatMap((note) => (wanted.has(note.id) ? note.title : []));
+    const along = this.trash.notebooks.find(({ slug }) => slugs.includes(slug))?.title;
     this.unbin(wanted, new Set(slugs));
     const done = this.write(() => api.restoreNotes(ids), "Restauration impossible");
     if (open) this.select(open);
-    if (await done) this.refreshSoon();
+    if (!(await done)) return;
+    this.refreshSoon();
+    const [only] = ids;
+    if (open || ids.length > 1 || !only) return;
+    this.say(`« ${title} » est restaurée${along ? `, avec son carnet « ${along} »` : ""}`, "info", {
+      label: "Ouvrir",
+      run: () => this.select(only),
+    });
   }
 
   /** `notes` : celles qui reviennent dans le carnet. */
@@ -577,7 +623,7 @@ class Store {
   /** Pour de bon : à confirmer avant. */
   async erase(lines: Binned[]): Promise<void> {
     const notes = lines.flatMap((line) => line.notes.map(({ id }) => id));
-    const notebooks = lines.flatMap(({ notebook }) => notebook?.slug ?? []);
+    const notebooks = lines.flatMap(({ notebook, whole }) => (whole && notebook ? [notebook.slug] : []));
     this.drop(new Set(notes), new Set(notebooks));
     if (await this.write(() => api.erase(notes, notebooks), "Suppression impossible")) this.refreshSoon();
   }
@@ -904,7 +950,8 @@ class Store {
     try {
       // L'original d'abord : une coupure entre les deux laisse une copie de trop, jamais un trou.
       const saved = await session.flush();
-      if (!saved || session.id !== id) return;
+      // L'original a pu partir à la corbeille entre-temps : la copie est alors tout ce qui reste.
+      if (!saved || session.id !== id || session.draft.meta.deleted) return;
       this.sessions.get(copy.meta.id)?.discard();
       this.sessions.delete(copy.meta.id);
       if (!(await this.write(() => api.trashNote(copy.meta.id), "La copie n'a pas pu être retirée"))) return;

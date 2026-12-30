@@ -1,0 +1,253 @@
+<script lang="ts">
+  import { ArrowLeft, ChevronDown, ChevronUp, Trash2, Undo2, X } from "@lucide/svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
+
+  import { resolveImage } from "../lib/assets";
+  import { shortDate } from "../lib/dates";
+  import { showNote } from "../lib/editor/preview";
+  import { noteIdOf } from "../lib/links";
+  import { askErase, restore } from "../lib/menus";
+  import { store } from "../lib/store.svelte";
+  import { alone, daysLeft } from "../lib/trash";
+  import type { Note, NoteRow } from "../lib/types";
+  import NotebookMark from "./NotebookMark.svelte";
+  import Prose from "./Prose.svelte";
+
+  let { row, move, close }: { row: NoteRow; move: (step: 1 | -1) => void; close: () => void } = $props();
+
+  let scroller = $state<HTMLElement>();
+  let note = $state.raw<Note | null>(null);
+  let problem = $state("");
+
+  const order = $derived(store.bins.flatMap(({ notes }) => notes));
+  const at = $derived(order.findIndex(({ id }) => id === row.id));
+  const gone = $derived(store.trash.notebooks.find(({ slug }) => slug === row.notebook));
+  const notebook = $derived(gone ?? store.notebooks.find(({ slug }) => slug === row.notebook));
+  const since = $derived.by(() => {
+    const date = shortDate(row.deleted!);
+    // Aujourd'hui, c'est une heure.
+    return date.includes(":") ? date : `le ${date}`;
+  });
+  const until = $derived.by(() => {
+    const days = daysLeft(row.deleted!, store.trash.days);
+    if (days === null) return "";
+    if (!days) return ", effacée à la prochaine synchro";
+    return `, effacée dans ${days} jour${days > 1 ? "s" : ""}`;
+  });
+
+  const { id, updated } = $derived(row);
+  $effect(() => {
+    void updated;
+    void read(id);
+  });
+
+  /** Dernière note demandée : on peut avoir changé de note, ou fermé, avant la réponse. */
+  let asked = "";
+  $effect(() => () => void (asked = ""));
+
+  async function read(wanted: string) {
+    asked = wanted;
+    problem = "";
+    if (note?.meta.id !== wanted) note = null;
+    try {
+      const found = await store.readBinned(wanted);
+      if (asked !== wanted) return;
+      if (note?.meta.id !== wanted) scroller?.scrollTo(0, 0);
+      note = found;
+    } catch (error) {
+      if (asked === wanted) problem = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  function openLink(href: string) {
+    const target = noteIdOf(href);
+    if (target && store.trash.notes.some((other) => other.id === target)) void store.peek(target);
+    else if (target) store.select(target);
+    else if (/^(https?:|mailto:)/i.test(href)) void openUrl(href).catch((error: unknown) => store.fail("Lien", error));
+    else store.say("Ce lien ne mène ni à une note ni au web", "error");
+  }
+
+  export function focus(): void {
+    scroller?.focus();
+  }
+</script>
+
+<section aria-label="Aperçu de {row.title}">
+  <header>
+    <button class="button icon back" title="Revenir à la corbeille (Échap)" aria-label="Revenir à la corbeille" onclick={close}>
+      <ArrowLeft size={16} />
+    </button>
+    <h2>{row.title}</h2>
+    <button class="button icon" title="Note précédente (Alt+↑)" aria-label="Note précédente" disabled={at <= 0} onclick={() => move(-1)}>
+      <ChevronUp size={16} />
+    </button>
+    <button
+      class="button icon"
+      title="Note suivante (Alt+↓)"
+      aria-label="Note suivante"
+      disabled={at < 0 || at === order.length - 1}
+      onclick={() => move(1)}
+    >
+      <ChevronDown size={16} />
+    </button>
+    <button class="button icon shut" title="Fermer l'aperçu (Échap)" aria-label="Fermer l'aperçu" onclick={close}>
+      <X size={16} />
+    </button>
+  </header>
+  {#if notebook || row.tags.length}
+    <div class="meta">
+      {#if notebook}<span class="notebook"><NotebookMark {notebook} />{notebook.title}</span>{/if}
+      {#each row.tags as tag (tag)}<span class="tag">#{tag}</span>{/each}
+    </div>
+  {/if}
+  <div class="band">
+    <p>
+      Dans la corbeille depuis {since}{until}. Lecture seule.
+      {#if gone}Son carnet « {gone.title} » reviendra avec elle.{/if}
+    </p>
+    <div>
+      <button class="button" title="Suppr" onclick={() => askErase([alone(row)])}>
+        <Trash2 size={15} />Supprimer définitivement
+      </button>
+      <button class="button primary" title="Ctrl+Entrée" onclick={() => restore(alone(row))}><Undo2 size={15} />Restaurer</button>
+    </div>
+  </div>
+  <!-- Le texte défile au clavier : c'est lui qui prend le focus. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="scroll" role="region" aria-label="Texte de la note" tabindex="0" bind:this={scroller}>
+    {#if problem}
+      <p class="problem">Cette note ne s'affiche pas : {problem}. Tu peux quand même la restaurer.</p>
+    {:else if note?.meta.id === row.id}
+      {#if note.body.trim()}
+        {const body = $derived(note.body)}
+        <Prose {@attach (host: HTMLElement) => showNote(host, body, resolveImage, openLink)} />
+      {:else}
+        <p class="problem">Cette note est vide.</p>
+      {/if}
+    {:else}
+      <div class="waiting" aria-busy="true" aria-label="Chargement de la note">
+        {#each [38, 94, 88, 61] as width (width)}<div class="skeleton" style:width="{width}%"></div>{/each}
+      </div>
+    {/if}
+  </div>
+</section>
+
+<style>
+  section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.6rem 1rem 0.2rem 1.25rem;
+  }
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.25rem;
+    font-weight: 650;
+    line-height: 2.25rem;
+    user-select: text;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0 1.25rem 0.5rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .notebook {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    padding: 0.45rem 1rem 0.45rem 1.25rem;
+    border-block: 1px solid var(--line);
+    background: var(--panel);
+
+    & p {
+      flex: 1 1 16rem;
+      text-wrap: pretty;
+    }
+    & div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+  }
+
+  .scroll {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+
+  .problem {
+    max-width: 34rem;
+    padding: 1.25rem;
+    color: var(--muted);
+  }
+
+  .waiting {
+    display: grid;
+    align-content: start;
+    gap: 0.9rem;
+    max-width: 46rem;
+    padding: 1.75rem 1.25rem;
+    animation: appear 0s 80ms both;
+
+    & div {
+      height: 0.85rem;
+    }
+  }
+
+  @keyframes appear {
+    from {
+      visibility: hidden;
+    }
+  }
+
+  .back {
+    display: none;
+  }
+
+  /* L'aperçu a pris la place de la liste. */
+  @container trash (width < 46rem) {
+    header {
+      padding-left: 0.6rem;
+    }
+    .back {
+      display: inline-flex;
+    }
+    .shut {
+      display: none;
+    }
+  }
+</style>

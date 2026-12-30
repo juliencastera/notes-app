@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { binned, daysLeft, tally } from "../src/lib/trash";
+import { binned, daysLeft, nextOf, tally } from "../src/lib/trash";
 import type { Library, Meta, Note, Notebook, NoteRow } from "../src/lib/types";
 
 const T0 = "2027-01-10T08:00:00Z";
@@ -35,6 +35,22 @@ test("un carnet supprimé montre ce qui est parti avec lui", () => {
     "c-travaux avec",
     "avant avant",
   ]);
+});
+
+test("les notes d'un carnet déjà revenu restent ensemble", () => {
+  const notes = [row("a", "travaux", T0), row("b", "travaux", T0), row("seule", "travaux", "2027-01-11T08:00:00Z")];
+  const lines = binned(notes, [], [book("travaux")]);
+  expect(lines.map(({ notebook, whole, notes }) => [notebook?.slug, whole, notes.length])).toEqual([
+    [undefined, false, 1],
+    ["travaux", false, 2],
+  ]);
+});
+
+test("la note lue disparaît : la suivante, sinon la précédente", () => {
+  expect(nextOf(["a", "b", "c"], ["a", "c"], "b")).toBe("c");
+  expect(nextOf(["a", "b", "c"], ["a"], "b")).toBe("a");
+  expect(nextOf(["a"], [], "a")).toBeNull();
+  expect(nextOf([], ["a"], "x")).toBeNull();
 });
 
 test("le temps qui reste", () => {
@@ -167,6 +183,47 @@ test("un carnet avec ses notes, et retour", async () => {
   });
 });
 
+test("rendre une note d'un carnet de trois, puis les deux autres d'un coup", async () => {
+  disk.notes = [row("a", "travaux"), row("b", "travaux"), row("d", "travaux"), row("c")];
+  const { store, both } = await opened();
+  await store.removeNotebook("travaux", false);
+  await store.restoreNotes(["a"]);
+  await both(() => {
+    expect(store.bins).toHaveLength(1);
+    expect(store.bins[0]!).toMatchObject({ whole: false, notebook: { slug: "travaux" } });
+    expect(store.bins[0]!.notes).toHaveLength(2);
+  });
+  await store.restoreNotebook("travaux", store.bins[0]!.notes.map(({ id }) => id));
+  await both(() => expect([ids(store.notes), store.bins.length]).toEqual(["a b c d", 0]));
+  // Effacer ce groupe ne touche pas au carnet, qui sert encore.
+  await store.remove("b");
+  await store.erase(store.bins);
+  expect(disk.notebooks).toHaveLength(1);
+});
+
+test("lire une note de la corbeille, et passer à la suivante", async () => {
+  const { store, both } = await opened();
+  for (const id of ["c", "b", "a"]) await store.remove(id);
+  await store.refresh();
+  const order = store.bins.flatMap(({ notes }) => notes.map(({ id }) => id));
+  await store.peek(order[0]!);
+  expect([store.view, store.previewing, store.selectedId]).toEqual(["trash", order[0], null]);
+  expect((await store.readBinned(order[0]!)).body).toBe(order[0]);
+  // Restaurée : on reste dans la corbeille, sur la suivante.
+  const done = store.restoreNotes([order[0]!]);
+  expect(store.previewing).toBe(order[1]);
+  await done;
+  expect(store.toasts.at(-1)).toMatchObject({ action: { label: "Ouvrir" } });
+  await both(() => expect([store.view, store.previewing]).toEqual(["trash", order[1]]));
+  // Effacée par un autre PC pendant la lecture.
+  disk.notes = disk.notes.filter(({ id }) => id !== order[1]);
+  await store.refresh();
+  expect(store.previewing).toBe(order[2]);
+  expect(store.toasts.at(-1)!.text).toContain("n'est plus dans la corbeille");
+  await store.erase(store.bins);
+  expect(store.previewing).toBeNull();
+});
+
 test("un carnet sans ses notes, et retour", async () => {
   const { store, both } = await opened();
   await store.removeNotebook("travaux", true);
@@ -201,7 +258,7 @@ test("un échec remet la note à sa place", async () => {
   expect(store.bins).toHaveLength(0);
 });
 
-test("ouvrir une note supprimée propose de la restaurer", async () => {
+test("ouvrir une note supprimée propose de la voir", async () => {
   const { store } = await opened();
   store.select("a");
   await vi.waitFor(() => expect(store.session?.id).toBe("a"));
@@ -209,7 +266,7 @@ test("ouvrir une note supprimée propose de la restaurer", async () => {
   await store.remove("c");
   store.select("c");
   expect(store.selectedId).toBe("a");
-  expect(store.toasts.at(-1)!.action!.label).toBe("Restaurer");
+  expect(store.toasts.at(-1)!.action!.label).toBe("Voir");
   // Un autre PC supprime celle qu'on lit.
   change(["a"], { deleted: T0 });
   await store.reload();

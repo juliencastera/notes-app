@@ -9,7 +9,8 @@
 
   let { id }: { id: string } = $props();
 
-  let pair = $state.raw<{ copy: Note; original: Note | null } | null>(null);
+  /** `binned` : l'original est dans la corbeille, il n'y a plus deux versions à réunir. */
+  let pair = $state.raw<{ copy: Note; original: Note | null; binned: boolean } | null>(null);
   let choices = $state<Choice[]>([]);
 
   type Row =
@@ -26,7 +27,8 @@
       await store.flushAll();
       const copy = await api.readNote(copyId);
       const original = await api.readNote(copy.meta.conflict_of ?? "").catch(() => null);
-      if (id === copyId) pair = { copy, original };
+      const binned = Boolean(original?.meta.deleted);
+      if (id === copyId) pair = { copy, original: binned ? null : original, binned };
     } catch (error) {
       store.comparing = null;
       store.fail("Comparaison impossible", error);
@@ -128,7 +130,11 @@
         {#each [90, 70, 82, 60] as width (width)}<div class="skeleton" style:width="{width}%"></div>{/each}
       </div>
     {:else if !pair.original}
-      <p class="lead">La note d'origine n'existe plus : il ne reste que cette version.</p>
+      <p class="lead">
+        {pair.binned
+          ? "La note d'origine est dans la corbeille. Tu peux garder cette version, ou restaurer l'autre pour les comparer."
+          : "La note d'origine n'existe plus : il ne reste que cette version."}
+      </p>
     {:else}
       <div class="lead">
         <p role="status">

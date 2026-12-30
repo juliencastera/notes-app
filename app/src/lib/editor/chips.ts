@@ -138,8 +138,9 @@ export function keepReminder(editor: Editor): void {
   }
 }
 
-/** Affiche `due:2027-01-05` comme « 5 janv. », en une pastille qui se clique, se sélectionne et s'efface d'un bloc. */
-export function tokenChips(editTokens: () => void): Extension {
+/** Affiche `due:2027-01-05` comme « 5 janv. », en une pastille qui se clique, se sélectionne et s'efface d'un bloc.
+ * `editTokens` à `null` : la note se lit seulement, la pastille n'est plus un bouton. */
+export function tokenChips(editTokens: (() => void) | null): Extension {
   return Extension.create({
     name: "tokenChips",
     // Avant les touches des listes.
@@ -186,7 +187,7 @@ export function tokenChips(editTokens: () => void): Extension {
                   const chosen = !selection.empty && selection.from <= at && selection.to >= base + chip.to;
                   const draw = () => {
                     // La date de fin se note toute seule : rien à régler en cliquant.
-                    const set = chip.kind !== "done";
+                    const set = editTokens && chip.kind !== "done";
                     const pill = document.createElement(set ? "button" : "span");
                     pill.className = `chip chip-${chip.kind}${chosen ? " chosen" : ""}`;
                     pill.textContent = tokenLabel(chip);
@@ -210,7 +211,7 @@ export function tokenChips(editTokens: () => void): Extension {
               beforeinput: (view, event) => onInput(view, event as InputEvent),
               mousedown(view, event) {
                 const chip = (event.target as HTMLElement).closest<HTMLElement>("[data-at]");
-                if (!chip || event.button !== 0) return false;
+                if (!chip || !editTokens || event.button !== 0) return false;
                 event.preventDefault();
                 // Le curseur se place juste avant la pastille, dans le bon todo.
                 const at = view.state.doc.resolve(Number(chip.dataset.at));

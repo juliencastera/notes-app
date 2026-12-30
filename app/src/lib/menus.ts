@@ -168,12 +168,14 @@ export function restore({ notebook, notes }: Binned): void {
 }
 
 export function askErase(lines: Binned[]): void {
-  const notebooks = lines.filter(({ notebook }) => notebook).length;
+  const notebooks = lines.filter(({ whole }) => whole).length;
   const notes = lines.reduce((sum, line) => sum + line.notes.length, 0);
   const [only] = lines;
   const name = only?.notebook?.title ?? only?.notes[0]?.title;
+  // Le carnet est revenu : ce n'est pas lui qui disparaît.
+  const what = only?.notebook && !only.whole ? `${tally(0, notes)} de « ${name} »` : `« ${name} »`;
   ui.question = {
-    title: lines.length === 1 ? `Supprimer « ${name} » définitivement ?` : "Vider la corbeille ?",
+    title: lines.length === 1 ? `Supprimer ${what} définitivement ?` : "Vider la corbeille ?",
     text: `${tally(notebooks, notes)}, sur tous tes PC. ${GONE}`,
     action: "Supprimer définitivement",
     run: () => void store.erase(lines),
