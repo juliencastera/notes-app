@@ -2,15 +2,16 @@
 
 use std::path::PathBuf;
 
-use anyhow::Context;
+use anyhow::{Context, anyhow};
 use notes_core::index::{Hit, NoteRow, TodoFilter, TodoRow};
-use notes_core::vault::Notebook;
+use notes_core::vault::{Notebook, Profile};
 use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, Vault, joplin};
 use serde::{Serialize, Serializer};
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, State};
 
-use crate::state::{AppState, remember_vault, remembered_vault};
+use crate::net::{self, Update};
+use crate::state::{self, AppState, Server, remember_vault, remembered_vault};
 
 /// Transmet à l'interface le message complet de l'erreur, causes comprises.
 #[derive(Debug)]
@@ -39,6 +40,7 @@ pub struct VaultInfo {
 pub struct Library {
     notes: Vec<NoteRow>,
     notebooks: Vec<Notebook>,
+    profiles: Vec<Profile>,
     problems: Vec<String>,
 }
 
@@ -80,15 +82,16 @@ pub fn library(state: State<'_, AppState>) -> Answer<Library> {
     let open = state.get()?;
     let (index, problems) = open.index()?;
     Ok(Library {
-        notes: index.notes(None, None)?,
+        notes: index.notes(None, None, None)?,
         notebooks: open.vault.notebooks()?,
+        profiles: open.vault.profiles()?,
         problems,
     })
 }
 
 #[tauri::command(async)]
-pub fn search(state: State<'_, AppState>, query: String) -> Answer<Vec<Hit>> {
-    Ok(state.get()?.index()?.0.search_snippets(&query)?)
+pub fn search(state: State<'_, AppState>, profile: String, query: String) -> Answer<Vec<Hit>> {
+    Ok(state.get()?.index()?.0.search_snippets(Some(&profile), &query)?)
 }
 
 /// Tous les todos : l'interface filtre elle-même, sans aller-retour.
@@ -123,15 +126,31 @@ pub fn backlinks(state: State<'_, AppState>, id: String) -> Answer<Vec<NoteRow>>
 }
 
 #[tauri::command(async)]
-pub fn ensure_notebook(state: State<'_, AppState>, title: String) -> Answer<String> {
-    Ok(state.get()?.vault.ensure_notebook(&title)?)
+pub fn ensure_notebook(state: State<'_, AppState>, profile: String, title: String) -> Answer<String> {
+    Ok(state.get()?.vault.ensure_notebook(&title, &profile)?)
+}
+
+/// `slug` absent : nouveau profil.
+#[tauri::command(async)]
+pub fn save_profile(state: State<'_, AppState>, slug: Option<String>, title: String, color: String) -> Answer<Profile> {
+    Ok(state.get()?.vault.save_profile(slug.as_deref(), &title, &color)?)
+}
+
+#[tauri::command(async)]
+pub fn remove_profile(state: State<'_, AppState>, slug: String) -> Answer<()> {
+    let open = state.get()?;
+    let left = open.index()?.0.notes(Some(&slug), None, None)?.len();
+    if left > 0 {
+        return Err(anyhow!("il contient encore {left} note(s)").into());
+    }
+    Ok(open.vault.remove_profile(&slug)?)
 }
 
 /// Le contenu arrive en octets bruts, l'extension dans l'en-tête `x-extension`.
 #[tauri::command(async)]
 pub fn add_asset(state: State<'_, AppState>, request: Request<'_>) -> Answer<String> {
     let InvokeBody::Raw(content) = request.body() else {
-        return Err(anyhow::anyhow!("contenu binaire attendu").into());
+        return Err(anyhow!("contenu binaire attendu").into());
     };
     let extension = request
         .headers()
@@ -151,9 +170,36 @@ pub fn joplin_survey(state: State<'_, AppState>) -> Answer<Option<JoplinReport>>
 }
 
 #[tauri::command(async)]
-pub fn joplin_import(state: State<'_, AppState>) -> Answer<JoplinReport> {
-    let profile = joplin::default_profile().context("Joplin introuvable sur ce PC")?;
-    Ok(Joplin::open(&profile)?.import(&state.get()?.vault)?)
+pub fn joplin_import(state: State<'_, AppState>, profile: String, folders: Vec<String>) -> Answer<JoplinReport> {
+    let source = joplin::default_profile().context("Joplin introuvable sur ce PC")?;
+    Ok(Joplin::open(&source)?.import(&state.get()?.vault, &profile, Some(&folders))?)
+}
+
+/// Le serveur du NAS retenu sur ce PC, et la liaison avec lui : l'interface est prête à recevoir ses événements.
+#[tauri::command(async)]
+pub fn listen_server(app: AppHandle) -> Option<Server> {
+    let server = state::config(&app).server;
+    net::listen(&app, server.clone());
+    server
+}
+
+/// Retient un serveur et s'y relie ; `None` l'oublie. L'interface suit l'état par l'événement `server`.
+#[tauri::command(async)]
+pub fn set_server(app: AppHandle, server: Option<Server>) -> Answer<()> {
+    if let Some(server) = &server {
+        net::address(&server.url)?;
+        if server.token.trim().is_empty() {
+            return Err(anyhow!("le jeton manque").into());
+        }
+    }
+    state::configure(&app, |config| config.server.clone_from(&server))?;
+    net::listen(&app, server);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn newer_version(app: AppHandle) -> Answer<Option<Update>> {
+    Ok(net::newer(&app.package_info().version.to_string()).await?)
 }
 
 #[tauri::command(async)]

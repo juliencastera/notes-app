@@ -24,9 +24,20 @@ impl Open {
 #[derive(Default)]
 pub struct AppState(Mutex<Option<Arc<Open>>>);
 
-#[derive(Serialize, Deserialize)]
-struct Config {
-    vault: PathBuf,
+/// Ce que ce PC retient, hors du coffre : rien de tout cela ne part sur GitHub.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    vault: Option<PathBuf>,
+    pub server: Option<Server>,
+}
+
+/// Le serveur du NAS.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Server {
+    pub url: String,
+    /// N'ouvre que l'annonce des nouveautés : il ne donne accès à aucune note.
+    pub token: String,
 }
 
 impl AppState {
@@ -54,22 +65,34 @@ pub fn remembered_vault(app: &AppHandle) -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("NOTES_VAULT").filter(|path| !path.is_empty()) {
         return Some(path.into());
     }
-    let config = std::fs::read_to_string(config_path(app).ok()?).ok()?;
-    Some(serde_json::from_str::<Config>(&config).ok()?.vault)
+    config(app).vault
+}
+
+pub fn config(app: &AppHandle) -> Config {
+    let read = || serde_json::from_str(&std::fs::read_to_string(config_path(app).ok()?).ok()?).ok();
+    read().unwrap_or_default()
 }
 
 pub fn remember_vault(app: &AppHandle, vault: &Path) -> Result<()> {
+    configure(app, |config| config.vault = Some(vault.to_owned()))
+}
+
+pub fn configure(app: &AppHandle, change: impl FnOnce(&mut Config)) -> Result<()> {
+    static WRITING: Mutex<()> = Mutex::new(());
+    let _guard = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut config = config(app);
+    change(&mut config);
     let path = config_path(app)?;
     std::fs::create_dir_all(path.parent().context("chemin de configuration")?)?;
-    std::fs::write(
-        path,
-        serde_json::to_string_pretty(&Config {
-            vault: vault.to_owned(),
-        })?,
-    )?;
+    std::fs::write(path, serde_json::to_string_pretty(&config)?)?;
     Ok(())
 }
 
 fn config_path(app: &AppHandle) -> Result<PathBuf> {
-    Ok(app.path().app_config_dir()?.join("config.json"))
+    // Par la variable, comme XDG_CONFIG_HOME sous Linux : un essai peut ainsi garder ses réglages à part.
+    let folder = match std::env::var_os("APPDATA").filter(|_| cfg!(windows)) {
+        Some(roaming) => PathBuf::from(roaming).join(&app.config().identifier),
+        None => app.path().app_config_dir()?,
+    };
+    Ok(folder.join("config.json"))
 }
