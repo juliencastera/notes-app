@@ -1,0 +1,17 @@
+//! Cœur partagé par la CLI, l'application Tauri et le serveur du NAS.
+//!
+//! Les fichiers Markdown du dépôt Git font foi ; l'index SQLite n'est qu'un cache jetable.
+
+mod edit;
+mod git;
+pub mod index;
+pub mod note;
+pub mod sync;
+pub mod todo;
+pub mod vault;
+
+pub use edit::Saved;
+pub use index::Index;
+pub use note::Note;
+pub use sync::{SyncReport, sync};
+pub use vault::Vault;
