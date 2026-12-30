@@ -21,6 +21,8 @@ const todo = (note_id: string): TodoRow => ({
   priority: null,
   due: null,
   remind_at: null,
+  every: null,
+  done_at: null,
   tags: [],
   notebook: null,
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { byDue, dayFrom, doneToday } from "../src/lib/todos";
+import { byDone, byDue, dayFrom, doneToday } from "../src/lib/todos";
 import type { TodoRow } from "../src/lib/types";
 
 const NOW = new Date(2027, 0, 6, 10, 0);
@@ -46,4 +46,27 @@ test("terminés aujourd'hui, le dernier d'abord", () => {
     todo("ouvert"),
   ];
   expect(doneToday(todos, NOW).map(({ text }) => text)).toEqual(["tard", "tôt"]);
+});
+
+test("historique : jours récents, puis mois", () => {
+  const done = (text: string, done_at: string | null) => todo(text, { done: true, done_at });
+  // Un mercredi.
+  const todos = [
+    done("vieux", null),
+    done("Noël", "2026-12-25T10:00"),
+    done("jour de l'an", "2027-01-01T10:00"),
+    done("lundi", "2027-01-04T10:00"),
+    done("hier", "2027-01-05T10:00"),
+    done("matin", "2027-01-06T08:00"),
+    todo("ouvert"),
+  ];
+  expect(names(byDone(todos, NOW))).toEqual([
+    "Aujourd'hui : matin",
+    "Hier : hier",
+    "Cette semaine : lundi",
+    "Janvier 2027 : jour de l'an",
+    "Décembre 2026 : Noël",
+    "Plus anciens : vieux",
+  ]);
+  expect(names(byDone(todos, new Date(2027, 0, 11, 9)))[0]).toBe("Janvier 2027 : matin, hier, lundi, jour de l'an");
 });

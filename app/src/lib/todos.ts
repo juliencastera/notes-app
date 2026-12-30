@@ -33,3 +33,28 @@ export function doneToday(todos: TodoRow[], now = new Date()): TodoRow[] {
   const today = dayFrom(0, now);
   return todos.filter((todo) => todo.done && todo.done_at?.slice(0, 10) === today).sort(latestFirst);
 }
+
+const monthFormat = new Intl.DateTimeFormat("fr", { month: "long", year: "numeric" });
+
+/** Aujourd'hui, hier, le reste de la semaine depuis lundi, puis mois par mois. */
+export function byDone(todos: TodoRow[], now = new Date()): Group[] {
+  const [today, yesterday, monday] = [0, -1, -((now.getDay() + 6) % 7)].map((offset) => dayFrom(offset, now));
+  const nameOf = (at: string | null) => {
+    if (!at) return "Plus anciens";
+    const date = at.slice(0, 10);
+    // L'horloge d'un autre PC peut avancer un peu.
+    if (date >= today!) return "Aujourd'hui";
+    if (date === yesterday) return "Hier";
+    if (date >= monday!) return "Cette semaine";
+    const month = monthFormat.format(new Date(`${date}T00:00`));
+    return month[0]!.toUpperCase() + month.slice(1);
+  };
+  const groups = new Map<string, TodoRow[]>();
+  for (const todo of todos.filter(({ done }) => done).sort(latestFirst)) {
+    const name = nameOf(todo.done_at);
+    const group = groups.get(name);
+    if (group) group.push(todo);
+    else groups.set(name, [todo]);
+  }
+  return [...groups].map(([name, todos]) => ({ name, todos }));
+}

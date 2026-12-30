@@ -7,7 +7,7 @@
   import { menu } from "../lib/menu.svelte";
   import { todoMenu } from "../lib/menus";
   import { store } from "../lib/store.svelte";
-  import { byDue, dayFrom, doneToday, type Group, LATE } from "../lib/todos";
+  import { byDone, byDue, dayFrom, doneToday, type Group, LATE } from "../lib/todos";
   import { formatDue } from "../lib/tokens";
   import type { TodoRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
@@ -40,6 +40,7 @@
   const groups = $derived.by(() => {
     const open = byDue(found.filter((todo) => status !== "done" && (!todo.done || leaving.has(keyOf(todo)))));
     const done = found.filter((todo) => status !== "open" && todo.done && !leaving.has(keyOf(todo)));
+    if (status === "done") return byDone(done);
     return done.length ? [...open, { name: "Terminés", todos: done }] : open;
   });
 
@@ -172,6 +173,10 @@
       </div>
     {:else}
       <div class="column">
+        {#if status === "done" && groups.length}
+          {const total = $derived(groups.reduce((sum, { todos }) => sum + todos.length, 0))}
+          <p class="total">{total} {total > 1 ? "todos terminés" : "todo terminé"}</p>
+        {/if}
         {#each groups as group (group.name)}
           <section aria-label={group.name}>
             <h2 class={{ late: group.name === LATE }}>{group.name} <small>{group.todos.length}</small></h2>
@@ -243,6 +248,12 @@
       font-weight: 400;
       color: var(--muted);
     }
+  }
+
+  .total {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
   }
 
   .bar {
