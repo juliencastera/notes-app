@@ -4,7 +4,7 @@ import { api } from "./api";
 import { AutoSync, type Outcome } from "./autosync";
 import { newId } from "./links";
 import { NoteSession } from "./session.svelte";
-import type { Note, Notebook, NoteRow, SyncReport, TodoRow } from "./types";
+import type { Note, Notebook, NoteRow, Profile, SyncReport, TodoRow } from "./types";
 
 export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
 
@@ -13,6 +13,29 @@ export interface Toast {
   text: string;
   tone: "info" | "error";
   action?: { label: string; run: () => void };
+}
+
+/** Profil des notes qui n'en nomment aucun ; il existe toujours. */
+export const DEFAULT_PROFILE = "perso";
+
+/** Teintes proposées, définies dans `app.css`. */
+export const COLORS = [
+  ["teal", "Canard"],
+  ["violet", "Violet"],
+  ["green", "Vert"],
+  ["blue", "Bleu"],
+  ["pink", "Rose"],
+] as const;
+
+/** Le profil affiché la dernière fois, pour retrouver son nom et sa teinte dès l'ouverture. */
+function lastProfile(): Profile {
+  try {
+    const { slug, title, color } = JSON.parse(localStorage.getItem("profile") ?? "") as Profile;
+    if (slug && title && color) return { slug, title, color };
+  } catch {
+    // Premier lancement.
+  }
+  return { slug: DEFAULT_PROFILE, title: "Perso", color: "teal" };
 }
 
 /**
@@ -24,10 +47,14 @@ class Store {
   root = $state("");
   view = $state<"notes" | "todos">("notes");
   scope = $state.raw<Scope>({ kind: "all" });
-  /** `null` : pas encore chargé, on montre un squelette. */
-  notes = $state.raw<NoteRow[] | null>(null);
+  /** Les notes de tous les profils ; `null` : pas encore chargées, on montre un squelette. */
+  rows = $state.raw<NoteRow[] | null>(null);
+  /** Les todos de tous les profils. */
+  everyTodo = $state.raw<TodoRow[] | null>(null);
   private declared = $state.raw<Notebook[]>([]);
-  todos = $state.raw<TodoRow[] | null>(null);
+  private cards = $state.raw<Profile[]>([lastProfile()]);
+  /** Profil demandé. Il peut manquer tant que ce PC ne l'a pas reçu. */
+  private wanted = $state(this.cards[0]!.slug);
   problems = $state.raw<string[]>([]);
   query = $state("");
   /** Passages trouvés par la recherche plein texte ; `null` tant qu'elle n'a pas répondu. */
@@ -51,6 +78,8 @@ class Store {
 
   private sessions = new SvelteMap<string, NoteSession>();
   private removing = new Set<string>();
+  /** Note ouverte dans chaque profil quitté. */
+  private places = new Map<string, string | null>();
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private refreshes = 0;
@@ -62,6 +91,25 @@ class Store {
     () => document.hasFocus(),
   );
 
+  /** Un profil nommé par une note existe, même si sa fiche n'est pas (encore) dans le coffre. */
+  profiles = $derived.by((): Profile[] => {
+    const known = new Set(this.cards.map(({ slug }) => slug));
+    const others = new Set((this.rows ?? []).map(({ profile }) => profile).filter((slug) => !known.has(slug)));
+    return [...this.cards, ...[...others].map((slug) => ({ slug, title: slug, color: "teal" }))];
+  });
+
+  /** Le profil à l'écran. */
+  profile = $derived(this.profiles.find(({ slug }) => slug === this.wanted) ?? this.profiles[0]!);
+
+  /** Les notes du profil à l'écran. Tout ce qui s'affiche part d'ici. */
+  notes = $derived(this.rows?.filter((note) => note.profile === this.profile.slug) ?? null);
+
+  todos = $derived.by((): TodoRow[] | null => {
+    if (!this.everyTodo || !this.notes) return null;
+    const mine = new Set(this.notes.map((note) => note.id));
+    return this.everyTodo.filter((todo) => mine.has(todo.note_id));
+  });
+
   tags = $derived.by(() => {
     const counts = new Map<string, number>();
     for (const note of this.notes ?? []) for (const tag of note.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
@@ -71,8 +119,12 @@ class Store {
   /** Un carnet nommé par une note existe, même si sa fiche n'est pas (encore) dans le coffre. */
   notebooks = $derived.by((): Notebook[] => {
     const titles = new Map((this.notes ?? []).flatMap(({ notebook }) => (notebook ? [[notebook, notebook]] : [])));
-    for (const { slug, title } of this.declared) titles.set(slug, title);
-    return [...titles].map(([slug, title]) => ({ slug, title })).sort((a, b) => a.title.localeCompare(b.title, "fr"));
+    for (const { slug, title, profile } of this.declared) {
+      if (profile === this.profile.slug || titles.has(slug)) titles.set(slug, title);
+    }
+    const { slug: profile } = this.profile;
+    const notebooks = [...titles].map(([slug, title]) => ({ slug, title, profile }));
+    return notebooks.sort((a, b) => a.title.localeCompare(b.title, "fr"));
   });
 
   conflicts = $derived(this.notes?.filter((note) => note.conflict_of) ?? []);
@@ -119,16 +171,18 @@ class Store {
       const [library, todos] = await Promise.all([api.library(), api.todos()]);
       if (turn !== this.refreshes) return;
       this.declared = library.notebooks;
+      this.cards = library.profiles;
       this.problems = library.problems;
-      this.todos = todos;
+      this.everyTodo = todos;
       const rows = new Map(library.notes.filter((row) => !this.removing.has(row.id)).map((row) => [row.id, row]));
       // Ce qui n'est pas encore enregistré prime sur ce que le disque vient de répondre.
       for (const session of this.sessions.values()) if (session.dirty) rows.set(session.id, this.rowOf(session));
-      this.notes = sortRows([...rows.values()]);
-      if (!this.selectedId && this.notes[0]) this.open(this.notes[0].id);
+      this.rows = sortRows([...rows.values()]);
+      this.keepProfile();
+      if (!this.selectedId && this.notes?.[0]) this.open(this.notes[0].id);
     } catch (error) {
-      this.notes ??= [];
-      this.todos ??= [];
+      this.rows ??= [];
+      this.everyTodo ??= [];
       this.fail("Lecture du coffre impossible", error);
     }
   }
@@ -147,12 +201,118 @@ class Store {
     if (!text) return;
     this.searchTimer = setTimeout(async () => {
       try {
-        const hits = await api.search(text);
-        if (this.query.trim() === text) this.hits = new Map(hits.map((hit) => [hit.id, hit.snippet]));
+        const { slug } = this.profile;
+        const hits = await api.search(slug, text);
+        if (this.query.trim() === text && this.profile.slug === slug) this.hits = new Map(hits.map((hit) => [hit.id, hit.snippet]));
       } catch (error) {
         this.fail("Recherche impossible", error);
       }
     }, 90);
+  }
+
+  /** Montre un autre profil, là où on l'avait laissé. */
+  switchTo(slug: string): void {
+    if (slug === this.profile.slug) return;
+    this.enterProfile(slug);
+    const last = this.places.get(slug);
+    const target = this.notes?.find((note) => note.id === last) ?? this.notes?.[0];
+    if (target) this.open(target.id);
+  }
+
+  nextProfile(): void {
+    const { profiles } = this;
+    if (profiles.length < 2) return this.say("Tu n'as qu'un profil. Ajoutes-en un depuis son nom, en haut à gauche.");
+    this.switchTo(profiles[(profiles.indexOf(this.profile) + 1) % profiles.length]!.slug);
+  }
+
+  private enterProfile(slug: string): void {
+    this.places.set(this.profile.slug, this.selectedId);
+    void this.session?.flush();
+    this.wanted = slug;
+    this.scope = { kind: "all" };
+    this.query = "";
+    this.hits = null;
+    this.comparing = null;
+    this.selectedId = null;
+    this.session = null;
+    this.keepProfile();
+  }
+
+  private keepProfile(): void {
+    if (this.profile.slug === this.wanted) localStorage.setItem("profile", JSON.stringify(this.profile));
+  }
+
+  /** Crée un profil et le montre. Rend `false` en cas d'échec. */
+  async addProfile(title: string): Promise<boolean> {
+    try {
+      const color = COLORS.find(([name]) => this.profiles.every((profile) => profile.color !== name))?.[0] ?? "teal";
+      const profile = await api.saveProfile(null, title, color);
+      this.cards = inOrder([...this.cards, profile]);
+      this.touched();
+      this.switchTo(profile.slug);
+      return true;
+    } catch (error) {
+      this.fail("Profil non créé", error);
+      return false;
+    }
+  }
+
+  /** Renomme ou recolore. Visible tout de suite. */
+  async editProfile(slug: string, change: Partial<Omit<Profile, "slug">>): Promise<void> {
+    const before = this.cards;
+    const edited = { ...this.profiles.find((profile) => profile.slug === slug)!, ...change };
+    this.cards = inOrder([...before.filter((profile) => profile.slug !== slug), edited]);
+    try {
+      await api.saveProfile(slug, edited.title, edited.color);
+      this.touched();
+      this.keepProfile();
+    } catch (error) {
+      this.cards = before;
+      this.fail("Profil inchangé", error);
+    }
+  }
+
+  /** Seulement s'il est vide : les notes, elles, ne se suppriment qu'une à une. */
+  async removeProfile(slug: string): Promise<void> {
+    try {
+      if (!(await this.flushAll())) throw new Error("une note n'est pas enregistrée");
+      await api.removeProfile(slug);
+      if (this.profile.slug === slug) this.switchTo(DEFAULT_PROFILE);
+      this.cards = this.cards.filter((profile) => profile.slug !== slug);
+      this.touched();
+    } catch (error) {
+      this.fail("Profil non supprimé", error);
+    }
+  }
+
+  /** Range une note dans un autre profil. Annulable. */
+  async moveTo(id: string, slug: string): Promise<void> {
+    const list = this.visible ?? [];
+    const position = list.findIndex((note) => note.id === id);
+    const neighbour = list[position + 1] ?? list[position - 1];
+    await this.load(id);
+    const session = this.sessions.get(id);
+    const target = this.profiles.find((profile) => profile.slug === slug);
+    if (!session || !target) return;
+    const { profile, notebook, title } = session.draft.meta;
+    // Son carnet reste dans le profil qu'elle quitte, sauf si l'autre en a un de même nom.
+    const name = this.declared.find((candidate) => candidate.slug === notebook)?.title;
+    const twin = this.declared.find((candidate) => candidate.profile === slug && candidate.title === name);
+    session.editMeta({ profile: slug === DEFAULT_PROFILE ? null : slug, notebook: twin?.slug ?? null });
+    if (this.selectedId === id) {
+      this.selectedId = null;
+      this.session = null;
+      if (neighbour) this.select(neighbour.id);
+    }
+    this.say(`« ${title} » est maintenant dans ${target.title}`, "info", {
+      label: "Annuler",
+      run: () => {
+        const current = this.sessions.get(id) ?? session;
+        this.sessions.set(id, current);
+        current.editMeta({ profile, notebook });
+        this.select(id);
+      },
+    });
   }
 
   show(scope: Scope): void {
@@ -163,6 +323,9 @@ class Store {
   }
 
   select(id: string, line: number | null = null): void {
+    // Un lien, un conflit ou une annulation peut mener à un autre profil.
+    const owner = this.rows?.find((note) => note.id === id)?.profile;
+    if (owner && owner !== this.profile.slug) this.enterProfile(owner);
     this.view = "notes";
     this.reveal = line;
     if (this.selectedId !== id || !this.session) this.open(id);
@@ -193,7 +356,7 @@ class Store {
     } catch (error) {
       if (this.selectedId !== id || this.sessions.has(id)) return;
       this.selectedId = null;
-      const exists = this.notes?.some((note) => note.id === id);
+      const exists = this.rows?.some((note) => note.id === id);
       if (exists) this.fail("Cette note ne s'ouvre pas", error);
       else this.say("Cette note n'existe plus", "error");
     }
@@ -211,6 +374,7 @@ class Store {
       meta: {
         id: newId(),
         title: title || "Sans titre",
+        profile: this.profile.slug === DEFAULT_PROFILE ? null : this.profile.slug,
         notebook: scope.kind === "notebook" ? scope.value : null,
         tags: scope.kind === "tag" ? [scope.value] : [],
         created: now,
@@ -232,7 +396,7 @@ class Store {
   }
 
   async remove(id: string): Promise<void> {
-    const rows = this.notes ?? [];
+    const rows = this.rows ?? [];
     const row = rows.find((note) => note.id === id);
     if (!row || this.removing.has(id)) return;
     const list = this.visible ?? [];
@@ -240,7 +404,7 @@ class Store {
     const neighbour = list[position + 1] ?? list[position - 1];
 
     this.removing.add(id);
-    this.notes = rows.filter((note) => note.id !== id);
+    this.rows = rows.filter((note) => note.id !== id);
     if (this.selectedId === id) {
       this.selectedId = null;
       this.session = null;
@@ -257,7 +421,7 @@ class Store {
       this.say(`« ${row.title} » supprimée`, "info", { label: "Annuler", run: () => void this.restore(note) });
       this.refreshSoon();
     } catch (error) {
-      this.notes = sortRows([...(this.notes ?? []), row]);
+      this.rows = sortRows([...(this.rows ?? []), row]);
       this.fail("Suppression impossible", error);
     } finally {
       this.removing.delete(id);
@@ -275,8 +439,8 @@ class Store {
   async toggleTodo(todo: TodoRow): Promise<void> {
     const done = !todo.done;
     const mark = (value: boolean) => {
-      this.todos =
-        this.todos?.map((row) =>
+      this.everyTodo =
+        this.everyTodo?.map((row) =>
           row.note_id === todo.note_id && row.line === todo.line ? { ...row, done: value } : row,
         ) ?? null;
     };
@@ -296,9 +460,12 @@ class Store {
 
   async createNotebook(title: string): Promise<string | null> {
     try {
-      const slug = await api.ensureNotebook(title);
+      const { slug: profile } = this.profile;
+      const slug = await api.ensureNotebook(profile, title);
       this.touched();
-      if (!this.declared.some((notebook) => notebook.slug === slug)) this.declared = [...this.declared, { slug, title }];
+      if (!this.declared.some((notebook) => notebook.slug === slug)) {
+        this.declared = [...this.declared, { slug, title, profile }];
+      }
       return slug;
     } catch (error) {
       this.fail("Carnet non créé", error);
@@ -325,10 +492,20 @@ class Store {
     if (this.phase === "ready") this.auto.soon();
   }
 
+  /** Le serveur annonce du nouveau. */
+  news(): void {
+    if (this.phase === "ready") void this.auto.now();
+  }
+
+  /** Il reste quelque chose à envoyer, ou un envoi en cours à ne pas couper. */
+  get leaving(): boolean {
+    return (this.unsent || this.sync.running) && !this.sync.local;
+  }
+
   /** Avant de fermer : les autres PC doivent trouver les dernières modifications. */
   async sendRest(): Promise<void> {
     // Celle en cours a pu commencer avant la dernière frappe.
-    for (let i = 0; i < 2 && this.unsent && !this.sync.local; i++) await this.auto.now();
+    for (let i = 0; i < 2 && this.leaving; i++) await this.auto.now();
   }
 
   private async syncOnce(): Promise<Outcome> {
@@ -386,7 +563,7 @@ class Store {
     session.touch();
     this.select(id);
     this.removing.add(copy.meta.id);
-    this.notes = this.notes?.filter((note) => note.id !== copy.meta.id) ?? null;
+    this.rows = this.rows?.filter((note) => note.id !== copy.meta.id) ?? null;
     try {
       // L'original d'abord : une coupure entre les deux laisse une copie de trop, jamais un trou.
       const saved = await session.flush();
@@ -422,8 +599,9 @@ class Store {
     this.select(session.id);
   }
 
-  async importJoplin(): Promise<void> {
-    const report = await api.joplinImport();
+  /** Dans le profil à l'écran. */
+  async importJoplin(folders: string[]): Promise<void> {
+    const report = await api.joplinImport(this.profile.slug, folders);
     if (report.notes) this.touched();
     this.say(report.notes === 1 ? "Une note importée de Joplin" : `${report.notes} notes importées de Joplin`);
     if (report.problems.length) this.say(`Non repris : ${report.problems.join(" ; ")}`, "error");
@@ -462,10 +640,11 @@ class Store {
 
   private rowOf(session: NoteSession): NoteRow {
     const { meta } = session.draft;
-    const known = this.notes?.find((note) => note.id === meta.id);
+    const known = this.rows?.find((note) => note.id === meta.id);
     return {
       id: meta.id,
       title: meta.title,
+      profile: meta.profile ?? DEFAULT_PROFILE,
       notebook: meta.notebook ?? null,
       tags: meta.tags ?? [],
       conflict_of: meta.conflict_of ?? null,
@@ -477,8 +656,8 @@ class Store {
   private hooks = {
     save: api.saveNote,
     changed: (session: NoteSession) => {
-      const rest = (this.notes ?? []).filter((note) => note.id !== session.id);
-      this.notes = [this.rowOf(session), ...rest];
+      const rest = (this.rows ?? []).filter((note) => note.id !== session.id);
+      this.rows = [this.rowOf(session), ...rest];
     },
     saved: () => {
       this.touched();
@@ -511,6 +690,12 @@ export function originOf(copy: Note): string | null {
 
 export function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/** Comme le cœur les rend. */
+function inOrder(profiles: Profile[]): Profile[] {
+  const late = ({ slug }: Profile) => Number(slug !== DEFAULT_PROFILE);
+  return profiles.sort((a, b) => late(a) - late(b) || a.title.localeCompare(b.title, "fr"));
 }
 
 function sortRows(rows: NoteRow[]): NoteRow[] {

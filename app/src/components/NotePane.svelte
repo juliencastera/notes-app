@@ -184,12 +184,11 @@
       </div>
       <div class="meta">
         {#if newNotebook}
-          <!-- svelte-ignore a11y_autofocus -->
           <input
             class="field"
             placeholder="Nom du carnet"
             aria-label="Nom du carnet"
-            autofocus
+            {@attach (input) => input.focus()}
             onblur={(event) => addNotebook(event.currentTarget.value)}
             onkeydown={(event) => {
               if (event.key === "Escape") event.currentTarget.value = "";
@@ -206,6 +205,17 @@
             <option value="">Aucun carnet</option>
             {#each store.notebooks as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
             <option value="+">Nouveau carnet…</option>
+          </select>
+        {/if}
+        {#if store.profiles.length > 1}
+          <select
+            aria-label="Profil"
+            title="Ranger dans un autre profil"
+            disabled={!session}
+            value={store.profile.slug}
+            onchange={(event) => session && store.moveTo(session.id, event.currentTarget.value)}
+          >
+            {#each store.profiles as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
           </select>
         {/if}
         {#each (session ? session.draft.meta.tags : row?.tags) ?? [] as tag (tag)}

@@ -4,6 +4,7 @@
   import { shortDate } from "../lib/dates";
   import { type Scope, store } from "../lib/store.svelte";
   import { toggleTheme } from "../lib/theme.svelte";
+  import ProfileMenu from "./ProfileMenu.svelte";
 
   let adding = $state(false);
   let name = $state("");
@@ -35,6 +36,7 @@
 </script>
 
 <nav class="sidebar" aria-label="Navigation">
+  <div class="who"><ProfileMenu /></div>
   <div class="scroll">
     <ul>
       <li>
@@ -71,12 +73,11 @@
     <ul>
       {#if adding}
         <li>
-          <!-- svelte-ignore a11y_autofocus -->
           <input
             class="field"
             aria-label="Nom du carnet"
             placeholder="Nom du carnet"
-            autofocus
+            {@attach (input) => input.focus()}
             bind:value={name}
             onblur={add}
             onkeydown={(event) => {
@@ -146,6 +147,10 @@
     min-width: 0;
     background: var(--side);
     border-right: 1px solid var(--line);
+  }
+
+  .who {
+    padding: 0.45rem 0.6rem 0;
   }
 
   .scroll {

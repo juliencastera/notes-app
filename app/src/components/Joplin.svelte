@@ -9,12 +9,25 @@
   let survey = $state.raw<JoplinReport | null | undefined>(undefined);
   let error = $state("");
   let importing = $state(false);
+  /** Carnets laissés de côté. */
+  let skipped = $state.raw<ReadonlySet<string>>(new Set());
+
+  const folders = $derived(survey?.folders.filter((folder) => folder.notes) ?? []);
+  const chosen = $derived(folders.filter((folder) => !skipped.has(folder.id)));
+  const count = $derived(chosen.reduce((sum, folder) => sum + folder.notes, 0));
+
+  function toggle(id: string) {
+    const next = new Set(skipped);
+    if (!next.delete(id)) next.add(id);
+    skipped = next;
+  }
 
   const many = (count: number, one: string, more = `${one}s`) => `${count} ${count > 1 ? more : one}`;
 
   $effect(() => {
     if (!ui.joplin) return;
     survey = undefined;
+    skipped = new Set();
     error = "";
     dialog?.showModal();
     api.joplinSurvey().then(
@@ -28,7 +41,7 @@
     importing = true;
     error = "";
     try {
-      await store.importJoplin();
+      await store.importJoplin(chosen.map((folder) => folder.id));
       dialog?.close();
     } catch (reason) {
       error = String(reason);
@@ -53,11 +66,20 @@
         <p>{survey.known ? "Toutes les notes de Joplin sont déjà ici." : "Joplin ne contient aucune note."}</p>
       {:else}
         <p>
-          <strong>{many(survey.notes, "note")}</strong>, {many(survey.notebooks, "carnet")} et
-          {many(survey.assets, "pièce jointe", "pièces jointes")} à copier{survey.known
+          Carnets à copier dans <strong>{store.profile.title}</strong>{survey.known
             ? `. ${many(survey.known, "note déjà importée", "notes déjà importées")}, laissées telles quelles`
-            : ""}.
+            : ""} :
         </p>
+        <ul>
+          {#each folders as { id, title, notes } (id)}
+            <li>
+              <label>
+                <input type="checkbox" checked={!skipped.has(id)} onchange={() => toggle(id)} />
+                <span>{title}</span><small>{notes}</small>
+              </label>
+            </li>
+          {/each}
+        </ul>
         <p>
           Joplin n'est pas modifié.{store.sync.local ? "" : " Les notes partiront ensuite vers ton dépôt GitHub."}
         </p>
@@ -67,7 +89,9 @@
     <div class="actions">
       <button type="button" class="button" onclick={() => dialog?.close()}>{survey?.notes ? "Annuler" : "Fermer"}</button>
       {#if survey?.notes}
-        <button class="button primary" disabled={importing}>{importing ? "Import…" : "Importer"}</button>
+        <button class="button primary" disabled={importing || !count}>
+          {importing ? "Import…" : count ? `Importer ${many(count, "note")}` : "Importer"}
+        </button>
       {/if}
     </div>
   </form>
@@ -104,6 +128,35 @@
     & .skeleton {
       height: 0.85rem;
     }
+    & ul {
+      max-height: 14rem;
+      margin: 0 -0.4rem;
+      overflow-y: auto;
+      list-style: none;
+    }
+    & label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 1.75rem;
+      padding: 0 0.4rem;
+      border-radius: 6px;
+
+      &:hover {
+        background: var(--hover);
+      }
+    }
+    & span {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & small {
+      font-variant-numeric: tabular-nums;
+    }
+    & small,
+    & ul + p,
     & p + p:not(.error) {
       color: var(--muted);
     }

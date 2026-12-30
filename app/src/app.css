@@ -8,17 +8,20 @@
     color-scheme: light;
   }
 
+  /* Teinte du profil affiché ; les gris, eux, ne changent pas. */
+  --hue: 212;
+
   --page: light-dark(oklch(0.995 0.002 210), oklch(0.21 0.008 225));
   --panel: light-dark(oklch(0.977 0.005 210), oklch(0.188 0.008 225));
-  --side: light-dark(oklch(0.95 0.009 210), oklch(0.165 0.008 225));
+  --side: light-dark(oklch(0.95 0.014 var(--hue)), oklch(0.168 0.014 var(--hue)));
   --raised: light-dark(oklch(1 0 0), oklch(0.255 0.01 225));
   --hover: light-dark(oklch(0.25 0.03 220 / 0.06), oklch(0.95 0.02 210 / 0.07));
-  --selected: light-dark(oklch(0.905 0.035 210), oklch(0.315 0.038 215));
+  --selected: light-dark(oklch(0.905 0.035 var(--hue)), oklch(0.315 0.038 var(--hue)));
   --line: light-dark(oklch(0.9 0.008 215), oklch(0.295 0.01 225));
   --text: light-dark(oklch(0.25 0.015 225), oklch(0.92 0.006 210));
   --muted: light-dark(oklch(0.47 0.018 225), oklch(0.73 0.014 215));
-  --accent: light-dark(oklch(0.45 0.085 215), oklch(0.8 0.085 205));
-  --on-accent: light-dark(oklch(0.99 0.005 210), oklch(0.2 0.03 215));
+  --accent: light-dark(oklch(0.45 0.085 var(--hue)), oklch(0.8 0.085 var(--hue)));
+  --on-accent: light-dark(oklch(0.99 0.005 var(--hue)), oklch(0.2 0.03 var(--hue)));
   --danger: light-dark(oklch(0.5 0.17 27), oklch(0.77 0.125 25));
   --warm: light-dark(oklch(0.47 0.1 65), oklch(0.83 0.1 80));
   --shadow: 0 1px 2px oklch(0.2 0.02 225 / 0.08), 0 10px 30px oklch(0.2 0.02 225 / 0.16);
@@ -32,6 +35,28 @@
   background: var(--page);
   accent-color: var(--accent);
   scrollbar-color: color-mix(in oklch, var(--muted) 45%, transparent) transparent;
+}
+
+[data-profile="violet"] {
+  --hue: 300;
+}
+[data-profile="green"] {
+  --hue: 155;
+}
+[data-profile="blue"] {
+  --hue: 258;
+}
+[data-profile="pink"] {
+  --hue: 355;
+}
+
+/* Pastille d'un profil, dans sa propre teinte quel que soit celui affiché. */
+:is(i, label)[data-profile] {
+  --profile: light-dark(oklch(0.55 0.12 var(--hue)), oklch(0.75 0.11 var(--hue)));
+
+  &[data-profile="teal"] {
+    --hue: 212;
+  }
 }
 
 *,
@@ -49,7 +74,7 @@ body {
 }
 
 ::selection {
-  background: light-dark(oklch(0.86 0.06 205), oklch(0.42 0.06 215));
+  background: light-dark(oklch(0.86 0.06 var(--hue)), oklch(0.42 0.06 var(--hue)));
 }
 
 h1,

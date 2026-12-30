@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
 
   import type { NoteEditor } from "../lib/editor/types";
+  import { server } from "../lib/server.svelte";
   import { formatDue, localMinute } from "../lib/tokens";
   import { ui } from "../lib/ui.svelte";
 
@@ -107,7 +108,11 @@
       <option value="3">3, basse</option>
     </select>
   </div>
-  <p>Les alertes Telegram partiront du NAS, une fois son serveur installé.</p>
+  <p>
+    {server.saved
+      ? "L'alerte arrivera sur Telegram, même PC éteint."
+      : "L'alerte part du serveur, sur Telegram : elle n'arrivera que s'il est installé."}
+  </p>
   <div class="actions">
     {#if initial.due || initial.priority || initial.remind}
       <button

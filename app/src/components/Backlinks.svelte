@@ -10,7 +10,7 @@
   $effect(() => {
     const wanted = id;
     let current = true;
-    void store.todos;
+    void store.everyTodo;
     api.backlinks(wanted).then(
       (rows) => {
         if (current) links = { id: wanted, rows };
@@ -22,7 +22,7 @@
     return () => (current = false);
   });
 
-  const rows = $derived(links?.id === id ? links.rows : null);
+  const rows = $derived(links?.id === id ? links.rows.filter((note) => note.profile === store.profile.slug) : null);
 </script>
 
 {#if rows?.length}

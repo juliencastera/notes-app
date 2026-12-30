@@ -1,0 +1,251 @@
+<script lang="ts">
+  import { getVersion } from "@tauri-apps/api/app";
+
+  import { checkVersion, server } from "../lib/server.svelte";
+  import { DEFAULT_PROFILE, store } from "../lib/store.svelte";
+  import { ui } from "../lib/ui.svelte";
+  import Colors from "./Colors.svelte";
+
+  let dialog = $state<HTMLDialogElement>();
+  let name = $state("");
+  let url = $state("");
+  let token = $state("");
+  let refusal = $state("");
+  let busy = $state(false);
+
+  const counts = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const { profile } of store.rows ?? []) counts.set(profile, (counts.get(profile) ?? 0) + 1);
+    return counts;
+  });
+
+  const link = $derived(
+    server.link.state === "connected"
+      ? "Relié. Les changements faits sur un autre PC arrivent tout de suite."
+      : server.link.state === "connecting"
+        ? "Connexion…"
+        : server.link.state === "failed"
+          ? `Pas de liaison (${server.link.reason}). Nouvel essai automatique, la synchro continue sans lui.`
+          : "Facultatif. Avec lui, les changements faits sur un autre PC arrivent tout de suite.",
+  );
+
+  $effect(() => {
+    if (ui.settings === "closed") return;
+    name = refusal = "";
+    url = server.saved?.url ?? "";
+    token = server.saved?.token ?? "";
+    dialog?.showModal();
+    // Pas dans le premier champ : une frappe distraite y renommerait un profil.
+    document.querySelector<HTMLElement>(ui.settings === "new-profile" ? "#new-profile" : "#settings-title")?.focus();
+  });
+
+  function rename(slug: string, input: HTMLInputElement) {
+    const current = () => store.profiles.find((profile) => profile.slug === slug)?.title ?? "";
+    const title = input.value.trim();
+    if (!title || title === current()) input.value = current();
+    else void store.editProfile(slug, { title }).then(() => (input.value = current()));
+  }
+
+  async function add(event: Event) {
+    event.preventDefault();
+    if (name.trim() && (await store.addProfile(name.trim()))) dialog?.close();
+  }
+
+  async function connect(next: { url: string; token: string } | null) {
+    busy = true;
+    refusal = "";
+    try {
+      await server.save(next);
+      if (!next) url = token = "";
+    } catch (error) {
+      refusal = String(error);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<dialog
+  bind:this={dialog}
+  aria-labelledby="settings-title"
+  onclose={() => (ui.settings = "closed")}
+  onclick={(event) => event.target === dialog && dialog?.close()}
+>
+  {#if ui.settings !== "closed"}
+    <div class="box">
+      <h1 id="settings-title" tabindex="-1">Réglages</h1>
+
+      <section aria-labelledby="settings-profiles">
+        <h2 id="settings-profiles">Profils</h2>
+        <p>Chaque profil montre ses notes, ses todos et ses carnets à part. Ils partagent le même dépôt GitHub.</p>
+        <ul>
+          {#each store.profiles as { slug, title, color } (slug)}
+            {const count = $derived(counts.get(slug) ?? 0)}
+            <li>
+              <input
+                class="field"
+                aria-label="Nom du profil"
+                value={title}
+                onchange={(event) => rename(slug, event.currentTarget)}
+              />
+              <Colors name="color-{slug}" value={color} onchange={(chosen) => store.editProfile(slug, { color: chosen })} />
+              {#if count || slug === DEFAULT_PROFILE}
+                <small>{count > 1 ? `${count} notes` : count ? "1 note" : "Aucune note"}</small>
+              {:else}
+                <button class="button" aria-label="Supprimer le profil {title}" onclick={() => store.removeProfile(slug)}>
+                  Supprimer
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+        <form class="line" onsubmit={add}>
+          <input id="new-profile" class="field" aria-label="Nom du nouveau profil" placeholder="Nouveau profil, ex. Pro" bind:value={name} />
+          <button class="button strong" disabled={!name.trim()}>Ajouter</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="settings-server">
+        <h2 id="settings-server">Serveur</h2>
+        <p class={{ failed: server.link.state === "failed" }} role="status">{link}</p>
+        <form
+          class="server"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void connect({ url: url.trim(), token: token.trim() });
+          }}
+        >
+          <label for="server-url">Adresse</label>
+          <input id="server-url" class="field" placeholder="https://notes.exemple.fr" autocomplete="off" spellcheck="false" bind:value={url} />
+          <label for="server-token">Jeton</label>
+          <input id="server-token" class="field" type="password" autocomplete="off" bind:value={token} />
+          {#if refusal}<p class="failed" role="alert">{refusal}</p>{/if}
+          <div class="line">
+            <button class="button strong" disabled={busy || !url.trim() || !token.trim()}>Relier</button>
+            {#if server.saved}
+              <button type="button" class="button" disabled={busy} onclick={() => connect(null)}>Oublier ce serveur</button>
+            {/if}
+          </div>
+        </form>
+      </section>
+
+      <div class="actions">
+        {#await getVersion() then version}<small>Version {version}</small>{/await}
+        <button class="button" onclick={() => checkVersion(false)}>
+          Chercher une mise à jour
+        </button>
+        <button class="button primary" onclick={() => dialog?.close()}>Terminé</button>
+      </div>
+    </div>
+  {/if}
+</dialog>
+
+<style>
+  dialog {
+    width: min(35rem, 92vw);
+    max-height: 88dvh;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--text);
+    background: var(--raised);
+    box-shadow: var(--shadow);
+    overscroll-behavior: contain;
+
+    &::backdrop {
+      background: oklch(0.2 0.02 225 / 0.28);
+    }
+  }
+
+  .box {
+    display: grid;
+    gap: 1.5rem;
+    padding: 1.1rem 1.25rem;
+  }
+
+  h1 {
+    outline: none;
+    font-size: 1.0625rem;
+    font-weight: 650;
+  }
+
+  h2 {
+    font-size: 0.875rem;
+    font-weight: 650;
+  }
+
+  section {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  p,
+  small,
+  label {
+    color: color-mix(in oklch, var(--muted) 85%, var(--text));
+  }
+
+  ul {
+    display: grid;
+    gap: 0.5rem;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 5.5rem;
+    align-items: center;
+    gap: 0.6rem;
+
+    & > :last-child {
+      justify-self: end;
+    }
+    & small {
+      font-size: 0.8125rem;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .line {
+    display: flex;
+    gap: 0.4rem;
+
+    & .field {
+      flex: 1;
+    }
+  }
+
+  .server {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+
+    & > :is(.line, p) {
+      grid-column: 2;
+    }
+    & .line {
+      margin-left: -0.6rem;
+    }
+  }
+
+  .strong {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .failed {
+    color: var(--danger);
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+
+    & .primary {
+      margin-left: auto;
+    }
+  }
+</style>

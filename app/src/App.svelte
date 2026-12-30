@@ -7,21 +7,29 @@
   import NoteList from "./components/NoteList.svelte";
   import NotePane from "./components/NotePane.svelte";
   import Palette from "./components/Palette.svelte";
+  import Settings from "./components/Settings.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Toasts from "./components/Toasts.svelte";
   import Todos from "./components/Todos.svelte";
   import Welcome from "./components/Welcome.svelte";
   import { commands, matches } from "./lib/commands";
+  import { checkVersion, server } from "./lib/server.svelte";
   import { store } from "./lib/store.svelte";
   import { ui } from "./lib/ui.svelte";
 
+  $effect(() => {
+    document.documentElement.dataset.profile = store.profile.color;
+  });
+
   onMount(() => {
     void store.start();
+    void checkVersion(true);
+    const listening = server.start();
     const window = getCurrentWindow();
     // Rien de ce qui vient d'être écrit ne se perd à la fermeture.
     const closing = window.onCloseRequested(async (event) => {
       if (await store.flushAll()) {
-        if (!store.unsent || store.sync.local) return;
+        if (!store.leaving) return;
         // La fenêtre disparaît tout de suite ; l'envoi se termine derrière elle, sans s'éterniser.
         await window.hide();
         await Promise.race([store.sendRest(), new Promise((resolve) => setTimeout(resolve, 15_000))]);
@@ -43,6 +51,7 @@
     addEventListener("online", online);
     return () => {
       removeEventListener("online", online);
+      void listening.then((stop) => stop());
       void Promise.all([closing, focus]).then((stops) => stops.forEach((stop) => stop()));
     };
   });
@@ -64,7 +73,7 @@
   <div class={["app", { "no-side": !ui.sidebar, wide: store.view === "todos" }]}>
     <Sidebar />
     {#if store.view === "todos"}
-      <Todos />
+      {#key store.profile.slug}<Todos />{/key}
     {:else}
       <NoteList />
       {#if store.comparing}
@@ -76,6 +85,7 @@
   </div>
   <Palette />
   <Joplin />
+  <Settings />
 {/if}
 <Toasts />
 

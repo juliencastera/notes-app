@@ -1,6 +1,7 @@
 export interface Meta {
   id: string;
   title: string;
+  profile?: string | null;
   notebook?: string | null;
   tags?: string[];
   created: string;
@@ -17,6 +18,7 @@ export interface Note {
 export interface NoteRow {
   id: string;
   title: string;
+  profile: string;
   notebook: string | null;
   updated: string;
   conflict_of: string | null;
@@ -27,11 +29,19 @@ export interface NoteRow {
 export interface Notebook {
   slug: string;
   title: string;
+  profile: string;
+}
+
+export interface Profile {
+  slug: string;
+  title: string;
+  color: string;
 }
 
 export interface Library {
   notes: NoteRow[];
   notebooks: Notebook[];
+  profiles: Profile[];
   problems: string[];
 }
 
@@ -71,6 +81,21 @@ export interface JoplinReport {
   notes: number;
   known: number;
   notebooks: number;
+  /** Le détail par carnet, avant l'import. */
+  folders: { id: string; title: string; notes: number }[];
   assets: number;
   problems: string[];
+}
+
+export interface Server {
+  url: string;
+  token: string;
+}
+
+/** Où en est la liaison avec le serveur. */
+export type Link = { state: "off" | "connecting" | "connected" } | { state: "failed"; reason: string };
+
+export interface Update {
+  version: string;
+  url: string;
 }

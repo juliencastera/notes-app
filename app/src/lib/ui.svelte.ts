@@ -11,6 +11,8 @@ class Ui {
   active = $state.raw<ReadonlySet<Action>>(new Set());
   reminder = $state(false);
   joplin = $state(false);
+  /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */
+  settings = $state<"closed" | "open" | "new-profile">("closed");
   closeAnyway = false;
 
   setMode(mode: Mode): void {
