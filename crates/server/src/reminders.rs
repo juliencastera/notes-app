@@ -10,6 +10,8 @@ use crate::telegram::escape;
 const TOO_LATE: Duration = Duration::days(3);
 /// En deçà, le message n'est pas présenté comme en retard.
 const ON_TIME: Duration = Duration::minutes(2);
+/// Écriture d'un moment dans les notes et dans le journal.
+pub const MINUTE: &str = "%Y-%m-%dT%H:%M";
 
 #[derive(Debug, PartialEq)]
 pub enum Due {
@@ -32,8 +34,8 @@ pub fn due(todo: &TodoRow, now: NaiveDateTime) -> Due {
     }
 }
 
-/// `profile` : son nom, s'il y en a plusieurs.
-pub fn message(todo: &TodoRow, profile: Option<&str>, now: NaiveDateTime) -> String {
+/// `profile` : son nom, s'il y en a plusieurs. `late` : dire s'il part en retard.
+pub fn message(todo: &TodoRow, profile: Option<&str>, late: bool, now: NaiveDateTime) -> String {
     let mut lines = vec![format!("<b>{}</b>", escape(&todo.text))];
     let due = todo.due.as_deref().and_then(|due| {
         let at = moment(due);
@@ -48,7 +50,7 @@ pub fn message(todo: &TodoRow, profile: Option<&str>, now: NaiveDateTime) -> Str
         .remind_at
         .as_deref()
         .and_then(moment)
-        .filter(|at| now - *at > ON_TIME)
+        .filter(|at| late && now - *at > ON_TIME)
     {
         lines.push(format!("Rappel en retard, prévu {}", spoken(at.date(), Some(at), now)));
     }
@@ -62,7 +64,7 @@ pub fn message(todo: &TodoRow, profile: Option<&str>, now: NaiveDateTime) -> Str
 }
 
 /// « demain à 09:30 », « mardi 5 janvier à 09:30 ».
-fn spoken(day: NaiveDate, at: Option<NaiveDateTime>, now: NaiveDateTime) -> String {
+pub fn spoken(day: NaiveDate, at: Option<NaiveDateTime>, now: NaiveDateTime) -> String {
     const DAYS: [&str; 7] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
     const MONTHS: [&str; 12] = [
         "janvier",
@@ -102,8 +104,8 @@ fn spoken(day: NaiveDate, at: Option<NaiveDateTime>, now: NaiveDateTime) -> Stri
     at.map_or(name.clone(), |at| format!("{name} à {}", at.format("%H:%M")))
 }
 
-fn moment(value: &str) -> Option<NaiveDateTime> {
-    NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M").ok()
+pub fn moment(value: &str) -> Option<NaiveDateTime> {
+    NaiveDateTime::parse_from_str(value, MINUTE).ok()
 }
 
 #[cfg(test)]
@@ -146,17 +148,20 @@ mod tests {
     fn message_lisible_et_sans_html_des_notes() {
         let row = todo(Some("2027-01-06T09:30"), Some("2027-01-05T09:30"));
         assert_eq!(
-            message(&row, Some("Pro"), moment("2027-01-05T09:30").unwrap()),
+            message(&row, Some("Pro"), true, moment("2027-01-05T09:30").unwrap()),
             "<b>Appeler le &lt;plombier&gt;</b>\nÉchéance : demain à 09:30\nPriorité haute\n<i>Pro · Maison &amp; &lt;jardin&gt;</i>"
         );
-        let late = message(&row, None, moment("2027-01-07T08:00").unwrap());
+        let late = message(&row, None, true, moment("2027-01-07T08:00").unwrap());
         assert!(
             late.contains("Rappel en retard, prévu mardi 5 janvier à 09:30"),
             "{late}"
         );
+        let again = message(&row, None, false, moment("2027-01-07T08:00").unwrap());
+        assert!(!again.contains("retard"), "{again}");
         let day = message(
             &todo(Some("2028-03-01"), None),
             None,
+            true,
             moment("2027-01-07T08:00").unwrap(),
         );
         assert!(day.contains("Échéance : mercredi 1er mars 2028\n"), "{day}");

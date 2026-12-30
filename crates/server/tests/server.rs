@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -28,6 +29,13 @@ const SECRET: &str = "0123456789abcdef0123456789abcdef";
 #[derive(Default)]
 struct World {
     messages: Mutex<Vec<(String, String)>>,
+    /// Boutons du dernier message, dans l'ordre.
+    buttons: Mutex<Vec<String>>,
+    /// Appuis que Telegram n'a pas encore donnés.
+    clicks: Mutex<Vec<Value>>,
+    /// Réponses aux appuis, puis messages réécrits.
+    answers: Mutex<Vec<Value>>,
+    edits: Mutex<Vec<Value>>,
     /// Refus à opposer aux prochains envois.
     refusals: Mutex<u32>,
     events: Mutex<HashMap<String, Value>>,
@@ -36,6 +44,20 @@ struct World {
 impl World {
     fn messages(&self) -> Vec<(String, String)> {
         self.messages.lock().unwrap().clone()
+    }
+    /// Appuie sur un bouton du dernier message, et attend le message réécrit.
+    async fn press(&self, chat: i64, data: &str) -> Value {
+        let before = self.edits.lock().unwrap().len();
+        self.click(chat, data);
+        until("le message réécrit", || self.edits.lock().unwrap().len() > before).await;
+        self.edits.lock().unwrap().last().unwrap().clone()
+    }
+    fn click(&self, chat: i64, data: &str) {
+        static NEXT: AtomicI64 = AtomicI64::new(7);
+        self.clicks.lock().unwrap().push(json!({
+            "update_id": NEXT.fetch_add(1, Ordering::Relaxed),
+            "callback_query": { "id": "q", "data": data, "message": { "message_id": 5, "chat": { "id": chat } } },
+        }));
     }
     fn titles(&self) -> Vec<String> {
         let events = self.events.lock().unwrap();
@@ -61,7 +83,39 @@ async fn telegram(State(world): State<Arc<World>>, Json(body): Json<Value>) -> (
     }
     let text = |name: &str| body[name].as_str().unwrap().to_owned();
     world.messages.lock().unwrap().push((text("chat_id"), text("text")));
+    let row = body["reply_markup"]["inline_keyboard"][0].as_array();
+    *world.buttons.lock().unwrap() = row
+        .into_iter()
+        .flatten()
+        .map(|button| button["callback_data"].as_str().unwrap().to_owned())
+        .collect();
     (StatusCode::OK, Json(json!({ "ok": true })))
+}
+
+async fn updates(State(world): State<Arc<World>>, Json(body): Json<Value>) -> Json<Value> {
+    assert_eq!(body["allowed_updates"], json!(["callback_query"]));
+    let offset = body["offset"].as_i64().unwrap();
+    let start = Instant::now();
+    loop {
+        {
+            let mut clicks = world.clicks.lock().unwrap();
+            clicks.retain(|click| click["update_id"].as_i64().unwrap() >= offset);
+            if !clicks.is_empty() || start.elapsed() > Duration::from_secs(1) {
+                return Json(json!({ "ok": true, "result": *clicks }));
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+async fn answered(State(world): State<Arc<World>>, Json(body): Json<Value>) -> Json<Value> {
+    world.answers.lock().unwrap().push(body);
+    Json(json!({ "ok": true, "result": true }))
+}
+
+async fn edited(State(world): State<Arc<World>>, Json(body): Json<Value>) -> Json<Value> {
+    world.edits.lock().unwrap().push(body);
+    Json(json!({ "ok": true, "result": {} }))
 }
 
 async fn token(body: String) -> Json<Value> {
@@ -195,6 +249,9 @@ async fn du_todo_au_rappel() {
     let url = listen(
         Router::new()
             .route("/botJETON/sendMessage", post(telegram))
+            .route("/botJETON/getUpdates", post(updates))
+            .route("/botJETON/answerCallbackQuery", post(answered))
+            .route("/botJETON/editMessageText", post(edited))
             .route("/token", post(token))
             .route("/calendar/v3/calendars/{*path}", any(google))
             .with_state(world.clone()),
@@ -300,6 +357,77 @@ async fn du_todo_au_rappel() {
     until("la réunion cochée quitte l'agenda", || world.titles() == ["Devis"]).await;
     until("le nouveau rappel perso", || world.messages().len() == 3).await;
     has(&world.messages()[2], ["11", "Pain", "Perso"]);
+
+    // « +15 min » : noté sans toucher au dépôt, et le rappel revient à l'heure dite.
+    let head = || {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(path("moi/notes"))
+            .args(["rev-parse", "main"])
+            .output();
+        String::from_utf8(output.unwrap().stdout).unwrap()
+    };
+    let before = head();
+    let buttons = world.buttons.lock().unwrap().clone();
+    let [soon, tomorrow, done] = [0, 1, 2].map(|index| buttons[index].as_str());
+    let edit = world.press(11, soon).await;
+    assert!(edit["text"].as_str().unwrap().contains("Nouveau rappel"), "{edit}");
+    assert_eq!(edit["reply_markup"]["inline_keyboard"][0].as_array().unwrap().len(), 3);
+    let edit = world.press(11, tomorrow).await;
+    assert!(edit["text"].as_str().unwrap().contains("demain à 09:00"), "{edit}");
+    assert_eq!(edit["text"].as_str().unwrap().matches("Nouveau rappel").count(), 1);
+    assert_eq!(head(), before);
+    let journal = rusqlite::Connection::open(dir.path().join("data/journal.db")).unwrap();
+    assert_eq!(journal.execute("UPDATE snoozes SET until = ?", [at(0)]).unwrap(), 1);
+    until("le rappel redemandé", || world.messages().len() == 4).await;
+    has(&world.messages()[3], ["11", "Pain", "Perso"]);
+    assert_eq!(*world.buttons.lock().unwrap(), buttons);
+
+    // Une conversation inconnue n'obtient rien, pas même une réponse. Un bouton inconnu, une explication.
+    let answers = world.answers.lock().unwrap().len();
+    world.click(99, done);
+    world.click(11, "fait:999");
+    until("la réponse au seul bouton permis", || {
+        world.answers.lock().unwrap().len() == answers + 1
+    })
+    .await;
+    assert_eq!(head(), before);
+
+    // « Fait » coche le todo dans le dépôt, prévient les PC, et n'emporte pas ce qu'un PC vient d'envoyer.
+    vault
+        .update(&home.meta.id, |note| {
+            note.body.push_str("\nAjouté sur le PC.\n");
+            Ok(())
+        })
+        .unwrap();
+    sync(&vault).unwrap();
+    let edit = world.press(11, done).await;
+    assert!(edit["text"].as_str().unwrap().ends_with("Fait."), "{edit}");
+    assert!(edit.get("reply_markup").is_none(), "{edit}");
+    assert!(next().await.contains("event: changed"));
+    sync(&vault).unwrap();
+    let note = vault.load(&home.meta.id).unwrap().body;
+    assert!(
+        note.contains("- [x] Pain") && note.contains("Ajouté sur le PC."),
+        "{note}"
+    );
+    assert!(note.contains("- [ ] Facture"), "{note}");
+
+    // Un dépôt qui refuse : dit clairement, rien ne change, et le bouton reste.
+    vault.set_todo(&home.meta.id, 0, "Pain", false).unwrap();
+    sync(&vault).unwrap();
+    let before = head();
+    let hook = dir.path().join("moi/notes/hooks/pre-receive");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, "#!/bin/sh\necho 'ERROR: marked as read only' >&2\nexit 1\n").unwrap();
+    #[cfg(unix)]
+    std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let edit = world.press(11, done).await;
+    assert!(edit["text"].as_str().unwrap().contains("Raté"), "{edit}");
+    assert!(edit.get("reply_markup").is_some(), "{edit}");
+    assert_eq!(world.answers.lock().unwrap().last().unwrap()["show_alert"], true);
+    assert_eq!(head(), before);
+    std::fs::remove_file(&hook).unwrap();
 
     let health = client.get(format!("{}/health", second.url)).send().await.unwrap();
     assert_eq!(health.status(), StatusCode::OK);

@@ -9,12 +9,14 @@ use anyhow::Result;
 use chrono::Local;
 use notes_core::index::{TodoFilter, TodoRow};
 use notes_core::mirror::Mirror;
+use serde_json::Value;
 
 use crate::calendar::reconcile;
 use crate::google::GoogleCalendar;
+use crate::journal::Sent;
 use crate::reminders::{self, Due};
 use crate::telegram::Refusal;
-use crate::{Server, uptime};
+use crate::{Server, buttons, uptime};
 
 const TICK: Duration = Duration::from_secs(5);
 /// Après un échec : 15 s, puis de plus en plus, jusqu'à 5 min.
@@ -122,10 +124,18 @@ pub async fn run(server: Arc<Server>) -> ! {
 /// Les notes si le dépôt a changé (ou si `always`).
 async fn read(server: Arc<Server>, always: bool) -> Result<Option<Content>> {
     tokio::task::spawn_blocking(move || {
-        if !server.mirror.update()? && !always {
-            return Ok(None);
+        let mirror = server.mirror();
+        let dirty = server.dirty.swap(false, Ordering::Relaxed);
+        let read = mirror.update().and_then(|changed| {
+            if !(changed || always || dirty) {
+                return Ok(None);
+            }
+            load(&mirror).map(Some)
+        });
+        if read.is_err() {
+            server.dirty.fetch_or(dirty, Ordering::Relaxed);
         }
-        load(&server.mirror).map(Some)
+        read
     })
     .await?
 }
@@ -153,12 +163,18 @@ fn load(mirror: &Mirror) -> Result<Content> {
 }
 
 async fn remind(server: &Server, content: &Content, sending: &mut Chats) -> Result<()> {
+    let snoozes = server.journal.snoozes()?;
     for todo in &content.todos {
         let now = Local::now().naive_local();
-        let (Due::Now, Some(at)) = (reminders::due(todo, now), &todo.remind_at) else {
+        let Some(at) = &todo.remind_at else {
             continue;
         };
-        if server.journal.handled(&todo.note_id, &todo.text, at)? {
+        let until = snoozes.get(&(todo.note_id.clone(), todo.text.clone(), at.clone()));
+        let ready = match until.and_then(|until| reminders::moment(until)) {
+            Some(until) => until <= now,
+            None => reminders::due(todo, now) == Due::Now && !server.journal.handled(&todo.note_id, &todo.text, at)?,
+        };
+        if !ready {
             continue;
         }
         let Some(chat) = server.telegram.as_ref().and_then(|(_, chats)| chats.to(&todo.profile)) else {
@@ -166,9 +182,22 @@ async fn remind(server: &Server, content: &Content, sending: &mut Chats) -> Resu
         };
         let name = content.profiles.get(&todo.profile).unwrap_or(&todo.profile);
         let name = (content.profiles.len() > 1).then_some(name.as_str());
-        if send(server, chat, &reminders::message(todo, name, now), sending).await {
+        // Redemandé pour maintenant, il n'est pas en retard.
+        let late = until.is_none();
+        let sent = Sent {
+            note: todo.note_id.clone(),
+            line: todo.line,
+            text: todo.text.clone(),
+            at: at.clone(),
+            html: reminders::message(todo, name, late, now),
+        };
+        let keyboard = buttons::keyboard(server.journal.keep_sent(&sent)?);
+        if send(server, chat, &sent.html, Some(keyboard), sending).await {
             // Après l'envoi : une coupure entre les deux répète un rappel, elle n'en perd jamais.
             server.journal.handle(&todo.note_id, &todo.text, at)?;
+            if let Some(until) = until {
+                server.journal.wake_up(&sent, Some(until))?;
+            }
             println!("rappel de {at} envoyé");
         }
     }
@@ -184,13 +213,13 @@ async fn warn(server: &Server, sending: &mut Chats) -> bool {
     let text = "Je n'arrive plus à lire tes notes depuis une heure : des rappels peuvent manquer. \
                 Le journal du serveur dit pourquoi.";
     match chats.first() {
-        Some(chat) => send(server, chat, text, sending).await,
+        Some(chat) => send(server, chat, text, None, sending).await,
         None => true,
     }
 }
 
 /// Rend `true` si le message est parti ; sinon, il sera à renvoyer.
-async fn send(server: &Server, chat: &str, html: &str, sending: &mut Chats) -> bool {
+async fn send(server: &Server, chat: &str, html: &str, keyboard: Option<Value>, sending: &mut Chats) -> bool {
     let Some((bot, _)) = &server.telegram else {
         return false;
     };
@@ -198,7 +227,7 @@ async fn send(server: &Server, chat: &str, html: &str, sending: &mut Chats) -> b
     if !line.ready() {
         return false;
     }
-    match bot.send(chat, html).await {
+    match bot.send(chat, html, keyboard).await {
         Ok(()) => {
             line.succeeded();
             true

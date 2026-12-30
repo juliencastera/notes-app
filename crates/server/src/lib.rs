@@ -1,7 +1,8 @@
 //! Serveur du NAS : prévient les PC qu'il y a du nouveau, envoie les rappels, remplit l'agenda.
 //!
-//! Il lit les dépôts et n'y écrit jamais. S'il s'arrête, les PC continuent de se synchroniser entre eux par GitHub.
+//! Il n'écrit dans les notes que pour cocher un todo, quand on appuie sur « Fait » dans Telegram. S'il s'arrête, les PC continuent de se synchroniser entre eux par GitHub.
 
+pub mod buttons;
 pub mod calendar;
 pub mod config;
 pub mod google;
@@ -11,8 +12,8 @@ pub mod telegram;
 pub mod web;
 pub mod worker;
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
@@ -32,13 +33,16 @@ pub struct Server {
     api_token: String,
     webhook_secret: String,
     repository: String,
-    mirror: Mirror,
+    /// Une seule opération Git à la fois.
+    mirror: Mutex<Mirror>,
     poll: Duration,
     telegram: Option<(Bot, Routes)>,
     google: Option<(Google, Routes)>,
     journal: Journal,
     /// Le dépôt a bougé : le relire sans attendre.
     wake: Notify,
+    /// La copie a changé sans passer par GitHub : la relire même si elle est à jour.
+    dirty: AtomicBool,
     /// Pour les PC à l'écoute.
     news: broadcast::Sender<()>,
     beat: AtomicU64,
@@ -62,12 +66,13 @@ impl Server {
             api_token: config.api_token,
             webhook_secret: config.webhook_secret,
             repository: config.repository,
-            mirror: config.mirror,
+            mirror: Mutex::new(config.mirror),
             poll: config.poll,
             telegram,
             google,
             journal: Journal::open(&config.data.join("journal.db"))?,
             wake: Notify::new(),
+            dirty: AtomicBool::new(false),
             news: broadcast::channel(16).0,
             beat: AtomicU64::new(uptime()),
         }))
@@ -81,6 +86,7 @@ impl Server {
         tokio::select! {
             served = axum::serve(listener, web::router(self.clone())) => Ok(served?),
             never = worker::run(self.clone()) => never,
+            never = buttons::run(self.clone()) => never,
         }
     }
 
@@ -96,8 +102,9 @@ impl Server {
         };
         let server = self.clone();
         let read = tokio::task::spawn_blocking(move || {
-            server.mirror.update()?;
-            let profiles = server.mirror.vault()?.map(|vault| vault.profiles()).transpose()?;
+            let mirror = server.mirror();
+            mirror.update()?;
+            let profiles = mirror.vault()?.map(|vault| vault.profiles()).transpose()?;
             Ok(profiles.unwrap_or_default())
         });
         let profiles = read.await.map_err(Into::into).flatten();
@@ -122,11 +129,23 @@ impl Server {
             for chat in chats.all() {
                 let names = served(chats, chat);
                 let text = format!("Les rappels arriveront ici ({}).", telegram::escape(&names));
-                let sent = bot.send(chat, &text).await.map_err(|refusal| anyhow!(refusal.reason));
+                let sent = bot
+                    .send(chat, &text, None)
+                    .await
+                    .map_err(|refusal| anyhow!(refusal.reason));
                 report(
                     format!("Telegram, {names}"),
                     sent.map(|()| "(message d'essai envoyé)".into()),
                 );
+            }
+        }
+        if self.telegram.is_some() {
+            let server = self.clone();
+            let write = tokio::task::spawn_blocking(move || server.mirror().writable()).await;
+            match write.map_err(Into::into).flatten() {
+                Ok(()) => println!("ok     bouton « Fait »"),
+                // Un choix possible, pas une panne : tout le reste marche sans ce droit.
+                Err(error) => println!("note   le bouton « Fait » ne marchera pas : {error:#}"),
             }
         }
         if let Some((google, calendars)) = &self.google {
@@ -139,6 +158,10 @@ impl Server {
             }
         }
         fine
+    }
+
+    fn mirror(&self) -> MutexGuard<'_, Mirror> {
+        self.mirror.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn announce(&self) {
