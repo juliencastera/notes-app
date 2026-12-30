@@ -1,5 +1,6 @@
 //! Todos : cases à cocher GFM, enrichies de jetons `due:`, `remind:`, `p:` et `#tag` en texte simple.
 
+use anyhow::{Result, ensure};
 use chrono::{Duration, NaiveDate, NaiveDateTime, NaiveTime};
 use pulldown_cmark::{Event, Options, Parser};
 
@@ -105,6 +106,29 @@ pub(crate) fn is_token(word: &str) -> bool {
     word.strip_prefix("p:").and_then(parse_priority).is_some()
         || word.strip_prefix("due:").and_then(parse_moment).is_some()
         || word.strip_prefix("remind:").and_then(parse_remind).is_some()
+}
+
+/// Remplace dans `source` les jetons valides de ces noms par `tokens`, mis au bout. Le reste ne bouge pas.
+pub(crate) fn retoken(source: &str, names: &[&str], tokens: &[Option<String>]) -> Result<String> {
+    let mut line = String::new();
+    let mut rest = source;
+    while !rest.is_empty() {
+        let word = rest.trim_start();
+        let gap = rest.len() - word.len();
+        let end = gap + word.find(char::is_whitespace).unwrap_or(word.len());
+        let word = &rest[gap..end];
+        if !(names.iter().any(|name| word.starts_with(name)) && is_token(word)) {
+            line.push_str(&rest[..end]);
+        }
+        rest = &rest[end..];
+    }
+    line.truncate(line.trim_end().len());
+    for token in tokens.iter().flatten() {
+        ensure!(is_token(token), "valeur non reconnue : {token}");
+        line.push(' ');
+        line.push_str(token);
+    }
+    Ok(line)
 }
 
 fn parse_priority(value: &str) -> Option<u8> {

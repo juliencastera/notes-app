@@ -25,7 +25,7 @@ const LAYOUT: &[(&str, &str)] = &[
     ("assets/.gitkeep", ""),
 ];
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Notebook {
     pub slug: String,
     pub title: String,
@@ -185,6 +185,13 @@ impl Vault {
             return Ok(notebook.slug.clone());
         }
         let slug = free_slug(title, |slug| notebooks.iter().any(|notebook| notebook.slug == slug))?;
+        self.write_notebook(&slug, title, profile)?;
+        Ok(slug)
+    }
+
+    fn write_notebook(&self, slug: &str, title: &str, profile: &str) -> Result<()> {
+        // Il sert à construire un chemin.
+        ensure!(slugify(slug) == slug, "carnet inconnu : {slug}");
         let mut card = BTreeMap::from([("title", title)]);
         if profile != DEFAULT_PROFILE {
             card.insert("profile", profile);
@@ -192,8 +199,59 @@ impl Vault {
         self.write_atomic(
             &format!("notebooks/{slug}.yml"),
             serde_yaml_ng::to_string(&card)?.as_bytes(),
-        )?;
-        Ok(slug)
+        )
+    }
+
+    fn known_notebook(&self, slug: &str) -> Result<Notebook> {
+        let mut notebooks = self.notebooks()?.into_iter();
+        notebooks
+            .find(|notebook| notebook.slug == slug)
+            .with_context(|| format!("carnet inconnu : {slug}"))
+    }
+
+    /// Ne touche à aucune note : elles citent le carnet par son identifiant, qui ne change pas.
+    pub fn rename_notebook(&self, slug: &str, title: &str) -> Result<()> {
+        let _guard = self.write_lock()?;
+        let title = title.trim();
+        ensure!(!title.is_empty(), "le nom du carnet est vide");
+        let profile = self.known_notebook(slug)?.profile;
+        let taken = self.notebooks()?.into_iter().any(|other| {
+            other.slug != slug && other.profile == profile && other.title.to_lowercase() == title.to_lowercase()
+        });
+        ensure!(!taken, "un carnet s'appelle déjà « {title} »");
+        self.write_notebook(slug, title, &profile)
+    }
+
+    /// Retire un carnet et en sort `notes`, qui restent dans le profil. Rend sa fiche, pour pouvoir annuler.
+    pub fn remove_notebook(&self, slug: &str, notes: &[String]) -> Result<Notebook> {
+        let _guard = self.write_lock()?;
+        let notebook = self.known_notebook(slug)?;
+        self.move_notes(notes, Some(slug), None)?;
+        fs::remove_file(self.root.join(format!("notebooks/{slug}.yml")))?;
+        Ok(notebook)
+    }
+
+    /// Annule [`Vault::remove_notebook`]. Une note rangée ailleurs depuis y reste.
+    pub fn restore_notebook(&self, notebook: &Notebook, notes: &[String]) -> Result<()> {
+        let _guard = self.write_lock()?;
+        self.write_notebook(&notebook.slug, &notebook.title, &notebook.profile)?;
+        self.move_notes(notes, None, Some(&notebook.slug))
+    }
+
+    /// À n'appeler que verrou d'écriture tenu. Une note supprimée entre-temps est ignorée.
+    fn move_notes(&self, notes: &[String], from: Option<&str>, to: Option<&str>) -> Result<()> {
+        for id in notes {
+            if !self.root.join(Self::note_path(id)?).exists() {
+                continue;
+            }
+            let mut note = self.load(id)?;
+            if note.meta.notebook.as_deref() == from {
+                note.meta.notebook = to.map(str::to_owned);
+                note.meta.updated = now();
+                self.write_note(&note)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn notebooks(&self) -> Result<Vec<Notebook>> {

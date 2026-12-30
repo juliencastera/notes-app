@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result, bail};
 use chrono::Local;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use ulid::Ulid;
 
@@ -17,6 +17,19 @@ pub struct Saved {
     pub note: Note,
     /// Vrai si `note` est une copie de conflit : l'original avait changé au même endroit et a été laissé intact.
     pub conflict: bool,
+}
+
+/// Ce qu'on change à un todo sans ouvrir sa note.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TodoEdit {
+    Done(bool),
+    /// Échéance et rappel, remplacés ensemble : un rappel relatif n'a de sens qu'avec la sienne.
+    Plan {
+        due: Option<String>,
+        remind: Option<String>,
+    },
+    Priority(Option<u8>),
 }
 
 impl Vault {
@@ -73,8 +86,8 @@ impl Vault {
         Ok(note)
     }
 
-    /// Coche ou décoche. `text` vérifie qu'on vise toujours le bon todo si la note a bougé depuis l'affichage.
-    pub fn set_todo(&self, id: &str, line: usize, text: &str, done: bool) -> Result<()> {
+    /// Modifie un todo. `text` vérifie qu'on vise toujours le bon todo si la note a bougé depuis l'affichage.
+    pub fn edit_todo(&self, id: &str, line: usize, text: &str, change: &TodoEdit) -> Result<()> {
         self.update(id, |note| {
             let todos: Vec<Todo> = todo::extract(&note.body)
                 .into_iter()
@@ -87,9 +100,31 @@ impl Vault {
             };
             let start: usize = note.body.split_inclusive('\n').take(todo.line - 1).map(str::len).sum();
             let mark = start + note.body[start..].find('[').context("case introuvable")? + 1;
-            note.body.replace_range(mark..mark + 1, if done { "x" } else { " " });
+            let content = mark + 2;
+            let end = note.body[content..]
+                .find('\n')
+                .map_or(note.body.len(), |length| content + length);
+            let written = &note.body[content..end];
+            let (range, new) = match change {
+                TodoEdit::Done(done) => (mark..mark + 1, if *done { "x" } else { " " }.to_owned()),
+                TodoEdit::Plan { due, remind } => {
+                    let tokens = [("due:", due), ("remind:", remind)];
+                    let tokens = tokens.map(|(name, value)| value.as_ref().map(|value| format!("{name}{value}")));
+                    (content..end, todo::retoken(written, &["due:", "remind:"], &tokens)?)
+                }
+                TodoEdit::Priority(priority) => {
+                    let token = priority.map(|priority| format!("p:{priority}"));
+                    (content..end, todo::retoken(written, &["p:"], &[token])?)
+                }
+            };
+            note.body.replace_range(range, &new);
             Ok(())
         })
+    }
+
+    /// Coche ou décoche.
+    pub fn set_todo(&self, id: &str, line: usize, text: &str, done: bool) -> Result<()> {
+        self.edit_todo(id, line, text, &TodoEdit::Done(done))
     }
 
     /// Range une pièce jointe sous le nom de son contenu ; rend son chemin vu depuis une note.
@@ -133,6 +168,61 @@ pub(crate) fn conflict_copy(ours: &Note) -> Note {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replanifier_un_todo_garde_le_reste_de_la_ligne() {
+        let (_dir, vault) = vault();
+        let note = Note::new(
+            "n",
+            "\n- [ ] Appeler  **Paul** due:2027-01-05 p:2 remind:-1h #pro\n- [ ] autre\n",
+        );
+        let id = &note.meta.id;
+        vault.save(&note).unwrap();
+        let body = || vault.load(id).unwrap().body;
+        let line = || body().lines().find(|line| line.starts_with("- [")).unwrap().to_owned();
+        let change = |edit: TodoEdit| vault.edit_todo(id, 2, "Appeler **Paul**", &edit);
+        let plan = |due: Option<&str>, remind: Option<&str>| TodoEdit::Plan {
+            due: due.map(Into::into),
+            remind: remind.map(Into::into),
+        };
+        change(plan(Some("2027-02-01T09:00"), Some("-0m"))).unwrap();
+        assert_eq!(
+            line(),
+            "- [ ] Appeler  **Paul** p:2 #pro due:2027-02-01T09:00 remind:-0m"
+        );
+        change(TodoEdit::Priority(Some(1))).unwrap();
+        assert_eq!(
+            line(),
+            "- [ ] Appeler  **Paul** #pro due:2027-02-01T09:00 remind:-0m p:1"
+        );
+        change(TodoEdit::Priority(None)).unwrap();
+        change(plan(None, None)).unwrap();
+        change(TodoEdit::Done(true)).unwrap();
+        assert_eq!(line(), "- [x] Appeler  **Paul** #pro");
+        assert!(change(plan(Some("demain"), None)).is_err());
+        assert!(change(TodoEdit::Priority(Some(7))).is_err());
+        assert!(body().ends_with("#pro\n- [ ] autre\n"));
+    }
+
+    #[test]
+    fn supprimer_un_carnet_garde_ses_notes_et_s_annule() {
+        let (_dir, vault) = vault();
+        let slug = vault.ensure_notebook("Travaux", "perso").unwrap();
+        let mut inside = Note::new("dedans", "a");
+        inside.meta.notebook = Some(slug.clone());
+        let outside = Note::new("dehors", "b");
+        vault.save(&inside).unwrap();
+        vault.save(&outside).unwrap();
+        vault.rename_notebook(&slug, "Chantier").unwrap();
+        assert_eq!(vault.notebooks().unwrap()[0].title, "Chantier");
+        let removed = vault.remove_notebook(&slug, &[inside.meta.id.clone()]).unwrap();
+        assert!(vault.notebooks().unwrap().is_empty());
+        assert_eq!(vault.load(&inside.meta.id).unwrap().meta.notebook, None);
+        vault.restore_notebook(&removed, &[inside.meta.id.clone()]).unwrap();
+        assert_eq!(vault.notebooks().unwrap()[0].title, "Chantier");
+        assert_eq!(vault.load(&inside.meta.id).unwrap().meta.notebook, Some(slug));
+        assert!(vault.rename_notebook("../x", "y").is_err());
+    }
 
     fn vault() -> (tempfile::TempDir, Vault) {
         let dir = tempfile::tempdir().unwrap();

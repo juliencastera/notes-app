@@ -12,7 +12,7 @@ pub mod sync;
 pub mod todo;
 pub mod vault;
 
-pub use edit::Saved;
+pub use edit::{Saved, TodoEdit};
 pub use index::Index;
 pub use joplin::{Joplin, JoplinFolder, JoplinReport};
 pub use note::Note;
