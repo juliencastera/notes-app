@@ -1,5 +1,23 @@
+<script module lang="ts">
+  const TABS = [
+    ["open", "À faire"],
+    ["done", "Terminés"],
+  ] as const;
+  const DUES = [
+    ["-1", "En retard"],
+    ["0", "D'ici ce soir"],
+    ["7", "D'ici 7 jours"],
+    ["30", "D'ici 30 jours"],
+  ] as const;
+  const PRIORITIES = [
+    ["1", "Haute"],
+    ["2", "Moyenne"],
+    ["3", "Basse"],
+  ] as const;
+</script>
+
 <script lang="ts">
-  import { Bell, ChevronRight, PanelLeft, Plus, Repeat } from "@lucide/svelte";
+  import { Bell, ChevronRight, ListFilter, PanelLeft, Plus, Repeat, X } from "@lucide/svelte";
   import { flip } from "svelte/animate";
   import { SvelteSet } from "svelte/reactivity";
   import { fade } from "svelte/transition";
@@ -12,11 +30,14 @@
   import type { TodoRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
 
-  let status = $state<"open" | "done" | "all">("open");
+  let status = $state<"open" | "done">("open");
   let priority = $state("");
   let notebook = $state("");
   let tag = $state("");
   let due = $state("");
+  let filtering = $state(false);
+  let picker = $state<HTMLElement>();
+  let opener = $state<HTMLElement>();
   /** Tout juste cochés : ils restent un instant à l'écran, le temps de se raviser. */
   const leaving = new SvelteSet<string>();
 
@@ -33,24 +54,51 @@
       if (priority && todo.priority !== Number(priority)) return false;
       if (notebook && todo.notebook !== notebook) return false;
       if (tag && !todo.tags.includes(tag) && !noteTags.get(todo.note_id)?.includes(tag)) return false;
-      return !due || (todo.due !== null && todo.due.slice(0, 10) <= dayFrom(Number(due)));
+      // L'échéance d'un todo terminé n'intéresse plus : ce filtre n'y est pas proposé.
+      return !due || status === "done" || (todo.due !== null && todo.due.slice(0, 10) <= dayFrom(Number(due)));
     }),
   );
 
-  const groups = $derived.by(() => {
-    const open = byDue(found.filter((todo) => status !== "done" && (!todo.done || leaving.has(keyOf(todo)))));
-    const done = found.filter((todo) => status !== "open" && todo.done && !leaving.has(keyOf(todo)));
-    if (status === "done") return byDone(done);
-    return done.length ? [...open, { name: "Terminés", todos: done }] : open;
-  });
+  const groups = $derived(
+    status === "open"
+      ? byDue(found.filter((todo) => !todo.done || leaving.has(keyOf(todo))))
+      : byDone(found.filter((todo) => !leaving.has(keyOf(todo)))),
+  );
 
   /** Sous les todos à faire : ce qu'on vient de finir reste sous les yeux. */
   const finished = $derived(status === "open" ? doneToday(found.filter((todo) => !leaving.has(keyOf(todo)))) : []);
 
-  const filtered = $derived(Boolean(priority || notebook || tag || due));
+  /** Les filtres en cours, montrés à côté du bouton : une liste courte ne doit pas surprendre. */
+  const active = $derived(
+    [
+      {
+        on: due && status === "open",
+        label: DUES.find(([value]) => value === due)?.[1],
+        clear: () => (due = ""),
+      },
+      {
+        on: priority,
+        label: `Priorité ${PRIORITIES.find(([value]) => value === priority)?.[1].toLowerCase()}`,
+        clear: () => (priority = ""),
+      },
+      {
+        on: notebook,
+        label: store.notebooks.find(({ slug }) => slug === notebook)?.title ?? notebook,
+        clear: () => (notebook = ""),
+      },
+      { on: tag, label: `#${tag}`, clear: () => (tag = "") },
+    ].filter(({ on }) => on),
+  );
+
+  function switchTab(event: KeyboardEvent) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    status = status === "open" ? "done" : "open";
+    document.querySelector<HTMLElement>(`#tab-${status}`)?.focus();
+  }
 
   /** Sous un titre qui dit déjà le jour, l'heure suffit. */
-  const doneLabel = (at: string) => (at.slice(0, 10) === dayFrom(0) && at.slice(11)) || formatDue(at);
+  const doneLabel = (at: string) => (at.slice(0, 10) >= dayFrom(-1) && at.slice(11)) || formatDue(at);
 
   function toggle(todo: TodoRow) {
     const key = keyOf(todo);
@@ -82,6 +130,12 @@
     priority = notebook = tag = due = "";
   }
 </script>
+
+<svelte:window
+  onpointerdown={(event) => {
+    if (filtering && !picker?.contains(event.target as Node)) filtering = false;
+  }}
+/>
 
 {#snippet rows(group: Group)}
   <ul>
@@ -135,38 +189,81 @@
       <PanelLeft size={16} />
     </button>
     <h1>Todos</h1>
+    <div class="tabs" role="tablist" aria-label="Todos à montrer">
+      {#each TABS as [value, label] (value)}
+        <button
+          type="button"
+          role="tab"
+          id="tab-{value}"
+          aria-selected={status === value}
+          tabindex={status === value ? 0 : -1}
+          onclick={() => (status = value)}
+          onkeydown={switchTab}>{label}</button
+        >
+      {/each}
+    </div>
     <div class="filters">
-      <select class="field" aria-label="Statut" bind:value={status}>
-        <option value="open">À faire</option>
-        <option value="done">Terminés</option>
-        <option value="all">Tous</option>
-      </select>
-      <select class="field" aria-label="Échéance" bind:value={due}>
-        <option value="">Toute échéance</option>
-        <option value="-1">En retard</option>
-        <option value="0">D'ici ce soir</option>
-        <option value="7">D'ici 7 jours</option>
-        <option value="30">D'ici 30 jours</option>
-      </select>
-      <select class="field" aria-label="Priorité" bind:value={priority}>
-        <option value="">Toute priorité</option>
-        <option value="1">Haute</option>
-        <option value="2">Moyenne</option>
-        <option value="3">Basse</option>
-      </select>
-      <select class="field" aria-label="Carnet" bind:value={notebook}>
-        <option value="">Tous les carnets</option>
-        {#each store.notebooks as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
-      </select>
-      <select class="field" aria-label="Tag" bind:value={tag}>
-        <option value="">Tous les tags</option>
-        {#each tags as name (name)}<option value={name}>#{name}</option>{/each}
-      </select>
-      {#if filtered}<button class="button" onclick={clear}>Effacer les filtres</button>{/if}
+      {#each active as { label, clear } (label)}
+        <button class="button active" aria-label="Retirer le filtre {label}" title="Retirer ce filtre" onclick={clear}>
+          {label}<X size={13} />
+        </button>
+      {/each}
+      <div class="picker" bind:this={picker}>
+        <button
+          class="button"
+          bind:this={opener}
+          aria-expanded={filtering}
+          aria-controls="todo-filters"
+          onclick={() => (filtering = !filtering)}
+        >
+          <ListFilter size={15} />Filtrer
+        </button>
+        {#if filtering}
+          <!-- Échap se traite ici : le panneau entier est la fenêtre. -->
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <div
+            id="todo-filters"
+            class="popup"
+            role="group"
+            aria-label="Filtres"
+            onkeydown={(event) => {
+              if (event.key !== "Escape") return;
+              event.stopPropagation();
+              filtering = false;
+              opener?.focus();
+            }}
+            tabindex="-1"
+            {@attach (panel) => panel.querySelector("select")?.focus()}
+          >
+            {#if status === "open"}
+              <label for="filter-due">Échéance</label>
+              <select id="filter-due" class="field" bind:value={due}>
+                <option value="">toutes</option>
+                {#each DUES as [value, label] (value)}<option {value}>{label.toLowerCase()}</option>{/each}
+              </select>
+            {/if}
+            <label for="filter-priority">Priorité</label>
+            <select id="filter-priority" class="field" bind:value={priority}>
+              <option value="">toutes</option>
+              {#each PRIORITIES as [value, label] (value)}<option {value}>{label.toLowerCase()}</option>{/each}
+            </select>
+            <label for="filter-notebook">Carnet</label>
+            <select id="filter-notebook" class="field" bind:value={notebook}>
+              <option value="">tous</option>
+              {#each store.notebooks as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
+            </select>
+            <label for="filter-tag">Tag</label>
+            <select id="filter-tag" class="field" bind:value={tag}>
+              <option value="">tous</option>
+              {#each tags as name (name)}<option value={name}>#{name}</option>{/each}
+            </select>
+          </div>
+        {/if}
+      </div>
     </div>
   </header>
 
-  <div class="scroll">
+  <div class="scroll" role="tabpanel" aria-labelledby="tab-{status}">
     <form class="add" onsubmit={add}>
       <Plus size={16} />
       <input
@@ -186,21 +283,6 @@
             <div class="skeleton" style:width="{width}%"></div>
           </div>
         {/each}
-        {#if finished.length}
-          <section class="finished" aria-labelledby="done-today">
-            <div class="bar">
-              <h2 id="done-today">
-                <button aria-expanded={ui.doneToday} onclick={() => ui.toggleDoneToday()}>
-                  <ChevronRight size={14} />Terminés aujourd'hui <small>{finished.length}</small>
-                </button>
-              </h2>
-              <button class="button" onclick={() => (status = "done")}>Voir les précédents</button>
-            </div>
-            {#if ui.doneToday}
-              {@render rows({ name: "Terminés aujourd'hui", todos: finished })}
-            {/if}
-          </section>
-        {/if}
       </div>
     {:else}
       <div class="column">
@@ -224,15 +306,32 @@
           </section>
         {:else}
           <div class="empty">
-            {#if filtered || status !== "open"}
+            {#if active.length}
               <p>Aucun todo ne correspond à ces filtres.</p>
-              {#if filtered}<button class="button" onclick={clear}>Effacer les filtres</button>{/if}
+              <button class="button" onclick={clear}>Effacer les filtres</button>
+            {:else if status === "done"}
+              <p>Rien de terminé pour l'instant. Les todos cochés se rangeront ici, jour par jour.</p>
             {:else}
               <p>Rien à faire pour l'instant.</p>
               <p>Écris un todo ci-dessus, ou coche « Todo » dans une note : la ligne apparaîtra ici.</p>
             {/if}
           </div>
         {/each}
+        {#if finished.length}
+          <section class="finished" aria-labelledby="done-today">
+            <div class="bar">
+              <h2 id="done-today">
+                <button aria-expanded={ui.doneToday} onclick={() => ui.toggleDoneToday()}>
+                  <ChevronRight size={14} />Terminés aujourd'hui <small>{finished.length}</small>
+                </button>
+              </h2>
+              <button class="button" onclick={() => (status = "done")}>Voir les précédents</button>
+            </div>
+            {#if ui.doneToday}
+              {@render rows({ name: "Terminés aujourd'hui", todos: finished })}
+            {/if}
+          </section>
+        {/if}
       </div>
     {/if}
   </div>
@@ -257,15 +356,77 @@
   }
 
   h1 {
-    margin-right: auto;
     font-size: 0.9375rem;
     font-weight: 650;
+  }
+
+  .tabs {
+    display: flex;
+    margin: 0 auto -0.6rem 0.5rem;
+    align-self: stretch;
+
+    & button {
+      position: relative;
+      padding: 0 0.7rem 0.6rem;
+      border: 0;
+      background: none;
+      color: var(--muted);
+
+      &:hover {
+        color: var(--text);
+      }
+      &[aria-selected="true"] {
+        color: var(--text);
+
+        &::after {
+          content: "";
+          position: absolute;
+          inset: auto 0.7rem -1px;
+          border-bottom: 2px solid var(--accent);
+        }
+      }
+      &:focus-visible {
+        outline-offset: -3px;
+      }
+    }
   }
 
   .filters {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: 0.35rem;
+  }
+
+  .active {
+    max-width: 14rem;
+    padding-right: 0.45rem;
+    background: var(--selected);
+    font-size: 0.8125rem;
+  }
+
+  .picker {
+    position: relative;
+
+    & .popup {
+      position: absolute;
+      z-index: 20;
+      top: calc(100% + 0.35rem);
+      right: 0;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0.4rem 0.75rem;
+      width: 17rem;
+      padding: 0.7rem 0.8rem;
+      outline: 0;
+    }
+    & .field {
+      min-width: 0;
+      width: 100%;
+      background: var(--raised);
+    }
   }
 
   .scroll {

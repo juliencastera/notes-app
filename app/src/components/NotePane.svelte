@@ -698,6 +698,11 @@ import TableTools from "./TableTools.svelte";
     & .chip-priority {
       color: var(--warm);
     }
+    & .chip-done {
+      color: var(--muted);
+      background: none;
+      font-weight: 400;
+    }
 
     & .raw-block {
       padding: 0.6rem 0.8rem;
