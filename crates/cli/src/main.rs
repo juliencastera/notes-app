@@ -5,7 +5,8 @@ use anyhow::{Context, Result, bail};
 use chrono::NaiveDate;
 use clap::{Parser, Subcommand, ValueEnum};
 use notes_core::index::{NoteRow, TodoFilter};
-use notes_core::{Index, Joplin, Note, Vault, joplin, sync, vault::slugify};
+use notes_core::vault::{DEFAULT_PROFILE, slugify};
+use notes_core::{Index, Joplin, Note, Vault, joplin, sync};
 
 /// Notes Markdown locales, synchronisées par Git.
 #[derive(Parser)]
@@ -14,6 +15,9 @@ struct Cli {
     /// Dossier du coffre (sinon : le dossier courant ou l'un de ses parents)
     #[arg(long, env = "NOTES_VAULT", global = true)]
     vault: Option<PathBuf>,
+    /// N'agit que sur ce profil, par son nom (sinon : tous, et `perso` pour une nouvelle note)
+    #[arg(short = 'P', long, env = "NOTES_PROFILE", global = true)]
+    profile: Option<String>,
     #[command(subcommand)]
     command: Command,
 }
@@ -27,6 +31,8 @@ enum Command {
         #[arg(long)]
         remote: Option<String>,
     },
+    /// Liste les profils
+    Profiles,
     /// Crée une note et affiche son identifiant
     New {
         title: String,
@@ -70,8 +76,8 @@ enum Command {
     Link { source: String, target: String },
     /// Importe les notes, carnets, tags et images de Joplin, sans rien y modifier ; relançable sans doublon
     ImportJoplin {
-        /// Dossier du profil (par défaut, celui de Joplin sur ce PC)
-        profile: Option<PathBuf>,
+        /// Dossier de Joplin (par défaut, celui de ce PC)
+        folder: Option<PathBuf>,
     },
     /// Commite, récupère, fusionne et envoie
     Sync,
@@ -102,8 +108,16 @@ fn run(cli: Cli) -> Result<()> {
         None => Vault::discover(&std::env::current_dir()?)?,
     };
 
+    let profile = cli.profile.map(|name| find_profile(&vault, &name)).transpose()?;
+    let profile = profile.as_deref();
+
     match cli.command {
         Command::Init { .. } => unreachable!("traité plus haut"),
+        Command::Profiles => {
+            for profile in vault.profiles()? {
+                println!("{}", profile.title);
+            }
+        }
         Command::New {
             title,
             mut body,
@@ -118,14 +132,17 @@ fn run(cli: Cli) -> Result<()> {
                 std::io::stdin().read_to_string(&mut body)?;
             }
             let mut note = Note::new(title.trim(), &body.replace("\r\n", "\n"));
-            note.meta.notebook = notebook.map(|name| vault.ensure_notebook(&name)).transpose()?;
+            note.meta.profile = profile.filter(|slug| *slug != DEFAULT_PROFILE).map(str::to_owned);
+            note.meta.notebook = notebook
+                .map(|name| vault.ensure_notebook(&name, profile.unwrap_or(DEFAULT_PROFILE)))
+                .transpose()?;
             note.meta.tags = tags;
             vault.save(&note)?;
             println!("{}", note.meta.id);
         }
         Command::List { notebook, tag } => {
-            let notebook = notebook.as_deref().map(slugify);
-            print_notes(&index(&vault)?.notes(notebook.as_deref(), tag.as_deref())?);
+            let notebook = find_notebook(&vault, profile, notebook)?;
+            print_notes(&index(&vault)?.notes(profile, notebook.as_deref(), tag.as_deref())?);
         }
         Command::Show { note } => {
             let index = index(&vault)?;
@@ -137,7 +154,7 @@ fn run(cli: Cli) -> Result<()> {
                 print_notes(&backlinks);
             }
         }
-        Command::Search { words } => print_notes(&index(&vault)?.search(&words.join(" "))?),
+        Command::Search { words } => print_notes(&index(&vault)?.search(profile, &words.join(" "))?),
         Command::Todos {
             status,
             priority,
@@ -154,7 +171,8 @@ fn run(cli: Cli) -> Result<()> {
                 priority,
                 due_by: due_by.map(|day| day.to_string()),
                 tag,
-                notebook: notebook.as_deref().map(slugify),
+                profile: profile.map(str::to_owned),
+                notebook: find_notebook(&vault, profile, notebook)?,
             };
             for todo in index(&vault)?.todos(&filter)? {
                 println!(
@@ -186,11 +204,11 @@ fn run(cli: Cli) -> Result<()> {
             })?;
             println!("{} → {}", source.title, target.title);
         }
-        Command::ImportJoplin { profile } => {
-            let profile = profile
+        Command::ImportJoplin { folder } => {
+            let folder = folder
                 .or_else(joplin::default_profile)
                 .context("Joplin introuvable sur ce PC : indique le dossier de son profil")?;
-            let report = Joplin::open(&profile)?.import(&vault)?;
+            let report = Joplin::open(&folder)?.import(&vault, profile.unwrap_or(DEFAULT_PROFILE), None)?;
             for problem in &report.problems {
                 eprintln!("non repris : {problem}");
             }
@@ -227,6 +245,36 @@ fn run(cli: Cli) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn find_profile(vault: &Vault, name: &str) -> Result<String> {
+    let profiles = vault.profiles()?;
+    let found = profiles
+        .iter()
+        .find(|profile| profile.slug == name || profile.title.to_lowercase() == name.to_lowercase());
+    let known = || {
+        profiles
+            .iter()
+            .map(|profile| profile.title.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    Ok(found
+        .with_context(|| format!("aucun profil « {name} » (connus : {})", known()))?
+        .slug
+        .clone())
+}
+
+/// L'identifiant d'un carnet d'après son nom ; deux profils peuvent en avoir un de même nom.
+fn find_notebook(vault: &Vault, profile: Option<&str>, name: Option<String>) -> Result<Option<String>> {
+    let Some(name) = name else { return Ok(None) };
+    let slug = slugify(&name);
+    let notebooks = vault.notebooks()?;
+    let mut mine = notebooks
+        .iter()
+        .filter(|notebook| profile.is_none_or(|profile| notebook.profile == profile));
+    let found = mine.find(|notebook| slugify(&notebook.title) == slug);
+    Ok(Some(found.map_or(slug, |notebook| notebook.slug.clone())))
 }
 
 fn index(vault: &Vault) -> Result<Index> {

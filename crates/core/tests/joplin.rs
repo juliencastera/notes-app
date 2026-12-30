@@ -65,7 +65,7 @@ fn import_complet_et_relancable() {
 
     let survey = joplin.survey(&vault).unwrap();
     assert_eq!((survey.notes, survey.known, survey.notebooks), (3, 0, 3));
-    let report = joplin.import(&vault).unwrap();
+    let report = joplin.import(&vault, "perso", None).unwrap();
     assert_eq!(
         (report.notes, report.known, report.notebooks, report.assets),
         (3, 0, 3, 1)
@@ -99,10 +99,51 @@ fn import_complet_et_relancable() {
             Ok(())
         })
         .unwrap();
-    let again = Joplin::open(&source).unwrap().import(&vault).unwrap();
+    let again = Joplin::open(&source).unwrap().import(&vault, "perso", None).unwrap();
     assert_eq!((again.notes, again.known), (0, 3));
     assert_eq!(vault.load(&first.meta.id).unwrap().body, "à moi\n");
     assert_eq!(vault.notebooks().unwrap().len(), 3);
+}
+
+#[test]
+fn chaque_carnet_dans_son_profil() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("joplin");
+    profile(&source);
+    let joplin = Joplin::open(&source).unwrap();
+    let vault = Vault::init(&dir.path().join("coffre"), None).unwrap();
+    let pro = vault.save_profile(None, "Pro", "violet").unwrap().slug;
+
+    let folders = joplin.survey(&vault).unwrap().folders;
+    let listed: Vec<_> = folders.iter().map(|f| (f.title.as_str(), f.notes)).collect();
+    assert_eq!(listed, [("Code", 1), ("Code / C", 1), ("Code / C++", 1)]);
+
+    let report = joplin.import(&vault, "perso", Some(&["f2".into()])).unwrap();
+    assert_eq!((report.notes, report.notebooks), (1, 1));
+    let report = joplin.import(&vault, &pro, Some(&["f1".into(), "f3".into()])).unwrap();
+    assert_eq!((report.notes, report.notebooks), (2, 2));
+
+    let mut index = notes_core::Index::open(&vault).unwrap();
+    index.refresh(&vault).unwrap();
+    let count = |profile| index.notes(Some(profile), None, None).unwrap().len();
+    assert_eq!((count("perso"), count("pro")), (1, 2));
+    // Le lien d'une note vers un autre profil survit à un import en deux fois.
+    let first = index.find("Première : note").unwrap();
+    assert_eq!(
+        index.backlinks(&index.find("Sans titre").unwrap().id).unwrap()[0].id,
+        first.id
+    );
+    let owners: Vec<_> = vault
+        .notebooks()
+        .unwrap()
+        .into_iter()
+        .map(|n| (n.title, n.profile))
+        .collect();
+    let owners: Vec<_> = owners
+        .iter()
+        .map(|(title, profile)| (title.as_str(), profile.as_str()))
+        .collect();
+    assert_eq!(owners, [("Code", "pro"), ("Code / C", "perso"), ("Code / C++", "pro")]);
 }
 
 #[test]

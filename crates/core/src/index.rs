@@ -8,17 +8,18 @@ use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, Row, Transaction, params};
 use serde::Serialize;
 
+use crate::vault::DEFAULT_PROFILE;
 use crate::{Note, Vault, todo};
 
 /// À incrémenter à chaque changement de schéma ou d'extraction : l'index est alors reconstruit.
-const VERSION: i64 = 3;
+const VERSION: i64 = 4;
 
-const NOTE: &str = "n.id, n.title, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt";
+const NOTE: &str = "n.id, n.title, n.profile, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt";
 
 const SCHEMA: &str = "
 CREATE TABLE notes (
-    num INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, mtime INTEGER NOT NULL, size INTEGER NOT NULL, title TEXT NOT NULL, notebook TEXT,
-    tags TEXT NOT NULL, updated TEXT NOT NULL, conflict_of TEXT, excerpt TEXT NOT NULL
+    num INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, mtime INTEGER NOT NULL, size INTEGER NOT NULL, title TEXT NOT NULL,
+    profile TEXT NOT NULL, notebook TEXT, tags TEXT NOT NULL, updated TEXT NOT NULL, conflict_of TEXT, excerpt TEXT NOT NULL
 );
 CREATE TABLE todos (
     note_id TEXT NOT NULL, line INTEGER NOT NULL, done INTEGER NOT NULL, text TEXT NOT NULL, priority INTEGER,
@@ -38,6 +39,7 @@ pub struct Index {
 pub struct NoteRow {
     pub id: String,
     pub title: String,
+    pub profile: String,
     pub notebook: Option<String>,
     pub updated: String,
     pub conflict_of: Option<String>,
@@ -63,6 +65,7 @@ pub struct TodoRow {
     pub due: Option<String>,
     pub remind_at: Option<String>,
     pub tags: Vec<String>,
+    pub profile: String,
     pub notebook: Option<String>,
 }
 
@@ -75,6 +78,7 @@ pub struct TodoFilter {
     pub due_by: Option<String>,
     /// Porté par le todo ou par sa note.
     pub tag: Option<String>,
+    pub profile: Option<String>,
     pub notebook: Option<String>,
 }
 
@@ -146,36 +150,38 @@ impl Index {
         Ok(problems)
     }
 
-    pub fn notes(&self, notebook: Option<&str>, tag: Option<&str>) -> Result<Vec<NoteRow>> {
+    /// Chaque critère à `None` laisse tout passer.
+    pub fn notes(&self, profile: Option<&str>, notebook: Option<&str>, tag: Option<&str>) -> Result<Vec<NoteRow>> {
         self.query_notes(
             &format!(
                 "SELECT {NOTE} FROM notes n
              WHERE (?1 IS NULL OR notebook = ?1)
                AND (?2 IS NULL OR EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?2))
+               AND (?3 IS NULL OR profile = ?3)
              ORDER BY updated DESC, id DESC"
             ),
-            params![notebook, tag],
+            params![notebook, tag, profile],
         )
     }
 
     /// Recherche plein texte, insensible aux accents ; chaque mot est un préfixe.
-    pub fn search(&self, query: &str) -> Result<Vec<NoteRow>> {
+    pub fn search(&self, profile: Option<&str>, query: &str) -> Result<Vec<NoteRow>> {
         self.query_notes(
             &format!(
                 "SELECT {NOTE} FROM fts JOIN notes n ON n.num = fts.rowid
-                 WHERE fts MATCH ?1 ORDER BY bm25(fts, 10, 1, 5) LIMIT 50"
+                 WHERE fts MATCH ?1 AND (?2 IS NULL OR n.profile = ?2) ORDER BY bm25(fts, 10, 1, 5) LIMIT 50"
             ),
-            params![match_expression(query)?],
+            params![match_expression(query)?, profile],
         )
     }
 
     /// Comme `search`, avec le passage trouvé.
-    pub fn search_snippets(&self, query: &str) -> Result<Vec<Hit>> {
+    pub fn search_snippets(&self, profile: Option<&str>, query: &str) -> Result<Vec<Hit>> {
         let mut statement = self.db.prepare(
             "SELECT n.id, snippet(fts, 1, char(1), char(2), '…', 14) FROM fts JOIN notes n ON n.num = fts.rowid
-             WHERE fts MATCH ?1 ORDER BY bm25(fts, 10, 1, 5) LIMIT 200",
+             WHERE fts MATCH ?1 AND (?2 IS NULL OR n.profile = ?2) ORDER BY bm25(fts, 10, 1, 5) LIMIT 200",
         )?;
-        let rows = statement.query_map([match_expression(query)?], |row| {
+        let rows = statement.query_map(params![match_expression(query)?, profile], |row| {
             Ok(Hit {
                 id: row.get(0)?,
                 snippet: row.get(1)?,
@@ -186,7 +192,7 @@ impl Index {
 
     pub fn todos(&self, filter: &TodoFilter) -> Result<Vec<TodoRow>> {
         let mut statement = self.db.prepare(
-            "SELECT t.note_id, n.title, t.line, t.done, t.text, t.priority, t.due, t.remind_at, t.tags, n.notebook
+            "SELECT t.note_id, n.title, t.line, t.done, t.text, t.priority, t.due, t.remind_at, t.tags, n.notebook, n.profile
              FROM todos t JOIN notes n ON n.id = t.note_id
              WHERE (?1 IS NULL OR t.done = ?1)
                AND (?2 IS NULL OR t.priority = ?2)
@@ -194,10 +200,18 @@ impl Index {
                AND (?4 IS NULL OR EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ?4)
                                OR EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value = ?4))
                AND (?5 IS NULL OR n.notebook = ?5)
+               AND (?6 IS NULL OR n.profile = ?6)
              ORDER BY t.done, t.due IS NULL, t.due, t.priority IS NULL, t.priority, t.note_id, t.line",
         )?;
         let rows = statement.query_map(
-            params![filter.done, filter.priority, filter.due_by, filter.tag, filter.notebook],
+            params![
+                filter.done,
+                filter.priority,
+                filter.due_by,
+                filter.tag,
+                filter.notebook,
+                filter.profile
+            ],
             |row| {
                 Ok(TodoRow {
                     note_id: row.get(0)?,
@@ -210,6 +224,7 @@ impl Index {
                     remind_at: row.get(7)?,
                     tags: json_list(row, 8)?,
                     notebook: row.get(9)?,
+                    profile: row.get(10)?,
                 })
             },
         )?;
@@ -250,11 +265,12 @@ impl Index {
             Ok(NoteRow {
                 id: row.get(0)?,
                 title: row.get(1)?,
-                notebook: row.get(2)?,
-                updated: row.get(3)?,
-                conflict_of: row.get(4)?,
-                tags: json_list(row, 5)?,
-                excerpt: row.get(6)?,
+                profile: row.get(2)?,
+                notebook: row.get(3)?,
+                updated: row.get(4)?,
+                conflict_of: row.get(5)?,
+                tags: json_list(row, 6)?,
+                excerpt: row.get(7)?,
             })
         };
         let mut statement = self.db.prepare(sql)?;
@@ -302,8 +318,8 @@ fn remove(tx: &Transaction<'_>, id: &str) -> Result<()> {
 fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Result<()> {
     let meta = &note.meta;
     tx.execute(
-        "INSERT INTO notes (id, mtime, size, title, notebook, tags, updated, conflict_of, excerpt)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        "INSERT INTO notes (id, mtime, size, title, notebook, tags, updated, conflict_of, excerpt, profile)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             meta.id,
             mtime,
@@ -314,6 +330,7 @@ fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Resul
             meta.updated.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             meta.conflict_of,
             note.excerpt(),
+            meta.profile.as_deref().unwrap_or(DEFAULT_PROFILE),
         ],
     )?;
     tx.execute(

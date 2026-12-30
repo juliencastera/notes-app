@@ -72,7 +72,7 @@ fn converge(lab: &Lab) {
 fn all_notes(vault: &Vault) -> Vec<Note> {
     let mut index = Index::open(vault).unwrap();
     assert_eq!(index.refresh(vault).unwrap(), Vec::<String>::new());
-    let rows = index.notes(None, None).unwrap();
+    let rows = index.notes(None, None, None).unwrap();
     rows.iter().map(|row| vault.load(&row.id).unwrap()).collect()
 }
 
@@ -140,7 +140,7 @@ fn modification_l_emporte_sur_suppression_dans_les_deux_sens() {
 #[test]
 fn carnet_renomme_des_deux_cotes_garde_les_deux_versions() {
     let lab = lab();
-    let slug = lab.a.ensure_notebook("Travail").unwrap();
+    let slug = lab.a.ensure_notebook("Travail", "perso").unwrap();
     converge(&lab);
     let path = format!("notebooks/{slug}.yml");
     std::fs::write(lab.a.root().join(&path), "title: Bureau\n").unwrap();

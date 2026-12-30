@@ -1,12 +1,15 @@
 //! Le coffre : un clone Git local contenant `notes/`, `notebooks/`, `assets/` et `meta/`.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 use chrono::{DateTime, Datelike, Utc};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_yaml_ng::Value;
 use ulid::Ulid;
 
 use crate::git::Git;
@@ -26,6 +29,19 @@ const LAYOUT: &[(&str, &str)] = &[
 pub struct Notebook {
     pub slug: String,
     pub title: String,
+    pub profile: String,
+}
+
+/// Profil des notes et des carnets qui n'en nomment aucun.
+pub const DEFAULT_PROFILE: &str = "perso";
+
+/// Une partie du coffre, montrée séparément. Tous les profils partagent le même dépôt.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Profile {
+    pub slug: String,
+    pub title: String,
+    /// Nom d'une teinte de l'interface.
+    pub color: String,
 }
 
 pub struct Vault {
@@ -150,57 +166,144 @@ impl Vault {
         Ok(())
     }
 
-    /// Rend l'identifiant du carnet `title`, en le créant au besoin.
-    pub fn ensure_notebook(&self, title: &str) -> Result<String> {
-        let _guard = self.write_lock()?;
+    /// Rend l'identifiant du carnet `title` de ce profil, en le créant au besoin.
+    pub fn ensure_notebook(&self, title: &str, profile: &str) -> Result<String> {
         let slug = slugify(title);
-        if !self.root.join(format!("notebooks/{slug}.yml")).exists() {
-            self.write_notebook(&slug, title)?;
-        }
-        Ok(slug)
+        self.notebook(title, profile, |known| known == title || slugify(known) == slug)
     }
 
     /// Comme `ensure_notebook`, mais au titre exact : « C » et « C++ », de même slug, restent deux carnets.
-    pub(crate) fn notebook_titled(&self, title: &str) -> Result<String> {
-        let _guard = self.write_lock()?;
-        let notebooks = self.notebooks()?;
-        if let Some(notebook) = notebooks.iter().find(|notebook| notebook.title == title) {
-            return Ok(notebook.slug.clone());
-        }
-        let slug = slugify(title);
-        let free = (1..)
-            .map(|n| if n == 1 { slug.clone() } else { format!("{slug}-{n}") })
-            .find(|slug| notebooks.iter().all(|notebook| notebook.slug != *slug))
-            .context("aucun nom de carnet libre")?;
-        self.write_notebook(&free, title)?;
-        Ok(free)
+    pub(crate) fn notebook_titled(&self, title: &str, profile: &str) -> Result<String> {
+        self.notebook(title, profile, |known| known == title)
     }
 
-    fn write_notebook(&self, slug: &str, title: &str) -> Result<()> {
-        let title = serde_yaml_ng::Value::from(title);
-        let yaml = serde_yaml_ng::to_string(&std::collections::BTreeMap::from([("title", title)]))?;
-        self.write_atomic(&format!("notebooks/{slug}.yml"), yaml.as_bytes())
+    fn notebook(&self, title: &str, profile: &str, same: impl Fn(&str) -> bool) -> Result<String> {
+        let _guard = self.write_lock()?;
+        let notebooks = self.notebooks()?;
+        let mut mine = notebooks.iter().filter(|notebook| notebook.profile == profile);
+        if let Some(notebook) = mine.find(|notebook| same(&notebook.title)) {
+            return Ok(notebook.slug.clone());
+        }
+        let slug = free_slug(title, |slug| notebooks.iter().any(|notebook| notebook.slug == slug))?;
+        let mut card = BTreeMap::from([("title", title)]);
+        if profile != DEFAULT_PROFILE {
+            card.insert("profile", profile);
+        }
+        self.write_atomic(
+            &format!("notebooks/{slug}.yml"),
+            serde_yaml_ng::to_string(&card)?.as_bytes(),
+        )?;
+        Ok(slug)
     }
 
     pub fn notebooks(&self) -> Result<Vec<Notebook>> {
-        #[derive(Deserialize)]
-        struct File {
-            title: String,
+        #[derive(Default, Deserialize)]
+        struct Card {
+            title: Option<String>,
+            profile: Option<String>,
         }
-        let mut notebooks = Vec::new();
-        for entry in fs::read_dir(self.root.join("notebooks"))? {
-            let path = entry?.path();
-            if path.extension().is_none_or(|ext| ext != "yml") {
-                continue;
-            }
-            let slug = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-            // Un fichier abîmé ne doit pas faire disparaître le carnet : on montre son slug.
-            let title =
-                serde_yaml_ng::from_str(&fs::read_to_string(&path)?).map_or_else(|_| slug.clone(), |f: File| f.title);
-            notebooks.push(Notebook { slug, title });
-        }
+        let cards = self.cards::<Card>("notebooks")?;
+        let mut notebooks: Vec<_> = cards
+            .into_iter()
+            .map(|(slug, card)| Notebook {
+                title: card.title.unwrap_or_else(|| slug.clone()),
+                profile: card.profile.unwrap_or_else(|| DEFAULT_PROFILE.into()),
+                slug,
+            })
+            .collect();
         notebooks.sort_by_key(|notebook| notebook.title.to_lowercase());
         Ok(notebooks)
+    }
+
+    /// Les profils du coffre, `perso` en tête : il existe toujours, même sans fiche.
+    pub fn profiles(&self) -> Result<Vec<Profile>> {
+        #[derive(Default, Deserialize)]
+        struct Card {
+            title: Option<String>,
+            color: Option<String>,
+        }
+        let mut cards = self.cards::<Card>("profiles")?;
+        cards.entry(DEFAULT_PROFILE.into()).or_insert_with(|| Card {
+            title: Some("Perso".into()),
+            color: None,
+        });
+        let mut profiles: Vec<_> = cards
+            .into_iter()
+            .map(|(slug, card)| Profile {
+                title: card.title.unwrap_or_else(|| slug.clone()),
+                color: card.color.unwrap_or_else(|| "teal".into()),
+                slug,
+            })
+            .collect();
+        profiles.sort_by_key(|profile| (profile.slug != DEFAULT_PROFILE, profile.title.to_lowercase()));
+        Ok(profiles)
+    }
+
+    /// Crée un profil, ou modifie celui de `slug`. Le renommer ne touche à aucune note.
+    pub fn save_profile(&self, slug: Option<&str>, title: &str, color: &str) -> Result<Profile> {
+        let _guard = self.write_lock()?;
+        let title = title.trim();
+        ensure!(!title.is_empty(), "le nom du profil est vide");
+        let profiles = self.profiles()?;
+        let mut others = profiles.iter().filter(|other| Some(other.slug.as_str()) != slug);
+        ensure!(
+            others.all(|other| other.title.to_lowercase() != title.to_lowercase()),
+            "un profil s'appelle déjà « {title} »"
+        );
+        let slug = match slug {
+            Some(slug) => {
+                // Il sert à construire un chemin.
+                ensure!(slugify(slug) == slug, "profil inconnu : {slug}");
+                slug.to_owned()
+            }
+            None => free_slug(title, |slug| profiles.iter().any(|profile| profile.slug == slug))?,
+        };
+        let card = BTreeMap::from([("title", title), ("color", color)]);
+        self.write_atomic(
+            &format!("profiles/{slug}.yml"),
+            serde_yaml_ng::to_string(&card)?.as_bytes(),
+        )?;
+        Ok(Profile {
+            slug,
+            title: title.to_owned(),
+            color: color.to_owned(),
+        })
+    }
+
+    /// Retire un profil et ses carnets. À l'appelant de vérifier qu'aucune note n'y est rangée.
+    pub fn remove_profile(&self, slug: &str) -> Result<()> {
+        let _guard = self.write_lock()?;
+        ensure!(slug != DEFAULT_PROFILE, "ce profil accueille les notes sans profil");
+        ensure!(
+            self.cards::<Value>("profiles")?.contains_key(slug),
+            "profil inconnu : {slug}"
+        );
+        for notebook in self.notebooks()?.iter().filter(|notebook| notebook.profile == slug) {
+            fs::remove_file(self.root.join(format!("notebooks/{}.yml", notebook.slug)))?;
+        }
+        fs::remove_file(self.root.join(format!("profiles/{slug}.yml")))?;
+        Ok(())
+    }
+
+    /// Les fiches `<slug>.yml` d'un dossier. Une fiche abîmée ne fait pas disparaître ce qu'elle décrit.
+    fn cards<T: Default + DeserializeOwned>(&self, folder: &str) -> Result<BTreeMap<String, T>> {
+        let mut cards = BTreeMap::new();
+        let folder = self.root.join(folder);
+        // Un coffre d'avant les profils n'a pas ce dossier.
+        if !folder.is_dir() {
+            return Ok(cards);
+        }
+        for entry in fs::read_dir(folder)? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|extension| extension == "yml") {
+                let slug = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                cards.insert(
+                    slug,
+                    serde_yaml_ng::from_str(&fs::read_to_string(&path)?).unwrap_or_default(),
+                );
+            }
+        }
+        Ok(cards)
     }
 
     pub(crate) fn write_lock(&self) -> Result<File> {
@@ -227,6 +330,14 @@ pub(crate) fn hostname() -> String {
         .or_else(|| Some(fs::read_to_string("/etc/hostname").ok()?.trim().to_owned()))
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "pc".into())
+}
+
+fn free_slug(title: &str, taken: impl Fn(&str) -> bool) -> Result<String> {
+    let slug = slugify(title);
+    (1..)
+        .map(|n| if n == 1 { slug.clone() } else { format!("{slug}-{n}") })
+        .find(|slug| !taken(slug))
+        .context("aucun nom libre")
 }
 
 pub fn slugify(title: &str) -> String {
@@ -268,6 +379,36 @@ mod tests {
         assert_eq!(slugify("../../etc"), "etc");
         assert_eq!(slugify("CON"), "n-con");
         assert_eq!(slugify("日本").len(), 26);
+    }
+
+    #[test]
+    fn profils() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(&dir.path().join("v"), None).unwrap();
+        let titles = || -> Vec<_> { vault.profiles().unwrap().into_iter().map(|p| p.title).collect() };
+        assert_eq!(titles(), ["Perso"]);
+        let pro = vault.save_profile(None, " Boulot ", "violet").unwrap();
+        assert_eq!(pro.slug, "boulot");
+        assert!(
+            vault.save_profile(None, "boulot", "blue").is_err(),
+            "deux profils de même nom"
+        );
+        vault.save_profile(Some("boulot"), "Agence", "green").unwrap();
+        vault.save_profile(Some("perso"), "Zoé", "teal").unwrap();
+        assert_eq!(titles(), ["Zoé", "Agence"]);
+        assert!(vault.save_profile(Some("../x"), "x", "teal").is_err());
+
+        // Un carnet de même nom dans deux profils reste deux carnets.
+        let ideas = vault.ensure_notebook("Idées", "perso").unwrap();
+        let work = vault.ensure_notebook("Idées", "boulot").unwrap();
+        assert_ne!(ideas, work);
+        assert_eq!(vault.ensure_notebook("idees", "boulot").unwrap(), work);
+
+        assert!(vault.remove_profile("perso").is_err() && vault.remove_profile("inconnu").is_err());
+        vault.remove_profile("boulot").unwrap();
+        assert_eq!(titles(), ["Zoé"]);
+        let left: Vec<_> = vault.notebooks().unwrap().into_iter().map(|n| n.slug).collect();
+        assert_eq!(left, [ideas]);
     }
 
     #[test]

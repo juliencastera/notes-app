@@ -13,6 +13,9 @@ use ulid::Ulid;
 pub struct Meta {
     pub id: String,
     pub title: String,
+    /// Absent : profil `perso`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notebook: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -45,6 +48,7 @@ impl Note {
             meta: Meta {
                 id: Ulid::generate().to_string(),
                 title: title.to_owned(),
+                profile: None,
                 notebook: None,
                 tags: Vec::new(),
                 created: now,
@@ -131,8 +135,9 @@ pub fn merge(
 ) -> Result<Option<Note>> {
     let (b, o, t) = (base.map(|n| &n.meta), &ours.meta, &theirs.meta);
 
-    let (Some(title), Some(notebook), Some(conflict_of)) = (
+    let (Some(title), Some(profile), Some(notebook), Some(conflict_of)) = (
         pick(b.map(|m| &m.title), &o.title, &t.title),
+        pick(b.map(|m| &m.profile), &o.profile, &t.profile),
         pick(b.map(|m| &m.notebook), &o.notebook, &t.notebook),
         pick(b.map(|m| &m.conflict_of), &o.conflict_of, &t.conflict_of),
     ) else {
@@ -164,6 +169,7 @@ pub fn merge(
         meta: Meta {
             id: t.id.clone(),
             title,
+            profile,
             notebook,
             tags: merge_tags(b.map_or(&[], |m| &m.tags), &o.tags, &t.tags),
             created: o.created.min(t.created),

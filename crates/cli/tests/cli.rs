@@ -57,6 +57,37 @@ fn parcours_complet() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("cassee.md"));
 }
 
+#[test]
+fn les_profils_se_partagent_le_coffre() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = dir.path().join("coffre");
+    ok(dir.path(), &["init", vault.to_str().unwrap()]);
+    std::fs::create_dir(vault.join("profiles")).unwrap();
+    std::fs::write(vault.join("profiles/pro.yml"), "title: Boulot\ncolor: violet\n").unwrap();
+    assert_eq!(ok(&vault, &["profiles"]), "Perso\nBoulot\n");
+
+    ok(&vault, &["new", "Courses", "-b", "- [ ] pain", "-n", "Idées"]);
+    ok(
+        &vault,
+        &["-P", "boulot", "new", "Client", "-b", "- [ ] devis", "-n", "Idées"],
+    );
+    assert!(ok(&vault, &["list"]).contains("Courses") && ok(&vault, &["list"]).contains("Client"));
+    for args in [
+        &["list"][..],
+        &["list", "-n", "Idées"],
+        &["todos"],
+        &["todos", "-n", "idees"],
+    ] {
+        let shown = ok(&vault, &[&["-P", "Boulot"], args].concat());
+        assert!(
+            shown.contains("Client") && !shown.contains("Courses"),
+            "{args:?} : {shown}"
+        );
+    }
+    assert_eq!(ok(&vault, &["-P", "pro", "search", "pain"]), "");
+    assert!(!notes(&vault, &["-P", "inconnu", "list"]).status.success());
+}
+
 fn notes_year(vault: &Path) -> String {
     std::fs::read_dir(vault.join("notes"))
         .unwrap()

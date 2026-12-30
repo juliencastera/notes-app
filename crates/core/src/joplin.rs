@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 use ulid::Ulid;
 
 use crate::note::{Meta, Note};
-use crate::vault::Vault;
+use crate::vault::{DEFAULT_PROFILE, Vault};
 
 #[derive(Debug, Default, PartialEq, Serialize)]
 pub struct JoplinReport {
@@ -24,9 +24,19 @@ pub struct JoplinReport {
     /// Notes déjà présentes dans le coffre, laissées telles quelles.
     pub known: usize,
     pub notebooks: usize,
+    /// Le détail par carnet, avant l'import.
+    pub folders: Vec<JoplinFolder>,
     pub assets: usize,
     /// Ce qui n'a pas pu être repris, et pourquoi.
     pub problems: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct JoplinFolder {
+    pub id: String,
+    pub title: String,
+    /// Notes à importer.
+    pub notes: usize,
 }
 
 struct Item {
@@ -139,6 +149,7 @@ impl Joplin {
     /// Ce que donnerait l'import, sans rien écrire.
     pub fn survey(&self, vault: &Vault) -> Result<JoplinReport> {
         let mut report = JoplinReport::default();
+        let mut waiting: HashMap<&str, usize> = HashMap::new();
         for item in &self.notes {
             if item.encrypted {
                 report.problems.push(encrypted(item));
@@ -146,25 +157,39 @@ impl Joplin {
                 report.known += 1;
             } else {
                 report.notes += 1;
+                *waiting.entry(&item.parent).or_default() += 1;
                 report.assets += references(&item.body)
                     .filter(|(_, id)| self.resources.contains_key(*id))
                     .count();
             }
         }
         report.notebooks = self.folders.len();
+        report.folders = self
+            .folders
+            .iter()
+            .map(|(id, title)| JoplinFolder {
+                id: id.clone(),
+                title: title.clone(),
+                notes: waiting.get(id.as_str()).copied().unwrap_or(0),
+            })
+            .collect();
+        report.folders.sort_by_key(|folder| folder.title.to_lowercase());
         Ok(report)
     }
 
-    pub fn import(&self, vault: &Vault) -> Result<JoplinReport> {
+    /// `only` : les carnets à reprendre, par identifiant Joplin ; tous par défaut.
+    pub fn import(&self, vault: &Vault, profile: &str, only: Option<&[String]>) -> Result<JoplinReport> {
+        let wanted = |folder: &String| only.is_none_or(|only| only.contains(folder));
         let mut report = JoplinReport::default();
         let mut notebooks = HashMap::new();
-        for (id, title) in &self.folders {
-            notebooks.insert(id.as_str(), vault.notebook_titled(title)?);
+        for (id, title) in self.folders.iter().filter(|(id, _)| wanted(id)) {
+            notebooks.insert(id.as_str(), vault.notebook_titled(title, profile)?);
         }
         report.notebooks = notebooks.len();
 
+        // Même ceux des carnets laissés de côté : leur identifiant est déjà connu, le lien vivra dès leur import.
         let known: HashMap<&str, &Item> = self.notes.iter().map(|item| (item.id.as_str(), item)).collect();
-        for item in &self.notes {
+        for item in self.notes.iter().filter(|item| wanted(&item.parent)) {
             if item.encrypted {
                 report.problems.push(encrypted(item));
                 continue;
@@ -182,6 +207,7 @@ impl Joplin {
                 meta: Meta {
                     id: ulid(item).to_string(),
                     title: title(item),
+                    profile: (profile != DEFAULT_PROFILE).then(|| profile.to_owned()),
                     notebook: notebooks.get(item.parent.as_str()).cloned(),
                     tags: self.tags.get(&item.id).cloned().unwrap_or_default(),
                     created: date(item.created),
