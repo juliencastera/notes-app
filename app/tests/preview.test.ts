@@ -1,6 +1,8 @@
 import { expect, test, vi } from "vitest";
 
 import { showNote } from "../src/lib/editor/preview";
+import { createRichEditor } from "../src/lib/editor/rich";
+import type { EditorEvents } from "../src/lib/editor/types";
 
 // jsdom ne dessine rien : il n'y a jamais rien sous la souris.
 document.elementFromPoint = () => null;
@@ -46,4 +48,16 @@ test("un lien passe par l'application", () => {
   expect(click.defaultPrevented).toBe(true);
   expect(openLink).toHaveBeenCalledWith("../2026/01KDRHZZ0A1B2C3D4E5F6G7H8J.md");
   close();
+});
+
+test("l'éditeur ne laisse aucun clic suivre un lien hors de l'application", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const events = new Proxy({}, { get: () => () => false }) as EditorEvents;
+  const editor = createRichEditor(host, BODY.split("<details>")[0]!, events, (src) => src)!;
+  for (const type of ["click", "auxclick"]) {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+    host.querySelector("a")!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  }
+  editor.destroy();
 });

@@ -25,6 +25,10 @@ const ACTIVE: [Action, string, object?][] = [
   ["quote", "blockquote"],
 ];
 
+function stayHere(_: unknown, event: MouseEvent): void {
+  if ((event.target as Element).closest("a")) event.preventDefault();
+}
+
 /** Rend `null` si la note ne peut s'ouvrir qu'en Markdown. */
 export function createRichEditor(
   host: HTMLElement,
@@ -40,6 +44,8 @@ export function createRichEditor(
     editorProps: {
       attributes: { "aria-label": "Texte de la note", role: "textbox", "aria-multiline": "true" },
       handleKeyDown: (_, event) => events.mentionKey(event),
+      // `handleClick` ouvre les liens : la fenêtre ne doit pas les suivre en plus, dans le navigateur.
+      handleDOMEvents: { click: stayHere, auxclick: stayHere },
       handleClick(_, __, event) {
         const link = (event.target as HTMLElement).closest("a");
         const href = link?.getAttribute("href");
