@@ -55,6 +55,13 @@ impl Git<'_> {
     }
 }
 
+/// Un autre a poussé entre notre fetch et notre push : il suffit de recommencer.
+pub fn raced(error: &str) -> bool {
+    ["[rejected]", "cannot lock ref", "failed to update ref"]
+        .iter()
+        .any(|sign| error.contains(sign))
+}
+
 pub fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).trim().to_owned()
 }

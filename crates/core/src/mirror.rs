@@ -1,10 +1,10 @@
-//! Copie en lecture seule d'un dépôt de notes, pour le serveur : elle suit GitHub et n'écrit jamais dedans.
+//! Copie d'un dépôt de notes, pour le serveur : elle suit GitHub, et ne lui envoie que les todos cochés dans Telegram.
 
 use std::path::PathBuf;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 
-use crate::git::{Git, stderr};
+use crate::git::{Git, raced, stderr};
 use crate::vault::Vault;
 
 pub struct Mirror {
@@ -16,6 +16,75 @@ pub struct Mirror {
 }
 
 impl Mirror {
+    /// Modifie les notes et envoie le résultat. `change` repart d'une copie fraîche si un PC a envoyé entre-temps.
+    pub fn send(&self, message: &str, change: impl Fn(&Vault) -> Result<()>) -> Result<()> {
+        const ROUNDS: u32 = 5;
+        let git = Git(&self.dir);
+        for _ in 0..ROUNDS {
+            self.update()?;
+            // Un envoi interrompu a pu laisser une modification en plan.
+            git.run(["reset", "--quiet", "--hard", "FETCH_HEAD"])?;
+            let vault = self.vault()?.context("dépôt encore vide")?;
+            git.run(["config", "user.name", "notes-server"])?;
+            git.run(["config", "user.email", "notes-server@localhost"])?;
+            let sent = change(&vault).and_then(|()| {
+                if !vault.commit_all(message)? {
+                    return Ok(None);
+                }
+                self.push(false).map(Some)
+            });
+            match sent {
+                Ok(None | Some(Push::Done)) => return Ok(()),
+                // `update` repart de GitHub et abandonne ce qui n'est pas parti.
+                Ok(Some(Push::Raced)) => {}
+                Err(error) => {
+                    git.run(["reset", "--quiet", "--hard", "FETCH_HEAD"])?;
+                    return Err(error);
+                }
+            }
+        }
+        bail!("trop d'envois simultanés")
+    }
+
+    /// Vérifie le droit d'écrire, sans rien envoyer.
+    pub fn writable(&self) -> Result<()> {
+        self.push(true).map(drop)
+    }
+
+    fn push(&self, trial: bool) -> Result<Push> {
+        let git = Git(&self.dir);
+        let ssh = self.ssh();
+        let env = network(&ssh);
+        let head = git.output_with(["ls-remote", "--symref", "origin", "HEAD"], &env)?;
+        ensure!(head.status.success(), "dépôt illisible : {}", stderr(&head));
+        let listed = String::from_utf8_lossy(&head.stdout);
+        let branch = listed
+            .lines()
+            .find_map(|line| line.strip_prefix("ref: ")?.split_once('\t'))
+            .context("branche principale introuvable")?
+            .0;
+        let target = format!("HEAD:{branch}");
+        let mut args = vec!["push", "--quiet", "origin", &target];
+        if trial {
+            args.insert(1, "--dry-run");
+        }
+        let push = git.output_with(args, &env)?;
+        if push.status.success() {
+            return Ok(Push::Done);
+        }
+        let error = stderr(&push);
+        if raced(&error) {
+            return Ok(Push::Raced);
+        }
+        if ["read only", "denied", "not granted"]
+            .iter()
+            .any(|sign| error.contains(sign))
+        {
+            bail!("la clé du serveur ne permet que de lire le dépôt");
+        }
+        bail!("envoi refusé : {error}")
+    }
+
     /// Aligne la copie sur GitHub. Rend `true` si quelque chose a changé.
     pub fn update(&self) -> Result<bool> {
         std::fs::create_dir_all(&self.dir)?;
@@ -27,14 +96,7 @@ impl Mirror {
             git.run(["remote", "set-url", "origin", &self.url])?;
         }
         let ssh = self.ssh();
-        let fetch = git.output_with(
-            ["fetch", "--quiet", "--depth", "1", "origin", "HEAD"],
-            &[
-                ("GIT_SSH_COMMAND", &ssh),
-                ("GIT_HTTP_LOW_SPEED_LIMIT", "100"),
-                ("GIT_HTTP_LOW_SPEED_TIME", "20"),
-            ],
-        )?;
+        let fetch = git.output_with(["fetch", "--quiet", "--depth", "1", "origin", "HEAD"], &network(&ssh))?;
         let error = stderr(&fetch);
         // Dépôt tout neuf, où aucun PC n'a encore rien envoyé.
         if error.contains("couldn't find remote ref HEAD") {
@@ -72,6 +134,20 @@ impl Mirror {
         }
         command
     }
+}
+
+enum Push {
+    Done,
+    /// Un PC a envoyé juste avant.
+    Raced,
+}
+
+fn network(ssh: &str) -> [(&'static str, &str); 3] {
+    [
+        ("GIT_SSH_COMMAND", ssh),
+        ("GIT_HTTP_LOW_SPEED_LIMIT", "100"),
+        ("GIT_HTTP_LOW_SPEED_TIME", "20"),
+    ]
 }
 
 /// `compte/depot`, tel que GitHub le nomme, quelle que soit l'écriture de l'adresse.

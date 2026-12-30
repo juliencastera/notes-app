@@ -15,7 +15,7 @@ use serde::Serialize;
 use ulid::Ulid;
 
 use crate::edit::conflict_copy;
-use crate::git::stderr;
+use crate::git::{raced, stderr};
 use crate::note::{self, Note};
 use crate::vault::{Vault, hostname};
 
@@ -116,12 +116,9 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
             report.sent = true;
             return Ok(report);
         }
-        // Un autre PC a poussé entre notre fetch et notre push : on recommence. Toute autre erreur est définitive.
+        // Toute autre erreur est définitive.
         let error = stderr(&push);
-        let raced = ["[rejected]", "cannot lock ref", "failed to update ref"]
-            .iter()
-            .any(|sign| error.contains(sign));
-        if !raced {
+        if !raced(&error) {
             bail!("envoi refusé : {error}");
         }
         // Attente croissante et décalée d'un PC à l'autre pour ne pas se heurter en boucle.
