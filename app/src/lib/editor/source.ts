@@ -1,0 +1,197 @@
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { EditorSelection, EditorState, Prec } from "@codemirror/state";
+import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
+import { tags } from "@lezer/highlight";
+
+import { readTokens, replaceTokens } from "../tokens";
+import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION } from "./types";
+
+const highlight = HighlightStyle.define([
+  { tag: tags.heading, fontWeight: "650" },
+  { tag: tags.strong, fontWeight: "650" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
+  { tag: [tags.link, tags.url], color: "var(--accent)" },
+  { tag: [tags.processingInstruction, tags.contentSeparator, tags.quote], color: "var(--muted)" },
+]);
+
+const WRAPS: Partial<Record<Action, string>> = { bold: "**", italic: "*", strike: "~~", code: "`" };
+const PREFIXES: Partial<Record<Action, string>> = {
+  heading1: "# ",
+  heading2: "## ",
+  heading3: "### ",
+  bullets: "- ",
+  numbers: "1. ",
+  todo: "- [ ] ",
+  quote: "> ",
+};
+const PREFIX = /^(\s*)(#{1,6} |[-*+] \[[ xX]\] |[-*+] |\d+[.)] |> )?/;
+
+function actionOf(prefix: string): Action | null {
+  if (/^#{1,3} $/.test(prefix)) return `heading${prefix.length - 1}` as Action;
+  if (/\[/.test(prefix)) return "todo";
+  if (/^\d/.test(prefix)) return "numbers";
+  if (prefix.startsWith(">")) return "quote";
+  return /^[-*+] $/.test(prefix) ? "bullets" : null;
+}
+
+export function createSourceEditor(host: HTMLElement, body: string, events: EditorEvents): NoteEditor {
+  const mentionRange = (state: EditorState) => {
+    const { empty, head } = state.selection.main;
+    const line = state.doc.lineAt(head);
+    const match = empty ? OPEN_MENTION.exec(line.text.slice(0, head - line.from)) : null;
+    return match ? { from: head - match[0].length, to: head, query: match[1]! } : null;
+  };
+
+  const report = (view: EditorView) => {
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    const action = actionOf(PREFIX.exec(line.text)?.[2] ?? "");
+    events.active(new Set(action ? [action] : []));
+    const mention = view.hasFocus ? mentionRange(view.state) : null;
+    if (!mention) return events.mention(null);
+    // Les coordonnées ne se lisent qu'une fois la mise à jour affichée.
+    view.requestMeasure({
+      read: () => view.coordsAtPos(mention.from),
+      write: (at) => events.mention(at && { query: mention.query, x: at.left, top: at.top, bottom: at.bottom }),
+    });
+  };
+
+  const images = (data: DataTransfer | null, event: Event) => {
+    const files = imagesIn(data);
+    if (!files.length) return false;
+    event.preventDefault();
+    events.images(files);
+    return true;
+  };
+
+  const view = new EditorView({
+    parent: host,
+    doc: body.replace(/^\n+/, ""),
+    extensions: [
+      history(),
+      drawSelection(),
+      EditorView.lineWrapping,
+      markdown({ base: markdownLanguage }),
+      syntaxHighlighting(highlight),
+      placeholder("Écris en Markdown. « [[ » pour citer une autre note."),
+      EditorView.contentAttributes.of({ "aria-label": "Texte de la note en Markdown" }),
+      Prec.highest(
+        EditorView.domEventHandlers({
+          keydown: (event) => events.mentionKey(event),
+          paste: (event) => images(event.clipboardData, event),
+          drop: (event) => images(event.dataTransfer, event),
+          mousedown(event, view) {
+            if (!event.ctrlKey && !event.metaKey) return false;
+            const position = view.posAtCoords(event);
+            if (position === null) return false;
+            const line = view.state.doc.lineAt(position);
+            for (const link of line.text.matchAll(/\]\(([^)\s]+)\)|https?:\/\/[^\s)]+/g)) {
+              const from = line.from + line.text.lastIndexOf("[", link.index);
+              if (position < Math.min(from, line.from + link.index) || position > line.from + link.index + link[0].length)
+                continue;
+              events.openLink(link[1] ?? link[0]);
+              return true;
+            }
+            return false;
+          },
+        }),
+      ),
+      Prec.high(
+        keymap.of([
+          { key: "Mod-b", run: () => (editor.run("bold"), true) },
+          { key: "Mod-i", run: () => (editor.run("italic"), true) },
+        ]),
+      ),
+      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) events.changed();
+        if (update.docChanged || update.selectionSet || update.focusChanged) report(update.view);
+      }),
+    ],
+  });
+  // Les lignes vides de tête ne s'affichent pas mais appartiennent au fichier.
+  const lead = /^\n*/.exec(body)![0];
+
+  const currentLine = () => view.state.doc.lineAt(view.state.selection.main.head);
+
+  const editor: NoteEditor = {
+    focus: () => view.focus(),
+    body: () => lead + view.state.doc.toString(),
+    run(action) {
+      const wrap = WRAPS[action];
+      const { state } = view;
+      if (wrap) {
+        view.dispatch(
+          state.changeByRange((range) => {
+            const { from, to } = range;
+            const size = wrap.length;
+            const wrapped =
+              state.sliceDoc(from - size, from) === wrap && state.sliceDoc(to, to + size) === wrap && from >= size;
+            return wrapped
+              ? {
+                  changes: [
+                    { from: from - size, to: from },
+                    { from: to, to: to + size },
+                  ],
+                  range: EditorSelection.range(from - size, to - size),
+                }
+              : {
+                  changes: [
+                    { from, insert: wrap },
+                    { from: to, insert: wrap },
+                  ],
+                  range: EditorSelection.range(from + size, to + size),
+                };
+          }),
+        );
+      } else {
+        const { from, to } = state.selection.main;
+        const [first, last] = [state.doc.lineAt(from).number, state.doc.lineAt(to).number];
+        const lines = Array.from({ length: last - first + 1 }, (_, i) => state.doc.line(first + i));
+        const target = PREFIXES[action] ?? "";
+        const already = lines.every((line) => actionOf(PREFIX.exec(line.text)?.[2] ?? "") === action);
+        view.dispatch({
+          changes: lines.map((line) => {
+            const [, indent = "", prefix = ""] = PREFIX.exec(line.text)!;
+            const start = line.from + indent.length;
+            return { from: start, to: start + prefix.length, insert: already ? "" : target };
+          }),
+        });
+      }
+      view.focus();
+    },
+    insertLink(title, href) {
+      const { from, to } = mentionRange(view.state) ?? view.state.selection.main;
+      const link = `[${title.replace(/[\\[\]]/g, "\\$&")}](${href}) `;
+      view.dispatch({ changes: { from, to, insert: link }, selection: { anchor: from + link.length } });
+      view.focus();
+    },
+    insertImage(src, alt) {
+      view.dispatch(view.state.replaceSelection(`![${alt.replace(/[\\[\]]/g, "\\$&")}](${src})`));
+      view.focus();
+    },
+    tokens: () => readTokens(currentLine().text),
+    setTokens(tokens) {
+      if (!/^\s*[-*+] \[[ xX]\] /.test(currentLine().text)) editor.run("todo");
+      const { from, to, text } = currentLine();
+      const insert = replaceTokens(text, tokens);
+      view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
+      view.focus();
+    },
+    caret() {
+      const at = view.coordsAtPos(view.state.selection.main.head) ?? view.dom.getBoundingClientRect();
+      return new DOMRect(at.left, at.top, 0, at.bottom - at.top);
+    },
+    offset: () => lead.length + view.state.selection.main.head,
+    reveal(offset) {
+      const anchor = Math.min(Math.max(offset - lead.length, 0), view.state.doc.length);
+      view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
+      view.focus();
+    },
+    destroy: () => view.destroy(),
+  };
+  report(view);
+  return editor;
+}
