@@ -12,6 +12,11 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             app.manage(state::AppState::default());
+            // Construite ici plutôt que par la configuration, seule façon de permettre « Coller » au clic droit.
+            let window = app.config().app.windows.first().expect("fenêtre principale");
+            tauri::WebviewWindowBuilder::from_config(app.handle(), window)?
+                .enable_clipboard_access()
+                .build()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -24,9 +29,12 @@ fn main() {
             commands::read_note,
             commands::save_note,
             commands::remove_note,
-            commands::set_todo,
+            commands::edit_todo,
             commands::backlinks,
             commands::ensure_notebook,
+            commands::rename_notebook,
+            commands::remove_notebook,
+            commands::restore_notebook,
             commands::save_profile,
             commands::remove_profile,
             commands::add_asset,

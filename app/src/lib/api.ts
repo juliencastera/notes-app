@@ -1,6 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 
-import type { Hit, JoplinReport, Library, Note, NoteRow, Profile, Saved, Server, SyncReport, TodoRow, Update } from "./types";
+import type {
+  Hit,
+  JoplinReport,
+  Library,
+  Note,
+  Notebook,
+  NoteRow,
+  Profile,
+  Saved,
+  Server,
+  SyncReport,
+  TodoEdit,
+  TodoRow,
+  Update,
+} from "./types";
 
 export const api = {
   currentVault: () => invoke<{ root: string } | null>("current_vault"),
@@ -12,9 +26,14 @@ export const api = {
   readNote: (id: string) => invoke<Note>("read_note", { id }),
   saveNote: (base: Note | null, edited: Note) => invoke<Saved>("save_note", { base, edited }),
   removeNote: (id: string) => invoke<Note>("remove_note", { id }),
-  setTodo: (id: string, line: number, text: string, done: boolean) => invoke<void>("set_todo", { id, line, text, done }),
+  editTodo: (id: string, line: number, text: string, change: TodoEdit) =>
+    invoke<void>("edit_todo", { id, line, text, change }),
   backlinks: (id: string) => invoke<NoteRow[]>("backlinks", { id }),
   ensureNotebook: (profile: string, title: string) => invoke<string>("ensure_notebook", { profile, title }),
+  renameNotebook: (slug: string, title: string) => invoke<void>("rename_notebook", { slug, title }),
+  /** Sort ces notes du carnet, puis le retire. */
+  removeNotebook: (slug: string, notes: string[]) => invoke<Notebook>("remove_notebook", { slug, notes }),
+  restoreNotebook: (notebook: Notebook, notes: string[]) => invoke<void>("restore_notebook", { notebook, notes }),
   /** `slug` à `null` : nouveau profil. */
   saveProfile: (slug: string | null, title: string, color: string) =>
     invoke<Profile>("save_profile", { slug, title, color }),

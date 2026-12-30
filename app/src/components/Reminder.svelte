@@ -3,8 +3,9 @@
 
   import type { NoteEditor } from "../lib/editor/types";
   import { server } from "../lib/server.svelte";
-  import { formatDue, localMinute, tokenLabel } from "../lib/tokens";
+  import { formatDue, tokenLabel } from "../lib/tokens";
   import { ui } from "../lib/ui.svelte";
+  import { laterChoices, soonChoices } from "../lib/when";
 
   let { editor }: { editor: NoteEditor } = $props();
 
@@ -30,23 +31,8 @@
     choices.push([delay, tokenLabel({ kind: "remind", value: delay }).replace(/^rappel | avant$/g, "")]);
   }
 
-  // À la minute suivante : « dans 15 min » ne doit pas sonner au bout de 14.
-  const soon = [15, 30, 60, 120].map((minutes) => {
-    const date = new Date(Math.ceil(Date.now() / 60_000 + minutes) * 60_000);
-    return [minutes < 60 ? `${minutes} min` : `${minutes / 60} h`, localMinute(date)] as const;
-  });
-
-  const presets = (() => {
-    const now = new Date();
-    const at = (days: number, hour: number) =>
-      new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour);
-    const monday = ((8 - now.getDay()) % 7 || 7) as number;
-    return [
-      now.getHours() < 18 ? ["Ce soir", at(0, 18)] : null,
-      ["Demain matin", at(1, 9)],
-      ["Lundi matin", at(monday, 9)],
-    ].filter((preset): preset is [string, Date] => preset !== null);
-  })();
+  const soon = soonChoices();
+  const presets = laterChoices();
 
   function apply(due: string | null, alert = remind) {
     ui.reminder = false;
@@ -108,9 +94,9 @@
     {/each}
   </div>
   <div class="presets">
-    {#each presets as [label, date] (label)}
-      <button type="button" class="button" onclick={() => quick(localMinute(date))}>
-        {label}<small>{formatDue(localMinute(date))}</small>
+    {#each presets as [label, due] (label)}
+      <button type="button" class="button" onclick={() => quick(due)}>
+        {label}<small>{formatDue(due)}</small>
       </button>
     {/each}
   </div>

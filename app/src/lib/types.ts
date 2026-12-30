@@ -32,6 +32,12 @@ export interface Notebook {
   profile: string;
 }
 
+/** Ce qu'on change à un todo sans ouvrir sa note. */
+export type TodoEdit =
+  | { done: boolean }
+  | { plan: { due: string | null; remind: string | null } }
+  | { priority: number | null };
+
 export interface Profile {
   slug: string;
   title: string;

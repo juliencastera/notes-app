@@ -2,6 +2,8 @@
   import { PanelLeft, Search, SquarePen, TriangleAlert, X } from "@lucide/svelte";
 
   import { shortDate } from "../lib/dates";
+  import { menu } from "../lib/menu.svelte";
+  import { listMenu, noteMenu } from "../lib/menus";
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
 
@@ -51,6 +53,19 @@
       event.preventDefault();
       void store.remove(store.selectedId);
     }
+  }
+
+  /** Note visée par le clic droit, montrée tant que son menu est ouvert. */
+  let aimed = $state<string | null>(null);
+
+  function oncontextmenu(event: MouseEvent) {
+    const row = (event.target as Element).closest<HTMLElement>("[id^=note-]");
+    // Au clavier, c'est la liste qui a le focus : le menu porte sur la note choisie.
+    const chosen = event.button === 2 ? null : document.querySelector(`#note-${store.selectedId}`);
+    const target = row ?? chosen;
+    if (!target) return void menu.show(event, "Notes", listMenu);
+    const id = target.id.slice("note-".length);
+    if (menu.show(event, "Note", () => noteMenu(id), chosen?.getBoundingClientRect())) aimed = id;
   }
 
   /** Découpe un passage trouvé autour de ses marques U+0001 … U+0002. */
@@ -151,6 +166,7 @@
       bind:clientHeight={height}
       onscroll={() => (top = list?.scrollTop ?? 0)}
       {onkeydown}
+      {oncontextmenu}
     >
       <div style:height="{rows.length * ROW}px" style:padding-top="{first * ROW}px">
         {#each shown as note, index (note.id)}
@@ -159,7 +175,7 @@
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
             id="note-{note.id}"
-            class="row"
+            class={["row", { aimed: menu.current && aimed === note.id }]}
             role="option"
             tabindex="-1"
             aria-selected={note.id === store.selectedId}
@@ -255,6 +271,10 @@
     }
     &[aria-selected="true"] {
       background: var(--selected);
+    }
+    &.aimed {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
     }
 
     & strong,

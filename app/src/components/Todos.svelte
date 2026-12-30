@@ -4,6 +4,8 @@
   import { SvelteSet } from "svelte/reactivity";
   import { fade } from "svelte/transition";
 
+  import { menu } from "../lib/menu.svelte";
+  import { todoMenu } from "../lib/menus";
   import { store } from "../lib/store.svelte";
   import { formatDue, localMinute } from "../lib/tokens";
   import type { TodoRow } from "../lib/types";
@@ -132,6 +134,7 @@
                   class={["todo", { done: todo.done }]}
                   animate:flip={{ duration: still ? 0 : 180 }}
                   out:fade={{ duration: still ? 0 : 120 }}
+                  oncontextmenu={(event) => menu.show(event, "Todo", () => todoMenu(todo))}
                 >
                   <input
                     type="checkbox"

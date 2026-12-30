@@ -1,0 +1,258 @@
+/** Ce que propose le clic droit, selon l'endroit. */
+import {
+  ArrowRightLeft,
+  Bell,
+  BellOff,
+  Bold,
+  Check,
+  CircleOff,
+  ClipboardPaste,
+  Code,
+  Copy,
+  CopyPlus,
+  ExternalLink,
+  Flag,
+  GitCompareArrows,
+  Hash,
+  Italic,
+  Link2,
+  Link2Off,
+  ListTodo,
+  Notebook,
+  Pencil,
+  RefreshCw,
+  Scissors,
+  SquarePen,
+  Strikethrough,
+  Table,
+  Trash2,
+  Type,
+  Undo2,
+} from "@lucide/svelte";
+
+import { commands } from "./commands";
+import type { Action, NoteEditor, TableAction } from "./editor/types";
+import { hrefTo } from "./links";
+import type { Entry, Item } from "./menu.svelte";
+import { store } from "./store.svelte";
+import { formatDue } from "./tokens";
+import type { TodoRow } from "./types";
+import { ui } from "./ui.svelte";
+import { laterChoices, soonChoices } from "./when";
+
+const when = (condition: unknown, ...entries: Entry[]): Entry[] => (condition ? entries : []);
+
+const newNote = (): Item => ({ label: "Nouvelle note", icon: SquarePen, hint: "Ctrl+N", run: () => void store.create() });
+
+export function listMenu(): Entry[] {
+  return [newNote(), { label: "Synchroniser", icon: RefreshCw, hint: "Ctrl+S", run: () => void store.syncNow() }];
+}
+
+export function noteMenu(id: string): Entry[] {
+  const note = store.rows?.find((row) => row.id === id);
+  if (!note) return [];
+  const { editor } = ui;
+  const notebooks = (): Entry[] => [
+    { label: "Aucun carnet", checked: !note.notebook, run: () => void store.setNotebook(id, null) },
+    ...store.notebooks.map(({ slug, title }) => ({
+      label: title,
+      checked: note.notebook === slug,
+      run: () => void store.setNotebook(id, slug),
+    })),
+  ];
+  const tags = (): Entry[] =>
+    store.tags.map(([tag]) => ({
+      label: `#${tag}`,
+      checked: store.rows?.find((row) => row.id === id)?.tags.includes(tag) ?? false,
+      stay: true,
+      run: () => void store.toggleTag(id, tag),
+    }));
+  const profiles = (): Entry[] =>
+    store.profiles.map(({ slug, title }) => ({
+      label: title,
+      checked: note.profile === slug,
+      run: () => note.profile !== slug && void store.moveTo(id, slug),
+    }));
+  return [
+    ...when(note.conflict_of, { label: "Comparer avec l'original", icon: GitCompareArrows, run: () => store.compare(id) }, "line"),
+    { label: "Renommer", icon: Pencil, run: () => void store.rename(id) },
+    { label: "Dupliquer", icon: CopyPlus, run: () => void store.duplicate(id) },
+    { label: "Copier le texte", icon: Copy, run: () => void store.copyText(id) },
+    ...when(editor && store.selectedId !== id && store.session, {
+      label: "Citer dans la note ouverte",
+      icon: Link2,
+      run: () => editor!.insertLink(note.title, hrefTo(id)),
+    }),
+    "line",
+    { label: "Ranger dans un carnet", icon: Notebook, items: notebooks },
+    ...when(store.tags.length, { label: "Tags", icon: Hash, items: tags }),
+    ...when(store.profiles.length > 1, { label: "Changer de profil", icon: ArrowRightLeft, items: profiles }),
+    "line",
+    { label: "Supprimer", icon: Trash2, hint: "Suppr", run: () => void store.remove(id) },
+  ];
+}
+
+export function notebookMenu(slug: string, rename: () => void): Entry[] {
+  return [
+    {
+      label: "Nouvelle note dans ce carnet",
+      icon: SquarePen,
+      run: () => {
+        store.show({ kind: "notebook", value: slug });
+        store.create();
+      },
+    },
+    { label: "Renommer", icon: Pencil, run: rename },
+    "line",
+    { label: "Supprimer le carnet", icon: Trash2, run: () => void store.removeNotebook(slug) },
+    { note: "Ses notes sont gardées, sans carnet." },
+  ];
+}
+
+export function tagMenu(tag: string): Entry[] {
+  return [
+    {
+      label: "Nouvelle note avec ce tag",
+      icon: SquarePen,
+      run: () => {
+        store.show({ kind: "tag", value: tag });
+        store.create();
+      },
+    },
+  ];
+}
+
+export function todoMenu(todo: TodoRow): Entry[] {
+  const plan = (due: string) => store.planTodo(todo, due, "-0m");
+  const priorities = [
+    [1, "Haute"],
+    [2, "Moyenne"],
+    [3, "Basse"],
+    [null, "Aucune"],
+  ] as const;
+  return [
+    {
+      label: todo.done ? "À refaire" : "Terminé",
+      icon: todo.done ? Undo2 : Check,
+      run: () => void store.toggleTodo(todo),
+    },
+    { label: "Ouvrir dans la note", icon: ExternalLink, run: () => store.select(todo.note_id, todo.line) },
+    "line",
+    {
+      label: "Me rappeler",
+      icon: Bell,
+      disabled: todo.done,
+      items: () => [
+        ...soonChoices().map(([label, due]) => ({ label: `Dans ${label}`, hint: due.slice(11), run: () => plan(due) })),
+        "line",
+        ...laterChoices().map(([label, due]) => ({ label, hint: formatDue(due), run: () => plan(due) })),
+      ],
+    },
+    {
+      label: "Priorité",
+      icon: Flag,
+      items: () =>
+        priorities.map(([value, label]) => ({
+          label,
+          checked: todo.priority === value,
+          run: () => store.prioritizeTodo(todo, value),
+        })),
+    },
+    ...when(todo.due || todo.remind_at, {
+      label: "Retirer l'échéance et le rappel",
+      icon: BellOff,
+      run: () => store.planTodo(todo, null, null),
+    }),
+  ];
+}
+
+const STYLES: [Action, string][] = [
+  ["paragraph", "Texte"],
+  ["heading1", "Titre 1"],
+  ["heading2", "Titre 2"],
+  ["heading3", "Titre 3"],
+  ["bullets", "Liste à puces"],
+  ["numbers", "Liste numérotée"],
+  ["quote", "Citation"],
+];
+
+/** `link` : l'adresse sous le pointeur. */
+export function editorMenu(editor: NoteEditor, link: string | null, open: (href: string) => void): Entry[] {
+  const selected = editor.hasSelection();
+  const inTable = editor.inTable();
+  const command = (label: string, icon: Item["icon"], name = label): Item => {
+    const { keys, run } = commands.find((candidate) => candidate.label === name)!;
+    return { label, icon, hint: keys, run };
+  };
+  const mark = (action: Action, label: string, icon: Item["icon"], hint?: string): Item => ({
+    label,
+    icon,
+    hint,
+    checked: ui.active.has(action),
+    run: () => editor.run(action),
+  });
+  const table = (action: TableAction, label: string): Item => ({ label, run: () => editor.editTable(action) });
+  const copy = (cut: boolean) => () => {
+    if (!editor.copy(cut)) store.say(`Utilise Ctrl+${cut ? "X" : "C"}`);
+  };
+  const paste = () =>
+    void editor.paste().catch(() => store.say("Le presse-papiers n'a pas répondu, utilise Ctrl+V", "error"));
+  return [
+    ...when(
+      link,
+      { label: "Ouvrir le lien", icon: ExternalLink, run: () => open(link!) },
+      ...when(/^(https?|mailto):/i.test(link ?? ""), {
+        label: "Copier l'adresse",
+        icon: Copy,
+        run: () => void store.copy(link!, "Adresse copiée"),
+      }),
+      { label: "Retirer le lien", icon: Link2Off, run: () => editor.unlink() },
+      "line",
+    ),
+    { label: "Couper", icon: Scissors, hint: "Ctrl+X", disabled: !selected, run: copy(true) },
+    { label: "Copier", icon: Copy, hint: "Ctrl+C", disabled: !selected, run: copy(false) },
+    { label: "Coller", icon: ClipboardPaste, hint: "Ctrl+V", run: paste },
+    "line",
+    {
+      row: [
+        mark("bold", "Gras", Bold, "Ctrl+B"),
+        mark("italic", "Italique", Italic, "Ctrl+I"),
+        mark("strike", "Barré", Strikethrough),
+        mark("code", "Code", Code),
+      ],
+    },
+    ...(inTable
+      ? [
+          "line" as const,
+          { label: "Ajouter au tableau", icon: Table, items: () => [
+            table("rowAbove", "Ligne au-dessus"),
+            table("rowBelow", "Ligne en dessous"),
+            table("columnBefore", "Colonne à gauche"),
+            table("columnAfter", "Colonne à droite"),
+          ] },
+          { label: "Retirer du tableau", icon: CircleOff, items: () => [
+            table("rowDelete", "Cette ligne"),
+            table("columnDelete", "Cette colonne"),
+            table("delete", "Tout le tableau"),
+          ] },
+        ]
+      : [
+          {
+            label: "Style",
+            icon: Type,
+            items: () =>
+              STYLES.map(([action, label]) => ({
+                label,
+                checked: action === "paragraph" ? !STYLES.some(([other]) => ui.active.has(other)) : ui.active.has(action),
+                run: () => editor.run(action),
+              })),
+          },
+          "line" as const,
+          command("Todo", ListTodo),
+          command("Échéance et rappel", Bell),
+          command("Insérer un tableau", Table),
+        ]),
+    command("Citer une note", Link2),
+    { note: "Orthographe : Maj + clic droit" },
+  ];
+}

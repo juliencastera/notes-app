@@ -66,10 +66,16 @@
     event.stopPropagation();
     command.run();
   }
+
+  /** Celui du navigateur (« Actualiser », « Imprimer »…) n'a de sens que dans un champ ou sur un texte choisi. */
+  function oncontextmenu(event: MouseEvent) {
+    const field = (event.target as Element).closest("input, textarea, [contenteditable=true]");
+    if (!field && !event.shiftKey && !getSelection()?.toString()) event.preventDefault();
+  }
 </script>
 
 <!-- Avant l'éditeur, dont certains raccourcis (Ctrl+E, Ctrl+Maj+B) ont un autre sens. -->
-<svelte:window onkeydowncapture={onkeydown} />
+<svelte:window onkeydowncapture={onkeydown} {oncontextmenu} />
 
 {#if store.phase === "welcome"}
   <Welcome />

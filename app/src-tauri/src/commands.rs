@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use anyhow::{Context, anyhow};
 use notes_core::index::{Hit, NoteRow, TodoFilter, TodoRow};
 use notes_core::vault::{Notebook, Profile};
-use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, Vault, joplin};
+use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, TodoEdit, Vault, joplin};
 use serde::{Serialize, Serializer};
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, State};
@@ -116,8 +116,8 @@ pub fn remove_note(state: State<'_, AppState>, id: String) -> Answer<Note> {
 }
 
 #[tauri::command(async)]
-pub fn set_todo(state: State<'_, AppState>, id: String, line: usize, text: String, done: bool) -> Answer<()> {
-    Ok(state.get()?.vault.set_todo(&id, line, &text, done)?)
+pub fn edit_todo(state: State<'_, AppState>, id: String, line: usize, text: String, change: TodoEdit) -> Answer<()> {
+    Ok(state.get()?.vault.edit_todo(&id, line, &text, &change)?)
 }
 
 #[tauri::command(async)]
@@ -128,6 +128,22 @@ pub fn backlinks(state: State<'_, AppState>, id: String) -> Answer<Vec<NoteRow>>
 #[tauri::command(async)]
 pub fn ensure_notebook(state: State<'_, AppState>, profile: String, title: String) -> Answer<String> {
     Ok(state.get()?.vault.ensure_notebook(&title, &profile)?)
+}
+
+#[tauri::command(async)]
+pub fn rename_notebook(state: State<'_, AppState>, slug: String, title: String) -> Answer<()> {
+    Ok(state.get()?.vault.rename_notebook(&slug, &title)?)
+}
+
+/// `notes` : celles du carnet, qui en sortent.
+#[tauri::command(async)]
+pub fn remove_notebook(state: State<'_, AppState>, slug: String, notes: Vec<String>) -> Answer<Notebook> {
+    Ok(state.get()?.vault.remove_notebook(&slug, &notes)?)
+}
+
+#[tauri::command(async)]
+pub fn restore_notebook(state: State<'_, AppState>, notebook: Notebook, notes: Vec<String>) -> Answer<()> {
+    Ok(state.get()?.vault.restore_notebook(&notebook, &notes)?)
 }
 
 /// `slug` absent : nouveau profil.

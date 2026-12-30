@@ -9,6 +9,8 @@
   import { createSourceEditor } from "../lib/editor/source";
   import type { EditorEvents, Mention, NoteEditor } from "../lib/editor/types";
   import { noteIdOf } from "../lib/links";
+  import { menu } from "../lib/menu.svelte";
+  import { editorMenu } from "../lib/menus";
   import type { NoteSession } from "../lib/session.svelte";
   import { store } from "../lib/store.svelte";
   import { type Mode, ui } from "../lib/ui.svelte";
@@ -128,6 +130,17 @@ import TableTools from "./TableTools.svelte";
     };
   }
 
+  function oncontextmenu(event: MouseEvent) {
+    const { editor } = ui;
+    const target = event.target as Element;
+    // Un bloc protégé est un champ de saisie : le menu du système y suffit.
+    if (!editor || target.closest("textarea")) return;
+    const pointed = event.button === 2;
+    const link = pointed ? (target.closest("a")?.getAttribute("href") ?? null) : null;
+    if (pointed && !event.shiftKey) editor.aim(event.clientX, event.clientY);
+    menu.show(event, "Texte", () => editorMenu(editor, link, events.openLink), pointed ? undefined : editor.caret());
+  }
+
   async function chooseNotebook(value: string) {
     if (value === "+") newNotebook = true;
     else session?.editMeta({ notebook: value || null });
@@ -157,6 +170,7 @@ import TableTools from "./TableTools.svelte";
     <header>
       <div class="top">
         <input
+          id="note-title"
           class="title"
           aria-label="Titre de la note"
           placeholder={session ? "Sans titre" : ""}
@@ -262,7 +276,9 @@ import TableTools from "./TableTools.svelte";
     <div class="scroll" bind:this={scroller}>
       {#if session}
         {#key `${session.serial} ${session.revision} ${ui.mode}`}
-          <div class="editor" {@attach (host) => untrack(() => mount(host, session, ui.mode))}></div>
+          <!-- Les mêmes actions sont dans la barre et dans Ctrl+K. -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="editor" {oncontextmenu} {@attach (host) => untrack(() => mount(host, session, ui.mode))}></div>
         {/key}
         {#if ui.table && ui.editor}
           <TableTools table={ui.table} editor={ui.editor} scroller={scroller!} />

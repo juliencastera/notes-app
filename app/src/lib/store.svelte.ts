@@ -1,10 +1,11 @@
+import { tick } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
 import { api } from "./api";
 import { AutoSync, type Outcome } from "./autosync";
 import { newId } from "./links";
 import { NoteSession } from "./session.svelte";
-import type { Note, Notebook, NoteRow, Profile, SyncReport, TodoRow } from "./types";
+import type { Note, Notebook, NoteRow, Profile, SyncReport, TodoEdit, TodoRow } from "./types";
 
 export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
 
@@ -27,15 +28,19 @@ export const COLORS = [
   ["pink", "Rose"],
 ] as const;
 
-/** Le profil affiché la dernière fois, pour retrouver son nom et sa teinte dès l'ouverture. */
-function lastProfile(): Profile {
+function recall<T>(key: string): T | null {
   try {
-    const { slug, title, color } = JSON.parse(localStorage.getItem("profile") ?? "") as Profile;
-    if (slug && title && color) return { slug, title, color };
+    return JSON.parse(localStorage.getItem(key) ?? "null") as T | null;
   } catch {
-    // Premier lancement.
+    return null;
   }
-  return { slug: DEFAULT_PROFILE, title: "Perso", color: "teal" };
+}
+
+/** Les profils connus la dernière fois, pour montrer un nom et une teinte dès l'ouverture. */
+function knownProfiles(): Profile[] {
+  const last = recall<Profile>("profile");
+  const known = recall<Profile[]>("profiles") ?? (last ? [last] : []);
+  return known.length ? known : [{ slug: DEFAULT_PROFILE, title: "Perso", color: "teal" }];
 }
 
 /**
@@ -52,9 +57,9 @@ class Store {
   /** Les todos de tous les profils. */
   everyTodo = $state.raw<TodoRow[] | null>(null);
   private declared = $state.raw<Notebook[]>([]);
-  private cards = $state.raw<Profile[]>([lastProfile()]);
+  private cards = $state.raw<Profile[]>(knownProfiles());
   /** Profil demandé. Il peut manquer tant que ce PC ne l'a pas reçu. */
-  private wanted = $state(this.cards[0]!.slug);
+  private wanted = $state(recall<Profile>("profile")?.slug ?? this.cards[0]!.slug);
   problems = $state.raw<string[]>([]);
   query = $state("");
   /** Passages trouvés par la recherche plein texte ; `null` tant qu'elle n'a pas répondu. */
@@ -239,6 +244,7 @@ class Store {
   }
 
   private keepProfile(): void {
+    localStorage.setItem("profiles", JSON.stringify(this.cards));
     if (this.profile.slug === this.wanted) localStorage.setItem("profile", JSON.stringify(this.profile));
   }
 
@@ -436,26 +442,135 @@ class Store {
     await session.flush();
   }
 
-  async toggleTodo(todo: TodoRow): Promise<void> {
-    const done = !todo.done;
-    const mark = (value: boolean) => {
+  toggleTodo(todo: TodoRow): Promise<void> {
+    return this.editTodo(todo, { done: !todo.done }, { done: !todo.done });
+  }
+
+  /** Échéance et rappel d'un todo, depuis la liste. Annulable en recommençant : la note garde le reste de la ligne. */
+  planTodo(todo: TodoRow, due: string | null, remind: string | null): void {
+    void this.editTodo(todo, { plan: { due, remind } }, { due, remind_at: remind && due });
+  }
+
+  prioritizeTodo(todo: TodoRow, priority: number | null): void {
+    void this.editTodo(todo, { priority }, { priority });
+  }
+
+  private async editTodo(todo: TodoRow, change: TodoEdit, shown: Partial<TodoRow>): Promise<void> {
+    const show = (patch: Partial<TodoRow>) => {
       this.everyTodo =
         this.everyTodo?.map((row) =>
-          row.note_id === todo.note_id && row.line === todo.line ? { ...row, done: value } : row,
+          row.note_id === todo.note_id && row.line === todo.line ? { ...row, ...patch } : row,
         ) ?? null;
     };
-    mark(done);
+    show(shown);
     try {
       await this.sessions.get(todo.note_id)?.flush();
-      await api.setTodo(todo.note_id, todo.line, todo.text, done);
+      await api.editTodo(todo.note_id, todo.line, todo.text, change);
       this.touched();
       if (this.sessions.has(todo.note_id)) void this.load(todo.note_id);
       this.refreshSoon();
     } catch (error) {
-      mark(!done);
+      show(todo);
       this.fail("Ce todo n'a pas pu être modifié", error);
       void this.refresh();
     }
+  }
+
+  /** La note, chargée au besoin, pour la modifier depuis la liste. */
+  private async sessionOf(id: string): Promise<NoteSession | undefined> {
+    if (!this.sessions.has(id)) await this.load(id);
+    return this.sessions.get(id);
+  }
+
+  async setNotebook(id: string, notebook: string | null): Promise<void> {
+    (await this.sessionOf(id))?.editMeta({ notebook });
+  }
+
+  async toggleTag(id: string, tag: string): Promise<void> {
+    const session = await this.sessionOf(id);
+    if (!session) return;
+    const tags = session.draft.meta.tags ?? [];
+    session.editMeta({ tags: tags.includes(tag) ? tags.filter((other) => other !== tag) : [...tags, tag] });
+  }
+
+  /** Ouvre la note, titre sélectionné. */
+  async rename(id: string): Promise<void> {
+    this.select(id);
+    await this.sessionOf(id);
+    await tick();
+    if (this.selectedId === id) document.querySelector<HTMLInputElement>("#note-title")?.select();
+  }
+
+  async duplicate(id: string): Promise<void> {
+    const source = await this.sessionOf(id);
+    if (!source) return;
+    source.collect();
+    const { meta, body } = source.draft;
+    const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    const title = `${meta.title} (copie)`;
+    const copy: Note = { meta: { ...meta, id: newId(), title, created: now, updated: now, conflict_of: null }, body };
+    const session = new NoteSession(copy, null, this.hooks);
+    this.sessions.set(session.id, session);
+    session.touch();
+    void session.flush();
+    this.select(session.id);
+  }
+
+  async copyText(id: string): Promise<void> {
+    const session = await this.sessionOf(id);
+    session?.collect();
+    if (session) await this.copy(session.draft.body.trim(), "Texte copié");
+  }
+
+  async copy(text: string, done: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.say(done);
+    } catch (error) {
+      this.fail("Copie impossible", error);
+    }
+  }
+
+  async renameNotebook(slug: string, title: string): Promise<void> {
+    const before = this.declared;
+    this.declared = before.map((notebook) => (notebook.slug === slug ? { ...notebook, title } : notebook));
+    try {
+      await api.renameNotebook(slug, title);
+      this.touched();
+    } catch (error) {
+      this.declared = before;
+      this.fail("Carnet non renommé", error);
+    }
+  }
+
+  /** Ses notes restent, sans carnet. Annulable. */
+  async removeNotebook(slug: string): Promise<void> {
+    const ids = (this.rows ?? []).filter((note) => note.notebook === slug).map((note) => note.id);
+    try {
+      if (!(await this.flushAll())) throw new Error("une note n'est pas enregistrée");
+      const notebook = await api.removeNotebook(slug, ids);
+      if (this.scope.kind === "notebook" && this.scope.value === slug) this.scope = { kind: "all" };
+      await this.changedOnDisk();
+      this.say(`Carnet « ${notebook.title} » supprimé, ses notes sont gardées`, "info", {
+        label: "Annuler",
+        run: async () => {
+          try {
+            await this.flushAll();
+            await api.restoreNotebook(notebook, ids);
+            await this.changedOnDisk();
+          } catch (error) {
+            this.fail("Carnet non rétabli", error);
+          }
+        },
+      });
+    } catch (error) {
+      this.fail("Carnet non supprimé", error);
+    }
+  }
+
+  private async changedOnDisk(): Promise<void> {
+    this.touched();
+    await this.reload();
   }
 
   async createNotebook(title: string): Promise<string | null> {

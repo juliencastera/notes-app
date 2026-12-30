@@ -2,12 +2,15 @@
   import { CloudOff, GitCompareArrows, Hash, ListTodo, Moon, Notebook as NotebookIcon, NotebookText, Plus, RefreshCw, Sun } from "@lucide/svelte";
 
   import { shortDate } from "../lib/dates";
+  import { menu } from "../lib/menu.svelte";
+  import { notebookMenu, tagMenu } from "../lib/menus";
   import { type Scope, store } from "../lib/store.svelte";
   import { toggleTheme } from "../lib/theme.svelte";
   import ProfileMenu from "./ProfileMenu.svelte";
 
   let adding = $state(false);
   let name = $state("");
+  let renaming = $state<string | null>(null);
 
   const current = (scope: Scope) =>
     store.view === "notes" &&
@@ -24,6 +27,13 @@
     if (!at) return { label: "Synchroniser", detail: "" };
     return { label: "À jour", detail: `Synchronisé à ${shortDate(at.toISOString())}` };
   });
+
+  function rename(slug: string, input: HTMLInputElement) {
+    renaming = null;
+    const title = input.value.trim();
+    const current = store.notebooks.find((notebook) => notebook.slug === slug)?.title;
+    if (title && title !== current) void store.renameNotebook(slug, title);
+  }
 
   async function add() {
     const title = name.trim();
@@ -93,9 +103,28 @@
       {#each store.notebooks as { slug, title } (slug)}
         {const scope = $derived({ kind: "notebook", value: slug } as const)}
         <li>
-          <button aria-current={current(scope) || undefined} onclick={() => store.show(scope)}>
-            <NotebookIcon size={16} /><span>{title}</span>
-          </button>
+          {#if renaming === slug}
+            <input
+              class="field"
+              aria-label="Nom du carnet"
+              value={title}
+              {@attach (input) => input.select()}
+              onblur={(event) => rename(slug, event.currentTarget)}
+              onkeydown={(event) => {
+                if (event.key === "Escape") event.currentTarget.value = title;
+                if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+              }}
+            />
+          {:else}
+            <button
+              aria-current={current(scope) || undefined}
+              onclick={() => store.show(scope)}
+              ondblclick={() => (renaming = slug)}
+              oncontextmenu={(event) => menu.show(event, title, () => notebookMenu(slug, () => (renaming = slug)))}
+            >
+              <NotebookIcon size={16} /><span>{title}</span>
+            </button>
+          {/if}
         </li>
       {:else}
         {#if store.notes === null}
@@ -114,7 +143,11 @@
         {#each store.tags as [tag, count] (tag)}
           {const scope = $derived({ kind: "tag", value: tag } as const)}
           <li>
-            <button aria-current={current(scope) || undefined} onclick={() => store.show(scope)}>
+            <button
+              aria-current={current(scope) || undefined}
+              onclick={() => store.show(scope)}
+              oncontextmenu={(event) => menu.show(event, `#${tag}`, () => tagMenu(tag))}
+            >
               <Hash size={16} /><span>{tag}</span><small>{count}</small>
             </button>
           </li>
