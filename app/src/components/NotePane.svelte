@@ -4,6 +4,7 @@
   import { untrack } from "svelte";
 
   import { attachImage, resolveImage } from "../lib/assets";
+  import { carry } from "../lib/diff";
   import { createRichEditor } from "../lib/editor/rich";
   import { createSourceEditor } from "../lib/editor/source";
   import type { EditorEvents, Mention, NoteEditor } from "../lib/editor/types";
@@ -20,10 +21,18 @@
   let title = $state<HTMLInputElement>();
   let newNotebook = $state(false);
   /** Position à retrouver en passant d'un mode à l'autre. */
-  let place: { serial: number; offset: number } | null = null;
-  let mounted: { serial: number; editor: NoteEditor } | null = null;
+  let place: ReturnType<typeof remember> | null = null;
+  let mounted: { serial: number; mode: Mode; editor: NoteEditor } | null = null;
+
+  let scroller = $state<HTMLElement>();
 
   const session = $derived(store.session);
+  /** La copie de conflit à comparer, qu'on regarde la copie ou l'original. */
+  const conflict = $derived(
+    session?.draft.meta.conflict_of
+      ? session.id
+      : store.conflicts.find((note) => note.conflict_of === store.selectedId)?.id,
+  );
   /** Pendant le chargement, la liste connaît déjà le titre : seul le texte attend. */
   const row = $derived(store.notes?.find((note) => note.id === store.selectedId));
   const status = $derived(
@@ -50,11 +59,23 @@
     },
   };
 
+  function remember({ serial, mode, editor }: NonNullable<typeof mounted>) {
+    return {
+      serial,
+      mode,
+      body: editor.body(),
+      offset: editor.offset(),
+      inner: editor.inner(),
+      focused: editor.focused(),
+      scroll: scroller?.scrollTop ?? 0,
+    };
+  }
+
   /** Monte l'éditeur d'une note. Il est recréé à chaque note : l'historique d'annulation ne passe pas de l'une à l'autre. */
   function mount(host: HTMLElement, session: NoteSession, mode: Mode): () => void {
     session.collect();
     // Selon le cas, Svelte démonte l'ancien éditeur avant ou après avoir monté celui-ci.
-    if (mounted) place = { serial: mounted.serial, offset: mounted.editor.offset() };
+    if (mounted) place ??= remember(mounted);
     const { serial } = session;
     const { body } = session.draft;
     let editor: NoteEditor | null = null;
@@ -66,13 +87,20 @@
     const current = editor;
     const pull = () => current.body();
     ui.editor = current;
-    mounted = { serial, editor: current };
+    const self = { serial, mode, editor: current };
+    mounted = self;
     session.pull = pull;
+    const leaving = () => (place = remember(self));
+    session.leaving = leaving;
 
     if (store.reveal !== null) {
       const start = body.split("\n", store.reveal - 1).join("\n").length + 1;
       current.reveal(start);
       store.reveal = null;
+    } else if (place?.serial === serial && place.mode === mode) {
+      // Le texte a changé ailleurs pendant qu'on le lisait : ni le curseur ni la page ne doivent bouger.
+      current.place(carry(place.offset, place.body, body), place.inner, place.focused);
+      scroller?.scrollTo(0, place.scroll);
     } else if (place?.serial === serial) {
       current.reveal(place.offset);
     } else if (session.fresh) {
@@ -86,8 +114,9 @@
         session.collect();
         session.pull = null;
       }
-      if (mounted?.editor === current) {
-        place = { serial, offset: current.offset() };
+      if (session.leaving === leaving) session.leaving = null;
+      if (mounted === self) {
+        place ??= remember(self);
         mounted = null;
         ui.editor = null;
         mention = null;
@@ -207,7 +236,17 @@
       <Toolbar disabled={!session} pickImages={events.images} />
     </header>
 
-    <div class="scroll">
+    {#if conflict}
+      <div class="conflict">
+        <p>
+          {session?.draft.meta.conflict_of
+            ? "Cette copie contient ce qui a été écrit au même endroit sur un autre PC."
+            : "Une copie de cette note contient une autre version du même passage."}
+        </p>
+        <button class="button primary" onclick={() => store.compare(conflict)}>Comparer</button>
+      </div>
+    {/if}
+    <div class="scroll" bind:this={scroller}>
       {#if session}
         {#key `${session.serial} ${session.revision} ${ui.mode}`}
           <div class="editor" {@attach (host) => untrack(() => mount(host, session, ui.mode))}></div>
@@ -356,6 +395,16 @@
     border-radius: 6px;
     background: none;
     user-select: text;
+  }
+
+  .conflict {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.45rem 1rem 0.45rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
   }
 
   .scroll {

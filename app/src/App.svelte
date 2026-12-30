@@ -18,7 +18,13 @@
     const window = getCurrentWindow();
     // Rien de ce qui vient d'être écrit ne se perd à la fermeture.
     const closing = window.onCloseRequested(async (event) => {
-      if (await store.flushAll()) return;
+      if (await store.flushAll()) {
+        if (!store.unsent || store.sync.local) return;
+        // La fenêtre disparaît tout de suite ; l'envoi se termine derrière elle, sans s'éterniser.
+        await window.hide();
+        await Promise.race([store.sendRest(), new Promise((resolve) => setTimeout(resolve, 15_000))]);
+        return;
+      }
       if (ui.closeAnyway) return;
       event.preventDefault();
       ui.closeAnyway = true;
@@ -28,8 +34,15 @@
     const focus = window.onFocusChanged(({ payload: focused }) => {
       if (focused) void store.reload();
       else void store.session?.flush();
+      // On revient peut-être d'un autre PC, ou on y va.
+      if (focused || store.unsent || store.session?.dirty) store.syncSoon();
     });
-    return () => void Promise.all([closing, focus]).then((stops) => stops.forEach((stop) => stop()));
+    const online = () => store.syncSoon();
+    addEventListener("online", online);
+    return () => {
+      removeEventListener("online", online);
+      void Promise.all([closing, focus]).then((stops) => stops.forEach((stop) => stop()));
+    };
   });
 
   function onkeydown(event: KeyboardEvent) {

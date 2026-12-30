@@ -10,6 +10,7 @@ class Ui {
   editor = $state.raw<NoteEditor | null>(null);
   active = $state.raw<ReadonlySet<Action>>(new Set());
   reminder = $state(false);
+  joplin = $state(false);
   closeAnyway = false;
 
   setMode(mode: Mode): void {

@@ -168,6 +168,18 @@ export function createRichEditor(
     return { start: $from.start(), text: parent.textBetween(0, parent.content.size, FILLER, FILLER) };
   };
 
+  /** Début, dans le document, du bloc qui contient cette position du Markdown. */
+  const blockAt = (offset: number) => {
+    const { offsets } = lossless.serialize(editor.state.doc);
+    const block = Math.max(
+      offsets.findLastIndex((start) => start <= offset),
+      0,
+    );
+    let position = 0;
+    for (let i = 0; i < block; i++) position += editor.state.doc.child(i).nodeSize;
+    return position;
+  };
+
   return {
     focus: () => void editor.commands.focus(),
     body: () => lossless.serialize(editor.state.doc).markdown,
@@ -229,17 +241,24 @@ export function createRichEditor(
       return lossless.serialize(editor.state.doc).offsets[editor.state.selection.$from.index(0)] ?? 0;
     },
     reveal(offset) {
-      const { offsets } = lossless.serialize(editor.state.doc);
-      const block = Math.max(
-        offsets.findLastIndex((start) => start <= offset),
-        0,
-      );
-      let position = 0;
-      for (let i = 0; i < block; i++) position += editor.state.doc.child(i).nodeSize;
-      const selection = TextSelection.near(editor.state.doc.resolve(position + 1));
+      const selection = TextSelection.near(editor.state.doc.resolve(blockAt(offset) + 1));
       editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
       editor.view.focus();
     },
+    inner() {
+      const { $from } = editor.state.selection;
+      return $from.depth ? $from.pos - $from.before(1) - 1 : 0;
+    },
+    place(offset, inner, focus) {
+      const { doc, tr } = editor.state;
+      const start = blockAt(offset);
+      const size = doc.nodeAt(start)?.nodeSize ?? 2;
+      const selection = TextSelection.near(doc.resolve(start + 1 + Math.min(inner, Math.max(size - 2, 0))));
+      editor.view.dispatch(tr.setSelection(selection).setMeta("addToHistory", false));
+      // Celui de la vue : `editor.commands.focus` ferait défiler jusqu'au curseur.
+      if (focus) editor.view.focus();
+    },
+    focused: () => editor.view.hasFocus(),
     destroy: () => editor.destroy(),
   };
 }

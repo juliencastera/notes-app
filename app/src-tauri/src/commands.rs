@@ -2,9 +2,10 @@
 
 use std::path::PathBuf;
 
+use anyhow::Context;
 use notes_core::index::{Hit, NoteRow, TodoFilter, TodoRow};
 use notes_core::vault::Notebook;
-use notes_core::{Note, Saved, SyncReport, Vault};
+use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, Vault, joplin};
 use serde::{Serialize, Serializer};
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, State};
@@ -140,7 +141,28 @@ pub fn add_asset(state: State<'_, AppState>, request: Request<'_>) -> Answer<Str
     Ok(state.get()?.vault.add_asset(content, extension)?)
 }
 
+/// Ce que Joplin contient à importer ; `None` s'il n'est pas installé sur ce PC.
 #[tauri::command(async)]
-pub fn sync_now(state: State<'_, AppState>) -> Answer<SyncReport> {
-    Ok(notes_core::sync(&state.get()?.vault)?)
+pub fn joplin_survey(state: State<'_, AppState>) -> Answer<Option<JoplinReport>> {
+    let Some(profile) = joplin::default_profile() else {
+        return Ok(None);
+    };
+    Ok(Some(Joplin::open(&profile)?.survey(&state.get()?.vault)?))
+}
+
+#[tauri::command(async)]
+pub fn joplin_import(state: State<'_, AppState>) -> Answer<JoplinReport> {
+    let profile = joplin::default_profile().context("Joplin introuvable sur ce PC")?;
+    Ok(Joplin::open(&profile)?.import(&state.get()?.vault)?)
+}
+
+#[tauri::command(async)]
+pub fn sync_now(state: State<'_, AppState>, quiet: bool) -> Answer<SyncReport> {
+    let open = state.get()?;
+    let sync = if quiet {
+        notes_core::sync_quietly
+    } else {
+        notes_core::sync
+    };
+    Ok(sync(&open.vault)?)
 }

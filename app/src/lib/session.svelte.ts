@@ -25,6 +25,8 @@ export class NoteSession {
   revision = $state(0);
   /** L'éditeur affiché : convertir son contenu en Markdown n'a lieu qu'à l'enregistrement, pas à chaque frappe. */
   pull: (() => string) | null = null;
+  /** Juste avant que l'éditeur ne soit remplacé, tant qu'il a encore le focus. */
+  leaving: (() => void) | null = null;
   /** Vient d'être créée : le titre attend d'être saisi. */
   fresh = false;
 
@@ -80,6 +82,13 @@ export class NoteSession {
     if (changed) this.reload();
   }
 
+  /** Remet un texte antérieur, comme si on venait de l'écrire. */
+  replace(note: Note): void {
+    this.draft = note;
+    this.reload();
+    this.touch();
+  }
+
   /** Rend `false` si l'enregistrement a échoué. */
   async flush(): Promise<boolean> {
     clearTimeout(this.timer);
@@ -93,6 +102,7 @@ export class NoteSession {
   private reload(): void {
     // L'éditeur affiche l'ancien texte : il ne doit plus pouvoir le rendre.
     this.pull = null;
+    this.leaving?.();
     this.revision++;
   }
 

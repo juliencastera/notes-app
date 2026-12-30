@@ -66,3 +66,11 @@ export interface SyncReport {
   set_aside: string[];
   local_only: boolean;
 }
+
+export interface JoplinReport {
+  notes: number;
+  known: number;
+  notebooks: number;
+  assets: number;
+  problems: string[];
+}

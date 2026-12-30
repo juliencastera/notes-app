@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Hash, ListTodo, Moon, Notebook as NotebookIcon, NotebookText, Plus, RefreshCw, Sun } from "@lucide/svelte";
+  import { CloudOff, GitCompareArrows, Hash, ListTodo, Moon, Notebook as NotebookIcon, NotebookText, Plus, RefreshCw, Sun } from "@lucide/svelte";
 
+  import { shortDate } from "../lib/dates";
   import { type Scope, store } from "../lib/store.svelte";
   import { toggleTheme } from "../lib/theme.svelte";
 
@@ -12,6 +13,16 @@
     !store.query &&
     scope.kind === store.scope.kind &&
     ("value" in scope ? scope.value : "") === ("value" in store.scope ? store.scope.value : "");
+
+  const sync = $derived.by(() => {
+    const { running, at, error, local } = store.sync;
+    if (running) return { label: "Synchronisation…", detail: "" };
+    if (error) return { label: "Non synchronisé", detail: error };
+    if (local) return { label: "Sur ce PC", detail: "Aucun dépôt GitHub n'est relié à ce coffre" };
+    if (store.unsent) return { label: "À envoyer", detail: "Partira tout seul dans quelques secondes" };
+    if (!at) return { label: "Synchroniser", detail: "" };
+    return { label: "À jour", detail: `Synchronisé à ${shortDate(at.toISOString())}` };
+  });
 
   async function add() {
     const title = name.trim();
@@ -38,6 +49,17 @@
           <small>{store.openTodos || ""}</small>
         </button>
       </li>
+      {#if store.conflicts.length}
+        <li>
+          <button
+            aria-current={current({ kind: "conflicts" }) || undefined}
+            onclick={() => store.show({ kind: "conflicts" })}
+          >
+            <GitCompareArrows size={16} /><span>Conflits</span>
+            <small>{store.conflicts.length}</small>
+          </button>
+        </li>
+      {/if}
     </ul>
 
     <div class="heading">
@@ -101,9 +123,15 @@
   </div>
 
   <footer>
-    <button class="button" title="Synchroniser (Ctrl+S)" aria-busy={store.syncing} onclick={() => store.sync()}>
-      <span class={["spin", { on: store.syncing }]}><RefreshCw size={15} /></span>
-      {store.syncing ? "Synchronisation…" : "Synchroniser"}
+    <button
+      class={["button", { failed: store.sync.error }]}
+      title="{sync.detail && `${sync.detail}\n`}Synchroniser maintenant : Ctrl+S"
+      onclick={() => store.syncNow()}
+    >
+      <span class={["spin", { on: store.sync.running }]}>
+        {#if store.sync.error && !store.sync.running}<CloudOff size={15} />{:else}<RefreshCw size={15} />{/if}
+      </span>
+      {sync.label}
     </button>
     <button class="button icon" title="Thème clair ou sombre (Ctrl+Maj+L)" aria-label="Changer de thème" onclick={toggleTheme}>
       <span class="sun"><Sun size={16} /></span><span class="moon"><Moon size={16} /></span>
@@ -219,6 +247,10 @@
       flex: none;
       display: grid;
     }
+  }
+
+  .failed {
+    color: var(--danger);
   }
 
   .spin.on {

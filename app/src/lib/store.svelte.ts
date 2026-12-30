@@ -1,11 +1,12 @@
 import { SvelteMap } from "svelte/reactivity";
 
 import { api } from "./api";
+import { AutoSync, type Outcome } from "./autosync";
 import { newId } from "./links";
 import { NoteSession } from "./session.svelte";
-import type { Note, Notebook, NoteRow, TodoRow } from "./types";
+import type { Note, Notebook, NoteRow, SyncReport, TodoRow } from "./types";
 
-export type Scope = { kind: "all" } | { kind: "notebook" | "tag"; value: string };
+export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
 
 export interface Toast {
   id: number;
@@ -35,7 +36,17 @@ class Store {
   session = $state.raw<NoteSession | null>(null);
   /** Ligne à montrer à l'ouverture, quand on arrive depuis un todo. */
   reveal = $state.raw<number | null>(null);
-  syncing = $state(false);
+  /** `running` : seulement s'il y a quelque chose à montrer. `at` : dernière synchro réussie. `local` : ce coffre n'a pas de dépôt distant. */
+  sync = $state.raw<{ running: boolean; at: Date | null; error: string; local: boolean }>({
+    running: false,
+    at: null,
+    error: "",
+    local: false,
+  });
+  /** Des modifications ne sont pas encore parties. */
+  unsent = $state(false);
+  /** Copie de conflit en cours de comparaison. */
+  comparing = $state<string | null>(null);
   toasts = $state.raw<Toast[]>([]);
 
   private sessions = new SvelteMap<string, NoteSession>();
@@ -44,6 +55,12 @@ class Store {
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private refreshes = 0;
   private toastId = 0;
+  /** L'utilisateur attend le résultat de la synchro en cours : on le lui dira. */
+  private asked = $state(false);
+  private auto = new AutoSync(
+    () => this.syncOnce(),
+    () => document.hasFocus(),
+  );
 
   tags = $derived.by(() => {
     const counts = new Map<string, number>();
@@ -57,6 +74,8 @@ class Store {
     for (const { slug, title } of this.declared) titles.set(slug, title);
     return [...titles].map(([slug, title]) => ({ slug, title })).sort((a, b) => a.title.localeCompare(b.title, "fr"));
   });
+
+  conflicts = $derived(this.notes?.filter((note) => note.conflict_of) ?? []);
 
   openTodos = $derived(this.todos?.filter((todo) => !todo.done).length ?? 0);
 
@@ -72,6 +91,7 @@ class Store {
     }
     if (scope.kind === "notebook") return this.notes.filter((note) => note.notebook === scope.value);
     if (scope.kind === "tag") return this.notes.filter((note) => note.tags.includes(scope.value));
+    if (scope.kind === "conflicts") return this.conflicts;
     return this.notes;
   });
 
@@ -90,6 +110,7 @@ class Store {
     this.root = root;
     this.phase = "ready";
     void this.refresh();
+    void this.auto.now();
   }
 
   async refresh(): Promise<void> {
@@ -147,8 +168,14 @@ class Store {
     if (this.selectedId !== id || !this.session) this.open(id);
   }
 
+  compare(copyId: string): void {
+    this.select(copyId);
+    this.comparing = copyId;
+  }
+
   private open(id: string): void {
     void this.session?.flush();
+    this.comparing = null;
     this.selectedId = id;
     this.session = this.sessions.get(id) ?? null;
     void this.load(id);
@@ -226,6 +253,7 @@ class Store {
       session?.discard();
       const note = await api.removeNote(id);
       this.sessions.delete(id);
+      this.touched();
       this.say(`« ${row.title} » supprimée`, "info", { label: "Annuler", run: () => void this.restore(note) });
       this.refreshSoon();
     } catch (error) {
@@ -256,6 +284,7 @@ class Store {
     try {
       await this.sessions.get(todo.note_id)?.flush();
       await api.setTodo(todo.note_id, todo.line, todo.text, done);
+      this.touched();
       if (this.sessions.has(todo.note_id)) void this.load(todo.note_id);
       this.refreshSoon();
     } catch (error) {
@@ -268,6 +297,7 @@ class Store {
   async createNotebook(title: string): Promise<string | null> {
     try {
       const slug = await api.ensureNotebook(title);
+      this.touched();
       if (!this.declared.some((notebook) => notebook.slug === slug)) this.declared = [...this.declared, { slug, title }];
       return slug;
     } catch (error) {
@@ -276,28 +306,128 @@ class Store {
     }
   }
 
-  async sync(): Promise<void> {
-    if (this.syncing) return;
-    this.syncing = true;
+  /** Quelque chose a changé sur ce PC et doit partir. */
+  touched(): void {
+    this.unsent = true;
+    this.auto.changed();
+  }
+
+  /** Synchro demandée par l'utilisateur, qui en verra le résultat. */
+  async syncNow(): Promise<void> {
+    if (this.phase !== "ready") return;
+    this.asked = true;
+    this.sync = { ...this.sync, running: true };
+    await this.auto.now();
+  }
+
+  /** Retour dans la fenêtre, ou du réseau. */
+  syncSoon(): void {
+    if (this.phase === "ready") this.auto.soon();
+  }
+
+  /** Avant de fermer : les autres PC doivent trouver les dernières modifications. */
+  async sendRest(): Promise<void> {
+    // Celle en cours a pu commencer avant la dernière frappe.
+    for (let i = 0; i < 2 && this.unsent && !this.sync.local; i++) await this.auto.now();
+  }
+
+  private async syncOnce(): Promise<Outcome> {
+    const quiet = !this.asked;
+    // Une simple vérification de routine ne fait rien clignoter.
+    if (this.asked || this.unsent) this.sync = { ...this.sync, running: true };
+    let outcome: Outcome = "failed";
+    let error = "";
     try {
-      if (!(await this.flushAll())) return;
-      const report = await api.syncNow();
-      for (const conflict of report.conflicts) {
-        this.say(`« ${conflict.title} » modifiée sur deux PC : ta version est dans une copie`, "info", {
-          label: "Ouvrir",
-          run: () => this.select(conflict.copy),
-        });
-      }
-      if (report.set_aside.length) this.say(`Versions locales gardées dans ${report.set_aside.join(", ")}`);
-      if (report.local_only) this.say("Enregistré sur ce PC. Aucun dépôt GitHub n'est relié à ce coffre.");
-      else if (!report.received && !report.sent) this.say("Déjà à jour");
-      else this.say(report.received ? "Synchronisé, des changements ont été reçus" : "Synchronisé");
-      await this.reload();
-    } catch (error) {
-      this.fail("Synchronisation impossible", error);
-    } finally {
-      this.syncing = false;
+      if (!(await this.flushAll())) throw new Error("une note n'a pas pu être enregistrée");
+      this.unsent = false;
+      const report = await api.syncNow(quiet);
+      outcome = report.local_only ? "local" : "ok";
+      if (this.asked) this.tell(report);
+      this.warn(report);
+      if (report.received || report.conflicts.length || report.set_aside.length) await this.reload();
+    } catch (reason) {
+      error = reason instanceof Error ? reason.message : String(reason);
+      this.unsent = true;
+      if (this.asked) this.fail("Synchronisation impossible", reason);
     }
+    this.asked = false;
+    this.sync = {
+      running: false,
+      at: outcome === "ok" ? new Date() : this.sync.at,
+      error,
+      local: outcome === "local" || (outcome === "failed" && this.sync.local),
+    };
+    return outcome;
+  }
+
+  private tell(report: SyncReport): void {
+    if (report.local_only) this.say("Enregistré sur ce PC. Aucun dépôt GitHub n'est relié à ce coffre.");
+    else if (!report.received && !report.sent) this.say("Déjà à jour");
+    else this.say(report.received ? "Synchronisé, des changements ont été reçus" : "Synchronisé");
+  }
+
+  private warn(report: SyncReport): void {
+    const [first] = report.conflicts;
+    if (first) {
+      const more = report.conflicts.length - 1;
+      const text = more
+        ? `« ${first.title} » et ${more === 1 ? "une autre note" : `${more} autres notes`} ont changé sur deux PC`
+        : `« ${first.title} » a changé sur deux PC : les deux versions sont gardées`;
+      this.say(text, "info", { label: "Comparer", run: () => this.compare(first.copy) });
+    }
+    if (report.set_aside.length) this.say(`Versions locales gardées dans ${report.set_aside.join(", ")}`);
+  }
+
+  /** Remplace l'original par la version choisie et retire la copie. Annulable. */
+  async settle(original: Note, copy: Note, merged: Note): Promise<void> {
+    const id = original.meta.id;
+    const session = new NoteSession(merged, original, this.hooks);
+    this.sessions.set(id, session);
+    session.touch();
+    this.select(id);
+    this.removing.add(copy.meta.id);
+    this.notes = this.notes?.filter((note) => note.id !== copy.meta.id) ?? null;
+    try {
+      // L'original d'abord : une coupure entre les deux laisse une copie de trop, jamais un trou.
+      const saved = await session.flush();
+      if (!saved || session.id !== id) return;
+      this.sessions.get(copy.meta.id)?.discard();
+      await api.removeNote(copy.meta.id);
+      this.sessions.delete(copy.meta.id);
+      this.touched();
+      this.say("Les deux versions sont réunies", "info", {
+        label: "Annuler",
+        run: () => {
+          const current = this.sessions.get(id) ?? session;
+          this.sessions.set(id, current);
+          current.replace(original);
+          void this.restore(copy);
+        },
+      });
+    } catch (error) {
+      this.fail("La copie n'a pas pu être retirée", error);
+    } finally {
+      this.removing.delete(copy.meta.id);
+      this.refreshSoon();
+    }
+  }
+
+  /** La copie de conflit devient une note comme les autres. */
+  keepBoth(copy: Note): void {
+    this.comparing = null;
+    const known = this.sessions.get(copy.meta.id);
+    const session = known ?? new NoteSession(copy, copy, this.hooks);
+    this.sessions.set(session.id, session);
+    session.editMeta({ conflict_of: null, title: titleOf(copy) });
+    this.select(session.id);
+  }
+
+  async importJoplin(): Promise<void> {
+    const report = await api.joplinImport();
+    if (report.notes) this.touched();
+    this.say(report.notes === 1 ? "Une note importée de Joplin" : `${report.notes} notes importées de Joplin`);
+    if (report.problems.length) this.say(`Non repris : ${report.problems.join(" ; ")}`, "error");
+    await this.refresh();
   }
 
   /** Relit tout ce qui a pu changer hors de l'application (synchro, CLI). */
@@ -350,18 +480,33 @@ class Store {
       const rest = (this.notes ?? []).filter((note) => note.id !== session.id);
       this.notes = [this.rowOf(session), ...rest];
     },
-    saved: () => this.refreshSoon(),
+    saved: () => {
+      this.touched();
+      this.refreshSoon();
+    },
     conflicted: (session: NoteSession, previousId: string) => {
       this.sessions.delete(previousId);
       this.sessions.set(session.id, session);
       if (this.selectedId === previousId) this.selectedId = session.id;
       this.say("Cette note a aussi changé ailleurs : tu écris maintenant dans une copie", "info", {
-        label: "Voir l'autre",
-        run: () => this.select(previousId),
+        label: "Comparer",
+        run: () => this.compare(session.id),
       });
     },
     failed: (_: NoteSession, error: unknown) => this.fail("Enregistrement impossible, nouvel essai dans 5 s", error),
   };
+}
+
+const COPY = / \(conflit (.+), \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\)$/;
+
+/** Le titre d'une copie de conflit, sans la mention ajoutée à sa création. */
+export function titleOf(copy: Note): string {
+  return copy.meta.title.replace(COPY, "") || "Sans titre";
+}
+
+/** Le PC d'où vient une copie de conflit. */
+export function originOf(copy: Note): string | null {
+  return COPY.exec(copy.meta.title)?.[1] ?? null;
 }
 
 export function fold(text: string): string {

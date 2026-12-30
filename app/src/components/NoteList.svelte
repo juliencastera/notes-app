@@ -20,7 +20,9 @@
   const title = $derived(
     store.scope.kind === "all"
       ? "Toutes les notes"
-      : store.scope.kind === "tag"
+      : store.scope.kind === "conflicts"
+        ? "Conflits"
+        : store.scope.kind === "tag"
         ? `#${store.scope.value}`
         : (names.get(store.scope.value) ?? store.scope.value),
   );
@@ -127,9 +129,15 @@
     <div class="empty">
       {#if store.query}
         <p>Aucune note ne contient « {store.query} ».</p>
+      {:else if store.scope.kind === "conflicts"}
+        <p>Tous les conflits sont réglés.</p>
+        <button class="button" onclick={() => store.show({ kind: "all" })}>Voir toutes les notes</button>
       {:else}
         <p>Aucune note ici.</p>
         <button class="button primary" onclick={() => store.create()}>Écrire une note</button>
+        {#if store.notes?.length === 0}
+          <button class="button" onclick={() => (ui.joplin = true)}>Importer depuis Joplin</button>
+        {/if}
       {/if}
     </div>
   {:else}

@@ -190,6 +190,12 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
       view.focus();
     },
+    inner: () => 0,
+    place(offset, _, focus) {
+      view.dispatch({ selection: { anchor: Math.min(Math.max(offset - lead.length, 0), view.state.doc.length) } });
+      if (focus) view.focus();
+    },
+    focused: () => view.hasFocus,
     destroy: () => view.destroy(),
   };
   report(view);

@@ -27,6 +27,8 @@ fn main() {
             commands::backlinks,
             commands::ensure_notebook,
             commands::add_asset,
+            commands::joplin_survey,
+            commands::joplin_import,
             commands::sync_now,
         ])
         .run(tauri::generate_context!())

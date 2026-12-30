@@ -48,6 +48,11 @@ export interface NoteEditor {
   /** Position du curseur dans le texte Markdown, à l'échelle du bloc en mode riche. */
   offset(): number;
   reveal(offset: number): void;
+  /** Curseur dans son bloc, là où `offset` s'arrête au bloc. */
+  inner(): number;
+  /** Remet le curseur sans rien faire défiler. */
+  place(offset: number, inner: number, focus: boolean): void;
+  focused(): boolean;
   destroy(): void;
 }
 
