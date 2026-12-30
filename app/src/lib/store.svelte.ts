@@ -4,6 +4,7 @@ import { SvelteMap } from "svelte/reactivity";
 import { api } from "./api";
 import { AutoSync, type Outcome } from "./autosync";
 import { newId } from "./links";
+import { nameOf, UNTITLED } from "./names";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
 import { NoteSession } from "./session.svelte";
 import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
@@ -58,7 +59,7 @@ function knownProfiles(): Profile[] {
 class Store {
   phase = $state<"starting" | "welcome" | "ready">("starting");
   root = $state("");
-  view = $state<"notes" | "todos" | "trash">("notes");
+  private screen = $state<"notes" | "todos" | "trash">("notes");
   scope = $state.raw<Scope>({ kind: "all" });
   /** Les notes de tous les profils ; `null` : pas encore chargées, on montre un squelette. */
   rows = $state.raw<NoteRow[] | null>(null);
@@ -106,6 +107,10 @@ class Store {
   private removing = new Set<string>();
   /** Note ouverte dans chaque profil quitté. */
   private places = new Map<string, string | null>();
+  /** Dernière note lue dans chaque carnet, tag… */
+  private lastIn = new Map<string, string>();
+  /** Notes visitées, pour y revenir. `since` : quand on a ouvert la dernière. */
+  private trail = { ids: [] as string[], at: -1, since: 0 };
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private refreshes = 0;
@@ -209,16 +214,18 @@ class Store {
       const read = this.trash.notes.find(({ id }) => id === this.previewing);
       this.setTrash(library.trash);
       // Un geste d'ici l'aurait déjà retirée : c'est un autre PC, ou le ménage.
-      if (read && read.id !== this.previewing && this.view === "trash") this.say(`« ${read.title} » n'est plus dans la corbeille`);
+      if (read && read.id !== this.previewing && this.view === "trash") this.say(`« ${nameOf(read)} » n'est plus dans la corbeille`);
       this.cards = library.profiles;
       this.problems = library.problems;
       this.everyTodo = todos;
       const rows = new Map(library.notes.filter((row) => !this.removing.has(row.id)).map((row) => [row.id, row]));
       // Ce qui n'est pas encore enregistré prime sur ce que le disque vient de répondre.
-      for (const session of this.sessions.values()) if (session.dirty) rows.set(session.id, this.rowOf(session));
+      for (const session of this.sessions.values())
+        if (session.dirty || session.blank) rows.set(session.id, this.rowOf(session));
       this.rows = sortRows([...rows.values()]);
       this.keepProfile();
-      if (!this.selectedId && this.notes?.[0]) this.open(this.notes[0].id);
+      // Un carnet vide reste vide : on n'y montre pas une note d'ailleurs.
+      if (!this.selectedId && this.visible?.[0]) this.open(this.visible[0].id);
     } catch (error) {
       this.rows ??= [];
       this.everyTodo ??= [];
@@ -266,15 +273,13 @@ class Store {
 
   private enterProfile(slug: string): void {
     this.places.set(this.profile.slug, this.selectedId);
-    void this.session?.flush();
+    this.quit();
     this.wanted = slug;
     this.scope = { kind: "all" };
     this.query = "";
     this.hits = null;
     this.comparing = null;
     this.previewing = null;
-    this.selectedId = null;
-    this.session = null;
     this.keepProfile();
   }
 
@@ -358,7 +363,8 @@ class Store {
     const session = this.sessions.get(id);
     const target = this.profiles.find((profile) => profile.slug === slug);
     if (!session || !target) return;
-    const { profile, notebook, title } = session.draft.meta;
+    const { profile, notebook } = session.draft.meta;
+    const title = nameOf(this.rowOf(session));
     // Son carnet reste dans le profil qu'elle quitte, sauf si l'autre en a un de même nom.
     const name = this.declared.find((candidate) => candidate.slug === notebook)?.title;
     const twin = this.declared.find((candidate) => candidate.profile === slug && candidate.title === name);
@@ -379,11 +385,84 @@ class Store {
     });
   }
 
+  get view(): "notes" | "todos" | "trash" {
+    return this.screen;
+  }
+
+  set view(view: "notes" | "todos" | "trash") {
+    // La page va disparaître : c'est le dernier moment pour noter où l'on en était.
+    if (view !== this.screen) this.session?.leaving?.();
+    this.screen = view;
+  }
+
+  /** Montre un carnet, un tag… et la note qu'on y lisait, sinon la première. */
   show(scope: Scope): void {
     this.view = "notes";
     this.scope = scope;
     this.query = "";
     this.hits = null;
+    const { visible } = this;
+    if (!visible || visible.some(({ id }) => id === this.selectedId)) return;
+    const last = this.lastIn.get(this.scopeKey());
+    const target = visible.find(({ id }) => id === last) ?? visible[0];
+    if (target) this.open(target.id);
+    else this.quit();
+  }
+
+  private scopeKey(): string {
+    return JSON.stringify([this.profile.slug, this.scope]);
+  }
+
+  /** Quitte la note ouverte. Créée et jamais écrite, elle disparaît. */
+  private quit(): void {
+    const { session } = this;
+    session?.leaving?.();
+    if (session?.blank) this.scrap(session.id);
+    else void session?.flush();
+    this.comparing = null;
+    this.selectedId = null;
+    this.session = null;
+  }
+
+  private scrap(id: string): void {
+    this.sessions.delete(id);
+    this.rows = this.rows?.filter((note) => note.id !== id) ?? null;
+  }
+
+  /** Revient à la note d'avant (`-1`), ou repart vers celle d'après. */
+  go(step: 1 | -1): void {
+    // Depuis les todos ou la corbeille, la note d'avant est celle qu'on a laissée ouverte.
+    if (this.view !== "notes" && step < 0 && this.selectedId) {
+      this.view = "notes";
+      return;
+    }
+    const known = new Set(this.rows?.map(({ id }) => id));
+    let at = this.trail.at + step;
+    // Celles supprimées entre-temps ne comptent plus.
+    while (this.trail.ids[at] && !known.has(this.trail.ids[at]!)) at += step;
+    const id = this.trail.ids[at];
+    if (!id) return;
+    this.trail.at = at;
+    // Le carnet affiché ne la contient peut-être pas : la liste doit la montrer quand même.
+    if (!this.visible?.some((note) => note.id === id)) {
+      this.scope = { kind: "all" };
+      this.query = "";
+      this.hits = null;
+    }
+    this.select(id);
+  }
+
+  private track(id: string): void {
+    const { trail } = this;
+    if (trail.ids[trail.at] !== id) {
+      // En parcourant la liste aux flèches, on ne retient que les notes où l'on s'arrête.
+      const passing = Date.now() - trail.since < 500 && trail.at >= 0;
+      trail.ids = [...trail.ids.slice(0, trail.at + (passing ? 0 : 1)), id].slice(-100);
+      if (trail.ids.at(-2) === id) trail.ids.pop();
+      trail.at = trail.ids.length - 1;
+    }
+    trail.since = Date.now();
+    if (!this.query && this.visible?.some((note) => note.id === id)) this.lastIn.set(this.scopeKey(), id);
   }
 
   select(id: string, line: number | null = null): void {
@@ -398,8 +477,9 @@ class Store {
   }
 
   /** Un lien, ou un autre PC, mène à une note supprimée. */
-  private inTrash({ id, title }: { id: string; title: string }): void {
-    this.say(`« ${title} » est dans la corbeille`, "info", {
+  private inTrash(note: { id: string; title: string; excerpt?: string }): void {
+    const { id } = note;
+    this.say(`« ${nameOf({ excerpt: "", ...note })} » est dans la corbeille`, "info", {
       label: "Voir",
       run: () => void this.peek(id),
     });
@@ -452,16 +532,18 @@ class Store {
   }
 
   private open(id: string): void {
-    void this.session?.flush();
+    if (this.selectedId !== id) this.quit();
     this.comparing = null;
     this.selectedId = id;
+    this.track(id);
     this.session = this.sessions.get(id) ?? null;
     void this.load(id);
   }
 
   /** Lit la note, ou vérifie que celle déjà en mémoire est à jour. */
   async load(id: string): Promise<void> {
-    if (this.sessions.get(id)?.dirty) return;
+    const session = this.sessions.get(id);
+    if (session?.dirty || session?.blank) return;
     const { writing } = this;
     try {
       await writing;
@@ -492,7 +574,7 @@ class Store {
     const note: Note = {
       meta: {
         id: newId(),
-        title: title || "Sans titre",
+        title: title || UNTITLED,
         profile: this.profile.slug === DEFAULT_PROFILE ? null : this.profile.slug,
         notebook: scope.kind === "notebook" ? scope.value : null,
         tags: scope.kind === "tag" ? [scope.value] : [],
@@ -504,9 +586,15 @@ class Store {
     const session = new NoteSession(note, null, this.hooks);
     this.sessions.set(session.id, session);
     session.fresh = !title;
-    session.touch();
-    void session.flush();
-    if (options.open ?? true) {
+    const open = options.open ?? true;
+    if (title || !open) {
+      session.touch();
+      void session.flush();
+    } else {
+      // Rien n'est écrit avant la première frappe : ouverte par erreur, elle ne laisse pas de trace.
+      this.hooks.changed(session);
+    }
+    if (open) {
       this.query = "";
       this.hits = null;
       this.select(session.id);
@@ -521,6 +609,12 @@ class Store {
     const list = this.visible ?? [];
     const position = list.findIndex((note) => note.id === id);
     const neighbour = list[position + 1] ?? list[position - 1];
+    if (this.sessions.get(id)?.blank) {
+      this.scrap(id);
+      if (this.selectedId === id) this.quit();
+      if (neighbour) this.select(neighbour.id);
+      return;
+    }
     this.bin([row]);
     if (this.selectedId === id) {
       this.selectedId = null;
@@ -534,7 +628,7 @@ class Store {
     }, "Suppression impossible");
     if (!done) return;
     this.refreshSoon();
-    this.say(`« ${row.title} » est dans la corbeille`, "info", {
+    this.say(`« ${nameOf(row)} » est dans la corbeille`, "info", {
       label: "Annuler",
       run: () => void this.restoreNotes([id], id),
     });
@@ -593,7 +687,7 @@ class Store {
   async restoreNotes(ids: string[], open?: string): Promise<void> {
     const wanted = new Set(ids);
     const slugs = this.trash.notes.flatMap(({ id, notebook }) => (wanted.has(id) && notebook) || []);
-    const [title] = this.trash.notes.flatMap((note) => (wanted.has(note.id) ? note.title : []));
+    const [title] = this.trash.notes.flatMap((note) => (wanted.has(note.id) ? nameOf(note) : []));
     const along = this.trash.notebooks.find(({ slug }) => slugs.includes(slug))?.title;
     this.unbin(wanted, new Set(slugs));
     const done = this.write(() => api.restoreNotes(ids), "Restauration impossible");
@@ -1063,7 +1157,7 @@ const COPY = / \(conflit (.+), \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\)$/;
 
 /** Le titre d'une copie de conflit, sans la mention ajoutée à sa création. */
 export function titleOf(copy: Note): string {
-  return copy.meta.title.replace(COPY, "") || "Sans titre";
+  return copy.meta.title.replace(COPY, "") || UNTITLED;
 }
 
 /** Le PC d'où vient une copie de conflit. */

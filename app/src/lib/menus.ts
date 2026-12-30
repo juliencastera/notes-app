@@ -41,6 +41,7 @@ import type { Action, NoteEditor, TableAction } from "./editor/types";
 import { hrefTo } from "./links";
 import type { Entry, Item } from "./menu.svelte";
 import { LOST, peersOf } from "./notebooks";
+import { nameOf } from "./names";
 import { store } from "./store.svelte";
 import { formatDue, REPEATS } from "./tokens";
 import type { TodoRow } from "./types";
@@ -90,7 +91,7 @@ export function noteMenu(id: string): Entry[] {
     ...when(editor && store.selectedId !== id && store.session, {
       label: "Citer dans la note ouverte",
       icon: Link2,
-      run: () => editor!.insertLink(note.title, hrefTo(id)),
+      run: () => editor!.insertLink(nameOf(note), hrefTo(id)),
     }),
     "line",
     { label: "Ranger dans un carnet", icon: Notebook, items: notebooks },
@@ -171,7 +172,7 @@ export function askErase(lines: Binned[]): void {
   const notebooks = lines.filter(({ whole }) => whole).length;
   const notes = lines.reduce((sum, line) => sum + line.notes.length, 0);
   const [only] = lines;
-  const name = only?.notebook?.title ?? only?.notes[0]?.title;
+  const name = only?.notebook?.title ?? (only?.notes[0] && nameOf(only.notes[0]));
   // Le carnet est revenu : ce n'est pas lui qui disparaît.
   const what = only?.notebook && !only.whole ? `${tally(0, notes)} de « ${name} »` : `« ${name} »`;
   ui.question = {

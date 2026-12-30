@@ -54,6 +54,11 @@ export class NoteSession {
     return this.version !== this.savedVersion;
   }
 
+  /** Jamais écrite, ni dans l'éditeur ni sur le disque. */
+  get blank(): boolean {
+    return this.base === null && this.version === 0;
+  }
+
   editMeta(change: Partial<Meta>): void {
     this.draft = { ...this.draft, meta: { ...this.draft.meta, ...change } };
     this.touch();

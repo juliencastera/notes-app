@@ -71,6 +71,13 @@
     if (!document.querySelector("dialog[open]")) (command.press ?? command.run)();
   }
 
+  /** Les boutons latéraux de la souris, comme dans un navigateur. */
+  function onmouseup(event: MouseEvent) {
+    if (event.button !== 3 && event.button !== 4) return;
+    event.preventDefault();
+    if (store.phase !== "welcome" && !document.querySelector("dialog[open]")) store.go(event.button === 3 ? -1 : 1);
+  }
+
   /** Celui du navigateur (« Actualiser », « Imprimer »…) n'a de sens que dans un champ ou sur un texte choisi. */
   function oncontextmenu(event: MouseEvent) {
     const field = (event.target as Element).closest("input, textarea, [contenteditable=true]");
@@ -79,7 +86,7 @@
 </script>
 
 <!-- Avant l'éditeur, dont certains raccourcis (Ctrl+E, Ctrl+Maj+B) ont un autre sens. -->
-<svelte:window onkeydowncapture={onkeydown} {oncontextmenu} />
+<svelte:window onkeydowncapture={onkeydown} {onmouseup} {oncontextmenu} />
 
 {#if store.phase === "welcome"}
   <Welcome />

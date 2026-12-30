@@ -66,6 +66,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+N | Nouvelle note |
 | Ctrl+K | Aller à une note ou une commande |
 | Ctrl+F | Rechercher dans la note ouverte, ou dans toutes depuis la liste |
+| Alt+← / Alt+→ | Revenir à la note d'avant, ou repartir (aussi avec les boutons latéraux de la souris) |
 | Ctrl+Maj+F | Rechercher dans toutes les notes |
 | Ctrl+1, Ctrl+2, Ctrl+3 | Notes, todos, corbeille |
 | Ctrl+E | Passer du texte au Markdown |

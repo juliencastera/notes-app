@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from "../lib/api";
+  import { nameOf, restOf } from "../lib/names";
   import { store } from "../lib/store.svelte";
   import type { NoteRow } from "../lib/types";
 
@@ -32,7 +33,7 @@
       {#each rows as note (note.id)}
         <li>
           <button onpointerenter={() => store.prefetch(note.id)} onclick={() => store.select(note.id)}>
-            <strong>{note.title}</strong><span>{note.excerpt}</span>
+            <strong>{nameOf(note)}</strong><span>{restOf(note)}</span>
           </button>
         </li>
       {/each}

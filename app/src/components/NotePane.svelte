@@ -1,7 +1,21 @@
+<script module lang="ts">
+  /** Où l'on en était dans chaque note, pour y revenir. */
+  interface Place {
+    serial: number;
+    mode: "rich" | "source";
+    body: string;
+    offset: number;
+    inner: number;
+    focused: boolean;
+    scroll: number;
+  }
+  const places = new Map<string, Place>();
+</script>
+
 <script lang="ts">
   import { Trash2, X } from "@lucide/svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import { attachImage, resolveImage } from "../lib/assets";
   import { carry } from "../lib/diff";
@@ -10,6 +24,7 @@
   import type { EditorEvents, Mention, NoteEditor } from "../lib/editor/types";
   import { noteIdOf } from "../lib/links";
   import { menu } from "../lib/menu.svelte";
+  import { nameOf, UNTITLED } from "../lib/names";
   import { editorMenu } from "../lib/menus";
   import type { NoteSession } from "../lib/session.svelte";
   import { store } from "../lib/store.svelte";
@@ -24,12 +39,12 @@
   let mention = $state.raw<Mention | null>(null);
   let mentions = $state<ReturnType<typeof Mentions>>();
   let title = $state<HTMLInputElement>();
-  /** Note dont on vient d'effacer tout le titre : le champ reste vide, prêt pour le suivant. */
-  let untitled = $state.raw<NoteSession | null>(null);
+  /** Ce qui est saisi dans le titre, tel quel : une note sans titre montre un champ vide. */
+  let typed = $state.raw<{ session: NoteSession; value: string } | null>(null);
   let newNotebook = $state(false);
   /** Position à retrouver en passant d'un mode à l'autre. */
-  let place: ReturnType<typeof remember> | null = null;
-  let mounted: { serial: number; mode: Mode; editor: NoteEditor } | null = null;
+  let place: Place | null = null;
+  let mounted: { session: NoteSession; serial: number; mode: Mode; editor: NoteEditor } | null = null;
 
   let scroller = $state<HTMLElement>();
 
@@ -42,8 +57,15 @@
   );
   /** Pendant le chargement, la liste connaît déjà le titre : seul le texte attend. */
   const row = $derived(store.notes?.find((note) => note.id === store.selectedId));
+  const heading = $derived(session?.draft.meta.title ?? row?.title ?? "");
   const status = $derived(
-    session && { saved: "Enregistré", dirty: "Modifié", saving: "Enregistrement…", error: "Non enregistré" }[session.status],
+    session && {
+      // Rien n'est écrit tant que la note est vierge.
+      saved: session.blank ? "" : "Enregistré",
+      dirty: "Modifié",
+      saving: "Enregistrement…",
+      error: "Non enregistré",
+    }[session.status],
   );
 
   const events: EditorEvents = {
@@ -71,8 +93,8 @@
     },
   };
 
-  function remember({ serial, mode, editor }: NonNullable<typeof mounted>) {
-    return {
+  function remember({ session, serial, mode, editor }: NonNullable<typeof mounted>): Place {
+    const place = {
       serial,
       mode,
       body: editor.body(),
@@ -81,6 +103,10 @@
       focused: editor.focused(),
       scroll: scroller?.scrollTop ?? 0,
     };
+    places.delete(session.id);
+    places.set(session.id, place);
+    if (places.size > 60) places.delete(places.keys().next().value!);
+    return place;
   }
 
   /** Monte l'éditeur d'une note. Il est recréé à chaque note : l'historique d'annulation ne passe pas de l'une à l'autre. */
@@ -99,7 +125,7 @@
     const current = editor;
     const pull = () => current.body();
     ui.editor = current;
-    const self = { serial, mode, editor: current };
+    const self = { session, serial, mode, editor: current };
     mounted = self;
     session.pull = pull;
     const leaving = () => (place = remember(self));
@@ -117,7 +143,19 @@
       current.reveal(place.offset);
     } else if (session.fresh) {
       session.fresh = false;
-      title?.select();
+      title?.focus();
+    } else {
+      const last = places.get(session.id);
+      if (last) current.place(carry(last.offset, last.body, body), last.mode === mode ? last.inner : 0, false);
+      const top = last?.mode === mode ? last.scroll : 0;
+      scroller?.scrollTo(0, top);
+      void tick().then(() => {
+        if (ui.editor !== current) return;
+        // La barre d'outils vient de prendre sa place : la page peut enfin descendre aussi bas qu'avant.
+        if (top) scroller?.scrollTo(0, top);
+        // Un lien ou « Revenir » a retiré l'éditeur qui avait le focus : l'écriture reprend ici.
+        if (last?.focused && document.activeElement === document.body) current.focus();
+      });
     }
     place = null;
 
@@ -181,16 +219,17 @@
           id="note-title"
           class="title"
           aria-label="Titre de la note"
-          placeholder={session ? "Sans titre" : ""}
+          placeholder={row ? nameOf(row) : UNTITLED}
           bind:this={title}
-          value={session && untitled === session ? "" : (session?.draft.meta.title ?? row?.title ?? "")}
+          value={typed && typed.session === session ? typed.value : heading === UNTITLED ? "" : heading}
           readonly={!session}
           oninput={(event) => {
             const { value } = event.currentTarget;
-            untitled = value ? null : session;
-            session?.editMeta({ title: value || "Sans titre" });
+            if (!session) return;
+            typed = { session, value };
+            session.editMeta({ title: value.trim() ? value : UNTITLED });
           }}
-          onblur={() => (untitled = null)}
+          onblur={() => (typed = null)}
           onkeydown={(event) => {
             if (event.key !== "Enter" && event.key !== "ArrowDown") return;
             event.preventDefault();

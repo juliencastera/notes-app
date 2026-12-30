@@ -4,6 +4,7 @@
   import type { Mention } from "../lib/editor/types";
   import { findNotes } from "../lib/find";
   import { hrefTo } from "../lib/links";
+  import { nameOf } from "../lib/names";
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
 
@@ -30,7 +31,7 @@
     const note = found[position];
     // La note citée peut ne pas exister encore : on la crée sans quitter celle qu'on écrit.
     const id = note?.id ?? store.create(query, { open: false });
-    ui.editor?.insertLink(note?.title ?? query, hrefTo(id));
+    ui.editor?.insertLink(note ? nameOf(note) : query, hrefTo(id));
     close();
   }
 
@@ -65,7 +66,7 @@
           choose(position);
         }}
       >
-        <NotebookText size={15} /><span>{note.title}</span>
+        <NotebookText size={15} /><span>{nameOf(note)}</span>
       </button>
     {/each}
     {#if query}

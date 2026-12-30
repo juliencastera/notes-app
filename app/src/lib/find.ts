@@ -1,3 +1,4 @@
+import { nameOf } from "./names";
 import { fold } from "./store.svelte";
 import type { NoteRow } from "./types";
 
@@ -9,7 +10,7 @@ export function findNotes(notes: NoteRow[], query: string, limit: number): NoteR
   const found: NoteRow[] = [];
   const later: NoteRow[] = [];
   for (const note of notes) {
-    const title = fold(note.title);
+    const title = fold(nameOf(note));
     if (title.startsWith(text)) found.push(note);
     else if (words.every((word) => title.includes(word))) later.push(note);
     if (found.length >= limit) break;

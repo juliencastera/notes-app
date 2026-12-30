@@ -6,6 +6,7 @@
   import { shortDate } from "../lib/dates";
   import { menu } from "../lib/menu.svelte";
   import { askErase, restore, trashMenu } from "../lib/menus";
+  import { nameOf, restOf } from "../lib/names";
   import { store } from "../lib/store.svelte";
   import { alone, type Binned, daysLeft, tally } from "../lib/trash";
   import type { NoteRow } from "../lib/types";
@@ -23,7 +24,7 @@
 
   const previewed = $derived(store.bins.flatMap(({ notes }) => notes).find(({ id }) => id === store.previewing));
 
-  const titleOf = ({ notebook, notes }: Binned) => notebook?.title ?? notes[0]!.title;
+  const titleOf = ({ notebook, notes }: Binned) => notebook?.title ?? nameOf(notes[0]!);
 
   function left(at: string): string {
     const days = daysLeft(at, store.trash.days);
@@ -173,8 +174,8 @@
   <div
     class={["line", "note", { current: store.previewing === note.id }]}
     role="group"
-    aria-label={note.title}
-    oncontextmenu={(event) => menu.show(event, note.title, () => trashMenu(alone(note)))}
+    aria-label={nameOf(note)}
+    oncontextmenu={(event) => menu.show(event, nameOf(note), () => trashMenu(alone(note)))}
   >
     <FileText size={16} />
     <button
@@ -183,7 +184,7 @@
       aria-current={store.previewing === note.id ? "true" : undefined}
       onclick={(event) => show(note, event.detail === 0)}
     >
-      <b>{note.title}</b><small>{note.excerpt}</small>
+      <b>{nameOf(note)}</b><small>{restOf(note)}</small>
     </button>
     {#if showTime}{@render time(note.deleted!)}{/if}
     {@render actions(alone(note))}

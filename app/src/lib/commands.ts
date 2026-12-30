@@ -10,6 +10,8 @@ export interface Command {
   /** Touche physique attendue avec Ctrl. */
   key?: string;
   shift?: boolean;
+  /** Avec Alt au lieu de Ctrl. */
+  alt?: boolean;
   run: () => void;
   /** Ce que fait le raccourci, quand cela dépend de l'endroit où l'on est. */
   press?: () => void;
@@ -46,6 +48,8 @@ export const commands: Command[] = [
   { label: "Rechercher dans les notes", keys: "Ctrl+Maj+F", key: "f", shift: true, run: focusSearch },
   { label: "Rechercher dans la note ouverte", keys: "Ctrl+F", key: "f", run: findHere, press: findAround },
   { label: "Aller à une note ou une commande", keys: "Ctrl+K", key: "k", run: () => (ui.palette = "open") },
+  { label: "Revenir à la note d'avant", keys: "Alt+←", key: "arrowleft", alt: true, run: () => store.go(-1) },
+  { label: "Repartir vers la note d'après", keys: "Alt+→", key: "arrowright", alt: true, run: () => store.go(1) },
   { label: "Voir les notes", keys: "Ctrl+1", key: "1", run: () => (store.view = "notes") },
   { label: "Voir les todos", keys: "Ctrl+2", key: "2", run: () => (store.view = "todos") },
   { label: "Voir la corbeille", keys: "Ctrl+3", key: "3", run: () => (store.view = "trash") },
@@ -115,6 +119,9 @@ export function profileCommands(): Command[] {
 }
 
 export function matches(event: KeyboardEvent, command: Command): boolean {
+  if (command.alt) {
+    return event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === command.key;
+  }
   if (!command.key || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
   // Sur un clavier AZERTY, « 1 » s'obtient avec Maj : on compare alors la touche physique.
   if (/\d/.test(command.key)) return event.code === `Digit${command.key}`;

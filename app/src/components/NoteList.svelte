@@ -4,6 +4,7 @@
   import { shortDate } from "../lib/dates";
   import { menu } from "../lib/menu.svelte";
   import { listMenu, noteMenu } from "../lib/menus";
+  import { nameOf, restOf } from "../lib/names";
   import { matcher, pieces } from "../lib/passages";
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
@@ -204,11 +205,11 @@
             onpointerenter={() => store.prefetch(note.id)}
             onclick={() => open(note.id)}
           >
-            <strong>{@render marked(pieces(note.title, match))}</strong>
+            <strong>{@render marked(pieces(nameOf(note), match))}</strong>
             <p>
               <!-- Sans marque : la note répond par son titre, un tag ou l'adresse d'un lien. -->
               {#if snippet?.includes("\u0001")}{@render marked(parts(snippet))}
-              {:else}{@render marked(pieces(note.excerpt || "Note vide", match))}{/if}
+              {:else}{@render marked(pieces(restOf(note) || (note.excerpt ? "" : "Note vide"), match))}{/if}
             </p>
             <small>
               <time datetime={note.updated}>{shortDate(note.updated)}</time>

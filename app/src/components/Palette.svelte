@@ -2,6 +2,7 @@
   import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
   import { hrefTo } from "../lib/links";
+  import { nameOf } from "../lib/names";
   import { fold, store } from "../lib/store.svelte";
   import type { NoteRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
@@ -18,9 +19,9 @@
     const text = fold(query.trim());
     const fromNote = (note: NoteRow): Item => ({
       key: note.id,
-      label: note.title,
+      label: nameOf(note),
       hint: store.notebooks.find(({ slug }) => slug === note.notebook)?.title ?? "",
-      run: () => (linking ? ui.editor?.insertLink(note.title, hrefTo(note.id)) : store.select(note.id)),
+      run: () => (linking ? ui.editor?.insertLink(nameOf(note), hrefTo(note.id)) : store.select(note.id)),
     });
     const fromCommand = (command: Command): Item => ({
       key: command.label,

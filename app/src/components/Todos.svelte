@@ -24,6 +24,7 @@
 
   import { menu } from "../lib/menu.svelte";
   import { todoMenu } from "../lib/menus";
+  import { nameOf } from "../lib/names";
   import { store } from "../lib/store.svelte";
   import { byDone, byDue, dayFrom, doneToday, type Group, LATE } from "../lib/todos";
   import { formatDue, tokenLabel } from "../lib/tokens";
@@ -43,6 +44,10 @@
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const keyOf = (todo: TodoRow) => `${todo.note_id}:${todo.line}`;
+
+  /** Le nom des notes, pour celles qui n'ont pas de titre. */
+  const names = $derived(new Map((store.notes ?? []).map((note) => [note.id, nameOf(note)])));
+  const noteName = (todo: TodoRow) => names.get(todo.note_id) ?? todo.note_title;
 
   const noteTags = $derived(new Map((store.notes ?? []).map((note) => [note.id, note.tags])));
   const tags = $derived(
@@ -159,7 +164,7 @@
         >
           <span class="text">{todo.text || "Todo sans texte"}</span>
           {#each todo.tags as name (name)}<span class="tag">#{name}</span>{/each}
-          <span class="note">{todo.note_title}</span>
+          <span class="note">{noteName(todo)}</span>
         </button>
         {#if todo.priority}<span class="priority" title="Priorité {todo.priority}">P{todo.priority}</span>{/if}
         {#if todo.every}

@@ -62,6 +62,7 @@ test("le temps qui reste", () => {
 });
 
 const disk = { notes: [] as NoteRow[], notebooks: [] as Notebook[], days: 30, broken: false };
+const saved: string[] = [];
 const live = ({ deleted }: { deleted?: string | null }) => !deleted;
 const gone = ({ deleted }: { deleted?: string | null }) => !!deleted;
 const change = (ids: string[], edit: Partial<NoteRow>) => {
@@ -89,7 +90,10 @@ vi.mock("../src/lib/api", () => ({
       const { excerpt: _, profile: __, ...meta } = disk.notes.find((note) => note.id === id)!;
       return { meta: { ...meta, created: meta.updated } as Meta, body: id };
     },
-    saveNote: async (_: Note | null, note: Note) => ({ note, conflict: false }),
+    saveNote: async (_: Note | null, note: Note) => {
+      saved.push(note.meta.id);
+      return { note, conflict: false };
+    },
     trashNote: async (id: string) => (await slow(), change([id], { deleted: T0 })),
     restoreNotes: async (ids: string[]) => {
       await slow();
@@ -134,6 +138,7 @@ async function opened() {
 
 beforeEach(() => {
   localStorage.clear();
+  saved.length = 0;
   Object.assign(disk, {
     notes: [row("a", "travaux"), row("b", "travaux"), row("c")],
     notebooks: [book("travaux")],
@@ -222,6 +227,64 @@ test("lire une note de la corbeille, et passer à la suivante", async () => {
   expect(store.toasts.at(-1)!.text).toContain("n'est plus dans la corbeille");
   await store.erase(store.bins);
   expect(store.previewing).toBeNull();
+});
+
+test("une note jamais écrite ne laisse pas de trace", async () => {
+  const { store, both } = await opened();
+  const id = store.create();
+  await both(() => expect([store.selectedId, ids(store.notes)]).toEqual([id, ["a", "b", "c", id].sort().join(" ")]));
+  expect(saved).toHaveLength(0);
+  const other = store.create();
+  await both(() => expect(store.notes!.map((note) => note.id)).not.toContain(id));
+  // Supprimée avant d'être écrite : rien à mettre à la corbeille.
+  await store.remove(other);
+  await both(() => expect([ids(store.notes), store.bins.length]).toEqual(["a b c", 0]));
+  const kept = store.create();
+  store.session!.editMeta({ title: "J" });
+  store.select("a");
+  await vi.waitFor(() => expect(saved).toEqual([kept]));
+});
+
+test("revenir aux notes d'avant, sans celles qui ont disparu", async () => {
+  const { store } = await opened();
+  const visit = (id: string) => {
+    vi.spyOn(Date, "now").mockReturnValue((clock += 1000));
+    store.select(id);
+  };
+  let clock = Date.now() + 10_000;
+  for (const id of ["a", "b", "c", "a"]) visit(id);
+  store.go(-1);
+  store.go(-1);
+  expect(store.selectedId).toBe("b");
+  store.go(1);
+  expect(store.selectedId).toBe("c");
+  await store.remove("b");
+  store.select("c");
+  store.go(-1);
+  expect(store.selectedId).toBe("a");
+  // Une note hors du carnet affiché : la liste s'élargit pour la montrer.
+  store.show({ kind: "notebook", value: "travaux" });
+  visit("c");
+  store.show({ kind: "notebook", value: "travaux" });
+  expect(store.selectedId).toBe("a");
+  store.go(-1);
+  expect([store.selectedId, store.scope.kind]).toEqual(["c", "all"]);
+  store.view = "todos";
+  store.go(-1);
+  expect([store.selectedId, store.view]).toEqual(["c", "notes"]);
+  vi.restoreAllMocks();
+});
+
+test("ouvrir un carnet montre sa note, ou rien s'il est vide", async () => {
+  disk.notebooks = [book("travaux"), book("vide")];
+  const { store, both } = await opened();
+  store.show({ kind: "notebook", value: "travaux" });
+  expect(store.selectedId).toBe("b");
+  store.select("a");
+  store.show({ kind: "notebook", value: "vide" });
+  await both(() => expect([store.selectedId, store.session]).toEqual([null, null]));
+  store.show({ kind: "notebook", value: "travaux" });
+  expect(store.selectedId).toBe("a");
 });
 
 test("un carnet sans ses notes, et retour", async () => {

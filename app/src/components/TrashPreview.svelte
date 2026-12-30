@@ -7,6 +7,7 @@
   import { showNote } from "../lib/editor/preview";
   import { noteIdOf } from "../lib/links";
   import { askErase, restore } from "../lib/menus";
+  import { nameOf } from "../lib/names";
   import { store } from "../lib/store.svelte";
   import { alone, daysLeft } from "../lib/trash";
   import type { Note, NoteRow } from "../lib/types";
@@ -72,12 +73,12 @@
   }
 </script>
 
-<section aria-label="Aperçu de {row.title}">
+<section aria-label="Aperçu de {nameOf(row)}">
   <header>
     <button class="button icon back" title="Revenir à la corbeille (Échap)" aria-label="Revenir à la corbeille" onclick={close}>
       <ArrowLeft size={16} />
     </button>
-    <h2>{row.title}</h2>
+    <h2>{nameOf(row)}</h2>
     <button class="button icon" title="Note précédente (Alt+↑)" aria-label="Note précédente" disabled={at <= 0} onclick={() => move(-1)}>
       <ChevronUp size={16} />
     </button>
