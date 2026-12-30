@@ -3,6 +3,7 @@
 ```
 .gitattributes                    fins de ligne LF partout, pièces jointes intactes
 meta/vault.yml                    marqueur du coffre et version du format
+meta/trash.yml                    durée de garde de la corbeille
 meta/conflicts/                   versions locales mises de côté (carnets, configuration)
 profiles/<slug>.yml               un profil : `title` et `color`
 notebooks/<slug>.yml              un carnet = un fichier ; le renommer ne change que `title`
@@ -27,6 +28,7 @@ Exemple complet, vérifié par les tests : [exemple-note.md](exemple-note.md).
 | `profile` | non | slug d'un fichier de `profiles/` ; absent : `perso` |
 | `tags` | non | liste |
 | `conflict_of` | non | sur une copie de conflit : `id` de l'original |
+| `deleted` | non | UTC, RFC 3339 : dans la corbeille depuis cette date |
 | `source_url` | non | page d'origine d'une note importée de Joplin |
 
 Les clés inconnues sont conservées. Une valeur numérique doit être citée (`title: "2027"`).
@@ -51,6 +53,19 @@ carnet du même nom. Couleurs : `teal`, `violet`, `green`, `blue`, `pink`.
 | `color` | non | teinte de l'icône, parmi celles des profils |
 | `pinned` | non | `true` : en tête de la liste |
 | `order` | non | rang dans le profil, `0` d'office ; à rang égal, ordre alphabétique |
+| `deleted` | non | UTC, RFC 3339 : dans la corbeille depuis cette date |
+
+## Corbeille
+
+Supprimer une note ou un carnet ajoute `deleted` à son fichier, qui ne bouge pas : la suppression et la restauration se
+synchronisent comme toute autre modification. Une note marquée n'est plus trouvée par la recherche, ses todos ne sont
+plus listés et ses rappels ne partent plus.
+
+Les notes supprimées avec leur carnet gardent leur clé `notebook`. Restaurer l'une d'elles ramène le carnet.
+
+`meta/trash.yml` contient `days`, le nombre de jours de garde, pour tous les PC : `30` si le fichier manque, `0` pour ne
+jamais faire le ménage. Le ménage efface les fichiers trop anciens juste après une synchro réussie, puis envoie le
+résultat ; l'historique Git les garde. Les pièces jointes ne sont pas effacées.
 
 ## Todos
 
@@ -82,7 +97,10 @@ Une échéance sans heure compte comme 9 h pour les rappels. Un jeton mal écrit
 | Notes différentes | réunies par Git |
 | Même note, passages ou champs différents | fusionnés ; tags ajoutés et retirés des deux côtés |
 | Même note, même passage | la version distante garde sa place, la locale devient une nouvelle note `conflict_of` |
-| Modifiée d'un côté, supprimée de l'autre | la modification l'emporte |
+| Modifiée d'un côté, mise à la corbeille de l'autre | dans la corbeille, avec la modification |
+| Restaurée ou modifiée d'un côté, effacée pour de bon de l'autre | elle reste |
+| Note rangée dans un carnet pendant qu'il est supprimé ailleurs | le carnet revient |
+| Durée de garde réglée des deux côtés | la distante l'emporte |
 | Même carnet, champs différents | fusionnés ; même champ autre que le nom : le distant l'emporte |
 | Même carnet renommé des deux côtés | distant conservé, version locale dans `meta/conflicts/` |
 

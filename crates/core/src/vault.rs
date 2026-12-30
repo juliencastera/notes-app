@@ -37,6 +37,8 @@ pub struct Notebook {
     pub pinned: bool,
     /// Rang dans son profil, du plus petit au plus grand. Tous à 0 : par ordre alphabétique.
     pub order: i64,
+    /// Dans la corbeille depuis cette date.
+    pub deleted: Option<DateTime<Utc>>,
 }
 
 /// Ce qu'on change à un carnet sans le renommer.
@@ -199,8 +201,11 @@ impl Vault {
 
     fn notebook(&self, title: &str, profile: &str, same: impl Fn(&str) -> bool) -> Result<String> {
         let _guard = self.write_lock()?;
-        let notebooks = self.notebooks()?;
-        let mut mine = notebooks.iter().filter(|notebook| notebook.profile == profile);
+        // Les noms de fichier de la corbeille restent pris, ses carnets ne servent plus.
+        let notebooks = self.every_notebook()?;
+        let mut mine = notebooks
+            .iter()
+            .filter(|notebook| notebook.profile == profile && notebook.deleted.is_none());
         if let Some(notebook) = mine.find(|notebook| same(&notebook.title)) {
             return Ok(notebook.slug.clone());
         }
@@ -215,11 +220,12 @@ impl Vault {
             color: None,
             pinned: false,
             order: last.map_or(0, |last| last + ORDER_STEP),
+            deleted: None,
         })?;
         Ok(slug)
     }
 
-    fn write_notebook(&self, notebook: &Notebook) -> Result<()> {
+    pub(crate) fn write_notebook(&self, notebook: &Notebook) -> Result<()> {
         let slug = &notebook.slug;
         // Il sert à construire un chemin.
         ensure!(slugify(slug) == *slug, "carnet inconnu : {slug}");
@@ -239,13 +245,16 @@ impl Vault {
         if notebook.order != 0 {
             card.insert("order", notebook.order.into());
         }
+        if let Some(deleted) = notebook.deleted {
+            card.insert("deleted", serde_yaml_ng::to_value(deleted)?);
+        }
         self.write_atomic(
             &format!("notebooks/{slug}.yml"),
             serde_yaml_ng::to_string(&card)?.as_bytes(),
         )
     }
 
-    fn known_notebook(&self, slug: &str) -> Result<Notebook> {
+    pub(crate) fn known_notebook(&self, slug: &str) -> Result<Notebook> {
         let mut notebooks = self.notebooks()?.into_iter();
         notebooks
             .find(|notebook| notebook.slug == slug)
@@ -290,40 +299,25 @@ impl Vault {
         changed.values().try_for_each(|notebook| self.write_notebook(notebook))
     }
 
-    /// Retire un carnet et en sort `notes`, qui restent dans le profil. Rend sa fiche, pour pouvoir annuler.
-    pub fn remove_notebook(&self, slug: &str, notes: &[String]) -> Result<Notebook> {
-        let _guard = self.write_lock()?;
-        let notebook = self.known_notebook(slug)?;
-        self.move_notes(notes, Some(slug), None)?;
-        fs::remove_file(self.root.join(format!("notebooks/{slug}.yml")))?;
-        Ok(notebook)
-    }
-
-    /// Annule [`Vault::remove_notebook`]. Une note rangée ailleurs depuis y reste.
-    pub fn restore_notebook(&self, notebook: &Notebook, notes: &[String]) -> Result<()> {
-        let _guard = self.write_lock()?;
-        self.write_notebook(notebook)?;
-        self.move_notes(notes, None, Some(&notebook.slug))
-    }
-
-    /// À n'appeler que verrou d'écriture tenu. Une note supprimée entre-temps est ignorée.
-    fn move_notes(&self, notes: &[String], from: Option<&str>, to: Option<&str>) -> Result<()> {
-        for id in notes {
-            if !self.root.join(Self::note_path(id)?).exists() {
-                continue;
-            }
-            let mut note = self.load(id)?;
-            if note.meta.notebook.as_deref() == from {
-                note.meta.notebook = to.map(str::to_owned);
-                note.meta.updated = now();
-                self.write_note(&note)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Dans l'ordre d'affichage : les épinglés, puis les autres.
+    /// Hors corbeille, dans l'ordre d'affichage : les épinglés, puis les autres.
     pub fn notebooks(&self) -> Result<Vec<Notebook>> {
+        let mut notebooks = self.every_notebook()?;
+        notebooks.retain(|notebook| notebook.deleted.is_none());
+        Ok(notebooks)
+    }
+
+    pub fn trashed_notebooks(&self) -> Result<Vec<Notebook>> {
+        let mut notebooks = self.every_notebook()?;
+        notebooks.retain(|notebook| notebook.deleted.is_some());
+        Ok(notebooks)
+    }
+
+    /// À n'appeler que verrou d'écriture tenu.
+    pub(crate) fn remove_card(&self, slug: &str) -> Result<()> {
+        Ok(fs::remove_file(self.root.join(format!("notebooks/{slug}.yml")))?)
+    }
+
+    pub(crate) fn every_notebook(&self) -> Result<Vec<Notebook>> {
         #[derive(Default, Deserialize)]
         struct Card {
             title: Option<String>,
@@ -334,6 +328,7 @@ impl Vault {
             pinned: bool,
             #[serde(default)]
             order: i64,
+            deleted: Option<DateTime<Utc>>,
         }
         let cards = self.cards::<Card>("notebooks")?;
         let mut notebooks: Vec<_> = cards
@@ -345,6 +340,7 @@ impl Vault {
                 color: card.color,
                 pinned: card.pinned,
                 order: card.order,
+                deleted: card.deleted,
                 slug,
             })
             .collect();
@@ -415,8 +411,12 @@ impl Vault {
             self.cards::<Value>("profiles")?.contains_key(slug),
             "profil inconnu : {slug}"
         );
-        for notebook in self.notebooks()?.iter().filter(|notebook| notebook.profile == slug) {
-            fs::remove_file(self.root.join(format!("notebooks/{}.yml", notebook.slug)))?;
+        for notebook in self
+            .every_notebook()?
+            .iter()
+            .filter(|notebook| notebook.profile == slug)
+        {
+            self.remove_card(&notebook.slug)?;
         }
         fs::remove_file(self.root.join(format!("profiles/{slug}.yml")))?;
         Ok(())
@@ -586,8 +586,8 @@ mod tests {
             .edit_notebooks(&[edit("maison", Icon(None)), edit("maison", Color(None))])
             .unwrap();
         assert_eq!(card("maison"), "title: Chez moi\n");
-        let voyages = vault.remove_notebook("voyages", &[]).unwrap();
-        vault.restore_notebook(&voyages, &[]).unwrap();
+        vault.trash_notebook("voyages", &[], true).unwrap();
+        vault.restore_notebook("voyages", &[]).unwrap();
         assert_eq!(vault.notebooks().unwrap()[0].icon.as_deref(), Some("✈️"));
 
         assert!(

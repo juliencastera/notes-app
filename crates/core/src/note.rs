@@ -25,6 +25,9 @@ pub struct Meta {
     /// Présent uniquement sur une copie de conflit : identifiant de la note d'origine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conflict_of: Option<String>,
+    /// Dans la corbeille depuis cette date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted: Option<DateTime<Utc>>,
     /// Clés inconnues, réécrites telles quelles : une vieille version de l'app n'efface pas les champs d'une récente.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -54,6 +57,7 @@ impl Note {
                 created: now,
                 updated: now,
                 conflict_of: None,
+                deleted: None,
                 extra: BTreeMap::new(),
             },
             body: format!("\n{}\n", body.trim_end()),
@@ -175,6 +179,7 @@ pub fn merge(
             created: o.created.min(t.created),
             updated: o.updated.max(t.updated),
             conflict_of,
+            deleted: merge_deleted(b.map(|m| m.deleted), o.deleted, t.deleted),
             extra,
         },
         body,
@@ -189,6 +194,15 @@ fn pick<T: PartialEq + Clone>(base: Option<&T>, ours: &T, theirs: &T) -> Option<
     } else {
         None
     }
+}
+
+/// Jamais de conflit : supprimée des deux côtés, la dernière date compte ; supprimée ici et restaurée là, elle reste.
+fn merge_deleted(
+    base: Option<Option<DateTime<Utc>>>,
+    ours: Option<DateTime<Utc>>,
+    theirs: Option<DateTime<Utc>>,
+) -> Option<DateTime<Utc>> {
+    pick(base.as_ref(), &ours, &theirs).unwrap_or_else(|| ours.zip(theirs).map(|(ours, theirs)| ours.max(theirs)))
 }
 
 /// Un tag ajouté d'un côté reste, un tag retiré d'un côté part : jamais de conflit sur les tags.

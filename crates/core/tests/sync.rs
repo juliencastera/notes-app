@@ -249,3 +249,69 @@ fn verrou_git_abandonne_leve_mais_pas_un_verrou_recent() {
     drop(file);
     assert!(sync(&lab.a).unwrap().sent);
 }
+
+#[test]
+fn la_corbeille_se_synchronise() {
+    let lab = lab();
+    let slug = lab.a.ensure_notebook("Travaux", "perso").unwrap();
+    let mut note = Note::new("Devis", "un\n\ndeux");
+    note.meta.notebook = Some(slug.clone());
+    lab.a.save(&note).unwrap();
+    converge(&lab);
+    let ids = [note.meta.id.clone()];
+    let deleted = |vault: &Vault| vault.load(&ids[0]).unwrap().meta.deleted.is_some();
+
+    // Supprimée d'un côté, modifiée de l'autre : dans la corbeille, avec la modification.
+    lab.a.trash_notebook(&slug, &ids, false).unwrap();
+    replace(&lab.b, &ids[0], "deux", "DEUX");
+    converge(&lab);
+    assert!(deleted(&lab.a) && deleted(&lab.b));
+    assert!(lab.a.load(&ids[0]).unwrap().body.contains("DEUX"));
+    assert!(lab.b.notebooks().unwrap().is_empty());
+
+    // Restaurée d'un côté, effacée de l'autre : elle reste.
+    lab.a.erase(&ids, &[]).unwrap();
+    lab.b.restore_notes(&ids).unwrap();
+    converge(&lab);
+    assert!(!deleted(&lab.a) && !deleted(&lab.b));
+    assert_eq!(lab.a.notebooks().unwrap()[0].title, "Travaux");
+
+    // Supprimée des deux côtés : pas de conflit. Une note rangée ici pendant ce temps ramène le carnet.
+    lab.a.trash_notebook(&slug, &ids, false).unwrap();
+    lab.b.trash_note(&ids[0]).unwrap();
+    let mut late = Note::new("Arrivée après", "");
+    late.meta.notebook = Some(slug);
+    lab.b.save(&late).unwrap();
+    converge(&lab);
+    assert!(deleted(&lab.a) && deleted(&lab.b));
+    assert_eq!(all_notes(&lab.a)[0].meta.title, "Arrivée après");
+    assert_eq!(lab.a.notebooks().unwrap().len(), 1);
+    assert_eq!(lab.b.notebooks().unwrap().len(), 1);
+}
+
+#[test]
+fn le_menage_passe_apres_les_nouvelles_des_autres() {
+    let lab = lab();
+    let id = shared_note(&lab, "x");
+    let old = |note: &mut Note| {
+        note.meta.deleted = Some("2020-01-01T00:00:00Z".parse().unwrap());
+        Ok(())
+    };
+    lab.a.set_trash_days(0).unwrap();
+    lab.a.update(&id, old).unwrap();
+    sync(&lab.a).unwrap();
+    // Sur B, le réglage d'office l'aurait effacée : celui d'A arrive avec elle.
+    sync(&lab.b).unwrap();
+    assert!(lab.b.load(&id).is_ok());
+
+    // Réglé des deux côtés : le distant l'emporte, rien n'est mis de côté.
+    lab.a.set_trash_days(90).unwrap();
+    lab.b.set_trash_days(7).unwrap();
+    let first = sync(&lab.a).unwrap();
+    assert!(first.received && first.sent);
+    assert!(lab.a.load(&id).is_err());
+    assert!(sync(&lab.b).unwrap().set_aside.is_empty());
+    assert_eq!(lab.b.trash_days().unwrap(), 90);
+    assert!(lab.b.load(&id).is_err());
+    converge(&lab);
+}

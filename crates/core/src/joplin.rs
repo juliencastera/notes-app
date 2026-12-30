@@ -216,6 +216,7 @@ impl Joplin {
                     created: date(item.created),
                     updated: date(item.updated),
                     conflict_of: None,
+                    deleted: None,
                     extra,
                 },
                 body,

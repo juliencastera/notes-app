@@ -10,6 +10,7 @@ pub mod mirror;
 pub mod note;
 pub mod sync;
 pub mod todo;
+mod trash;
 pub mod vault;
 
 pub use edit::{Saved, TodoEdit};

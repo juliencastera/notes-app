@@ -12,14 +12,15 @@ use crate::vault::DEFAULT_PROFILE;
 use crate::{Note, Vault, todo};
 
 /// À incrémenter à chaque changement de schéma ou d'extraction : l'index est alors reconstruit.
-const VERSION: i64 = 5;
+const VERSION: i64 = 6;
 
-const NOTE: &str = "n.id, n.title, n.profile, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt";
+const NOTE: &str = "n.id, n.title, n.profile, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt, n.deleted";
 
 const SCHEMA: &str = "
 CREATE TABLE notes (
     num INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, mtime INTEGER NOT NULL, size INTEGER NOT NULL, title TEXT NOT NULL,
-    profile TEXT NOT NULL, notebook TEXT, tags TEXT NOT NULL, updated TEXT NOT NULL, conflict_of TEXT, excerpt TEXT NOT NULL
+    profile TEXT NOT NULL, notebook TEXT, tags TEXT NOT NULL, updated TEXT NOT NULL, conflict_of TEXT, excerpt TEXT NOT NULL,
+    deleted TEXT
 );
 CREATE TABLE todos (
     note_id TEXT NOT NULL, line INTEGER NOT NULL, done INTEGER NOT NULL, text TEXT NOT NULL, priority INTEGER,
@@ -45,6 +46,8 @@ pub struct NoteRow {
     pub conflict_of: Option<String>,
     pub tags: Vec<String>,
     pub excerpt: String,
+    /// Dans la corbeille depuis cette date.
+    pub deleted: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -157,12 +160,21 @@ impl Index {
         self.query_notes(
             &format!(
                 "SELECT {NOTE} FROM notes n
-             WHERE (?1 IS NULL OR notebook = ?1)
+             WHERE deleted IS NULL
+               AND (?1 IS NULL OR notebook = ?1)
                AND (?2 IS NULL OR EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?2))
                AND (?3 IS NULL OR profile = ?3)
              ORDER BY updated DESC, id DESC"
             ),
             params![notebook, tag, profile],
+        )
+    }
+
+    /// Ce qui est dans la corbeille, le dernier supprimé d'abord.
+    pub fn trash(&self) -> Result<Vec<NoteRow>> {
+        self.query_notes(
+            &format!("SELECT {NOTE} FROM notes n WHERE deleted IS NOT NULL ORDER BY deleted DESC, id DESC"),
+            [],
         )
     }
 
@@ -251,7 +263,7 @@ impl Index {
         let mut found = self.query_notes(
             &format!(
                 "SELECT {NOTE} FROM notes n
-             WHERE (length(?1) >= 4 AND substr(id, -length(?1)) = upper(?1)) OR title = ?1"
+             WHERE deleted IS NULL AND ((length(?1) >= 4 AND substr(id, -length(?1)) = upper(?1)) OR title = ?1)"
             ),
             params![needle],
         )?;
@@ -276,6 +288,7 @@ impl Index {
                 conflict_of: row.get(5)?,
                 tags: json_list(row, 6)?,
                 excerpt: row.get(7)?,
+                deleted: row.get(8)?,
             })
         };
         let mut statement = self.db.prepare(sql)?;
@@ -322,9 +335,10 @@ fn remove(tx: &Transaction<'_>, id: &str) -> Result<()> {
 
 fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Result<()> {
     let meta = &note.meta;
+    let date = |at: chrono::DateTime<chrono::Utc>| at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     tx.execute(
-        "INSERT INTO notes (id, mtime, size, title, notebook, tags, updated, conflict_of, excerpt, profile)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        "INSERT INTO notes (id, mtime, size, title, notebook, tags, updated, conflict_of, excerpt, profile, deleted)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             meta.id,
             mtime,
@@ -332,12 +346,17 @@ fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Resul
             meta.title,
             meta.notebook,
             serde_json::to_string(&meta.tags)?,
-            meta.updated.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            date(meta.updated),
             meta.conflict_of,
             note.excerpt(),
             meta.profile.as_deref().unwrap_or(DEFAULT_PROFILE),
+            meta.deleted.map(date),
         ],
     )?;
+    // Dans la corbeille, elle n'est plus ni trouvée, ni citée, et ses todos ne rappellent plus rien.
+    if meta.deleted.is_some() {
+        return Ok(());
+    }
     tx.execute(
         "INSERT INTO fts (rowid, title, body, tags) VALUES (last_insert_rowid(), ?1, ?2, ?3)",
         params![meta.title, note.body, meta.tags.join(" ")],

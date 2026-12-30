@@ -17,6 +17,7 @@ use ulid::Ulid;
 use crate::edit::conflict_copy;
 use crate::git::{raced, stderr};
 use crate::note::{self, Note};
+use crate::trash;
 use crate::vault::{Vault, hostname};
 
 const MAX_ROUNDS: u32 = 8;
@@ -26,6 +27,7 @@ const STALLED: [&str; 4] = ["-c", "http.lowSpeedLimit=100", "-c", "http.lowSpeed
 
 #[derive(Debug, Default, Serialize)]
 pub struct SyncReport {
+    /// Des fichiers ont changé sur ce PC : reçus, ou retirés de la corbeille par le ménage.
     pub received: bool,
     pub sent: bool,
     /// Notes modifiées des deux côtés et réunies sans perte.
@@ -65,23 +67,33 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
         Err(TryLockError::Error(error)) => return Err(error.into()),
     }
 
-    let git = vault.git();
     drop_stale_lock(vault)?;
     let mut report = SyncReport::default();
+    exchange(vault, env, &mut report)?;
+    // Le ménage de la corbeille part dans la foulée.
+    if vault.tidy()? {
+        exchange(vault, env, &mut report)?;
+        report.received = true;
+    }
+    Ok(report)
+}
+
+fn exchange(vault: &Vault, env: &[(&str, &str)], report: &mut SyncReport) -> Result<()> {
+    let git = vault.git();
     let message = format!("notes: {}", hostname());
 
     {
         let _write = vault.write_lock()?;
         // Reste d'une synchro interrompue en pleine fusion : on la termine avant tout.
         if vault.root().join(".git/MERGE_HEAD").exists() {
-            finish_merge(vault, &mut report)?;
+            finish_merge(vault, report)?;
         }
         vault.commit_all(&message)?;
     }
 
     if !git.ok(["remote", "get-url", "origin"])? {
         report.local_only = true;
-        return Ok(report);
+        return Ok(());
     }
     let branch = git.text(["symbolic-ref", "--short", "HEAD"])?;
     let upstream = format!("refs/remotes/origin/{branch}");
@@ -100,11 +112,11 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
             if count(vault, &format!("HEAD..{upstream}"))? > 0 {
                 let _write = vault.write_lock()?;
                 vault.commit_all(&message)?; // ce qui a été écrit pendant le fetch
-                merge(vault, &upstream, &mut report)?;
+                merge(vault, &upstream, report)?;
                 report.received = true;
             }
             if count(vault, &format!("{upstream}..HEAD"))? == 0 {
-                return Ok(report);
+                return Ok(());
             }
         }
 
@@ -114,7 +126,7 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
         let push = git.output_with(args, env)?;
         if push.status.success() {
             report.sent = true;
-            return Ok(report);
+            return Ok(());
         }
         // Toute autre erreur est définitive.
         let error = stderr(&push);
@@ -216,6 +228,9 @@ fn resolve(vault: &Vault, path: &str, has_base: bool, report: &mut SyncReport) -
         {
             return vault.write_atomic(path, merged.as_bytes());
         }
+        if path == trash::SETTING {
+            return vault.write_atomic(path, &theirs);
+        }
         // Carnet, configuration ou note illisible : le distant garde sa place, le local est mis de côté.
         let name = path.rsplit('/').next().unwrap_or(path);
         let aside = format!("meta/conflicts/{}-{name}", Ulid::generate());
@@ -262,6 +277,16 @@ fn merge_notebook(base: &[u8], ours: &[u8], theirs: &[u8]) -> Option<String> {
         if theirs != base {
             if key == "title" {
                 return None;
+            }
+            if key == "deleted" {
+                // Supprimé des deux côtés : la première date, pour que toutes ses notes en reviennent avec lui.
+                match (
+                    ours.and_then(|date| date.as_str()),
+                    theirs.and_then(|date| date.as_str()),
+                ) {
+                    (Some(ours), Some(theirs)) => merged.insert(key.clone(), ours.min(theirs).into()),
+                    _ => merged.remove(key),
+                };
             }
             continue;
         }

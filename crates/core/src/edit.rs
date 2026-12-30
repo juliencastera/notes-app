@@ -82,14 +82,6 @@ impl Vault {
         Ok(Saved { note, conflict: false })
     }
 
-    /// Supprime une note et la rend, pour pouvoir annuler. Elle reste aussi dans l'historique Git.
-    pub fn remove_note(&self, id: &str) -> Result<Note> {
-        let _guard = self.write_lock()?;
-        let note = self.load(id)?;
-        std::fs::remove_file(self.root().join(Self::note_path(id)?))?;
-        Ok(note)
-    }
-
     /// Modifie un todo. `text` vérifie qu'on vise toujours le bon todo si la note a bougé depuis l'affichage.
     pub fn edit_todo(&self, id: &str, line: usize, text: &str, change: &TodoEdit) -> Result<()> {
         self.update(id, |note| {
@@ -338,26 +330,6 @@ mod tests {
         assert!(vault.add_todo(None, "À trier", "pro", " \n").is_err());
     }
 
-    #[test]
-    fn supprimer_un_carnet_garde_ses_notes_et_s_annule() {
-        let (_dir, vault) = vault();
-        let slug = vault.ensure_notebook("Travaux", "perso").unwrap();
-        let mut inside = Note::new("dedans", "a");
-        inside.meta.notebook = Some(slug.clone());
-        let outside = Note::new("dehors", "b");
-        vault.save(&inside).unwrap();
-        vault.save(&outside).unwrap();
-        vault.rename_notebook(&slug, "Chantier").unwrap();
-        assert_eq!(vault.notebooks().unwrap()[0].title, "Chantier");
-        let removed = vault.remove_notebook(&slug, &[inside.meta.id.clone()]).unwrap();
-        assert!(vault.notebooks().unwrap().is_empty());
-        assert_eq!(vault.load(&inside.meta.id).unwrap().meta.notebook, None);
-        vault.restore_notebook(&removed, &[inside.meta.id.clone()]).unwrap();
-        assert_eq!(vault.notebooks().unwrap()[0].title, "Chantier");
-        assert_eq!(vault.load(&inside.meta.id).unwrap().meta.notebook, Some(slug));
-        assert!(vault.rename_notebook("../x", "y").is_err());
-    }
-
     fn vault() -> (tempfile::TempDir, Vault) {
         let dir = tempfile::tempdir().unwrap();
         let vault = Vault::init(&dir.path().join("v"), None).unwrap();
@@ -405,12 +377,13 @@ mod tests {
     }
 
     #[test]
-    fn supprimer_puis_annuler() {
+    fn ecrire_dans_une_note_supprimee_ailleurs_garde_l_ecrit_dans_la_corbeille() {
         let (_dir, vault) = vault();
-        let note = vault.save_edit(None, &Note::new("T", "x")).unwrap().note;
-        let removed = vault.remove_note(&note.meta.id).unwrap();
-        assert!(vault.load(&note.meta.id).is_err());
-        assert_eq!(vault.save_edit(None, &removed).unwrap().note.body, note.body);
+        let note = vault.save_edit(None, &Note::new("T", "un")).unwrap().note;
+        vault.trash_note(&note.meta.id).unwrap();
+        let saved = vault.save_edit(Some(&note), &edit(&note, "un", "deux")).unwrap();
+        assert!(!saved.conflict && saved.note.meta.deleted.is_some());
+        assert_eq!(saved.note.body, "\ndeux\n");
     }
 
     #[test]

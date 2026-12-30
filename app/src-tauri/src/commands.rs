@@ -42,6 +42,15 @@ pub struct Library {
     notebooks: Vec<Notebook>,
     profiles: Vec<Profile>,
     problems: Vec<String>,
+    trash: Trash,
+}
+
+#[derive(Serialize)]
+pub struct Trash {
+    notes: Vec<NoteRow>,
+    notebooks: Vec<Notebook>,
+    /// Durée de garde ; 0 : pas de ménage.
+    days: u32,
 }
 
 #[tauri::command(async)]
@@ -86,6 +95,11 @@ pub fn library(state: State<'_, AppState>) -> Answer<Library> {
         notebooks: open.vault.notebooks()?,
         profiles: open.vault.profiles()?,
         problems,
+        trash: Trash {
+            notes: index.trash()?,
+            notebooks: open.vault.trashed_notebooks()?,
+            days: open.vault.trash_days()?,
+        },
     })
 }
 
@@ -111,8 +125,24 @@ pub fn save_note(state: State<'_, AppState>, base: Option<Note>, edited: Note) -
 }
 
 #[tauri::command(async)]
-pub fn remove_note(state: State<'_, AppState>, id: String) -> Answer<Note> {
-    Ok(state.get()?.vault.remove_note(&id)?)
+pub fn trash_note(state: State<'_, AppState>, id: String) -> Answer<()> {
+    Ok(state.get()?.vault.trash_note(&id)?)
+}
+
+#[tauri::command(async)]
+pub fn restore_notes(state: State<'_, AppState>, ids: Vec<String>) -> Answer<()> {
+    Ok(state.get()?.vault.restore_notes(&ids)?)
+}
+
+/// Suppression définitive, seulement de ce qui est dans la corbeille.
+#[tauri::command(async)]
+pub fn erase(state: State<'_, AppState>, notes: Vec<String>, notebooks: Vec<String>) -> Answer<()> {
+    Ok(state.get()?.vault.erase(&notes, &notebooks)?)
+}
+
+#[tauri::command(async)]
+pub fn set_trash_days(state: State<'_, AppState>, days: u32) -> Answer<()> {
+    Ok(state.get()?.vault.set_trash_days(days)?)
 }
 
 #[tauri::command(async)]
@@ -151,15 +181,15 @@ pub fn edit_notebooks(state: State<'_, AppState>, edits: Vec<(String, NotebookEd
     Ok(state.get()?.vault.edit_notebooks(&edits)?)
 }
 
-/// `notes` : celles du carnet, qui en sortent.
+/// `notes` : celles du carnet, qui le suivent dans la corbeille ou en sortent si `keep`.
 #[tauri::command(async)]
-pub fn remove_notebook(state: State<'_, AppState>, slug: String, notes: Vec<String>) -> Answer<Notebook> {
-    Ok(state.get()?.vault.remove_notebook(&slug, &notes)?)
+pub fn trash_notebook(state: State<'_, AppState>, slug: String, notes: Vec<String>, keep: bool) -> Answer<()> {
+    Ok(state.get()?.vault.trash_notebook(&slug, &notes, keep)?)
 }
 
 #[tauri::command(async)]
-pub fn restore_notebook(state: State<'_, AppState>, notebook: Notebook, notes: Vec<String>) -> Answer<()> {
-    Ok(state.get()?.vault.restore_notebook(&notebook, &notes)?)
+pub fn restore_notebook(state: State<'_, AppState>, slug: String, notes: Vec<String>) -> Answer<()> {
+    Ok(state.get()?.vault.restore_notebook(&slug, &notes)?)
 }
 
 /// `slug` absent : nouveau profil.
@@ -171,9 +201,14 @@ pub fn save_profile(state: State<'_, AppState>, slug: Option<String>, title: Str
 #[tauri::command(async)]
 pub fn remove_profile(state: State<'_, AppState>, slug: String) -> Answer<()> {
     let open = state.get()?;
-    let left = open.index()?.0.notes(Some(&slug), None, None)?.len();
+    let index = open.index()?.0;
+    let left = index.notes(Some(&slug), None, None)?.len();
     if left > 0 {
         return Err(anyhow!("il contient encore {left} note(s)").into());
+    }
+    let trashed = index.trash()?.iter().filter(|note| note.profile == slug).count();
+    if trashed > 0 {
+        return Err(anyhow!("il a encore {trashed} note(s) dans la corbeille").into());
     }
     Ok(open.vault.remove_profile(&slug)?)
 }
