@@ -335,6 +335,10 @@
     background: light-dark(oklch(0.9 0.09 85), oklch(0.42 0.07 75));
   }
 
+  .dropped mark {
+    background: none;
+  }
+
   .waiting {
     display: grid;
     gap: 0.9rem;
