@@ -1,10 +1,23 @@
 <script lang="ts">
   import { COLORS } from "../lib/store.svelte";
 
-  let { value, name, onchange }: { value: string; name: string; onchange: (color: string) => void } = $props();
+  interface Props {
+    value: string;
+    name: string;
+    /** Nom du choix « sans couleur », rendu par une chaîne vide. */
+    none?: string;
+    onchange: (color: string) => void;
+  }
+  let { value, name, none, onchange }: Props = $props();
 </script>
 
 <div class="colors" role="radiogroup" aria-label="Couleur">
+  {#if none}
+    <label title={none} class="none">
+      <input type="radio" {name} value="" checked={!value} onchange={() => onchange("")} />
+      <span class="sr-only">{none}</span>
+    </label>
+  {/if}
   {#each COLORS as [color, label] (color)}
     <label title={label} data-profile={color}>
       <input type="radio" {name} value={color} checked={value === color} onchange={() => onchange(color)} />
@@ -17,6 +30,10 @@
   .colors {
     display: flex;
     gap: 0.15rem;
+  }
+
+  .none {
+    --profile: var(--muted);
   }
 
   label {

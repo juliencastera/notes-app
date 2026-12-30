@@ -25,11 +25,13 @@ const todo = (note_id: string): TodoRow => ({
   notebook: null,
 });
 
+const plain = { icon: null, color: null, pinned: false, order: 0 };
+
 const library: Library = {
   notes: [row("pain", "perso", "idees"), row("lait", "perso"), row("devis", "pro"), row("audit!", "stage")],
   notebooks: [
-    { slug: "idees", title: "Idées", profile: "perso" },
-    { slug: "idees-2", title: "Idées", profile: "pro" },
+    { slug: "idees", title: "Idées", profile: "perso", ...plain },
+    { slug: "idees-2", title: "Idées", profile: "pro", ...plain },
   ],
   profiles: [
     { slug: "perso", title: "Perso", color: "teal" },

@@ -1,22 +1,37 @@
 <script lang="ts">
-  import { CloudOff, GitCompareArrows, Hash, ListTodo, Moon, Notebook as NotebookIcon, NotebookText, Plus, RefreshCw, Sun } from "@lucide/svelte";
+  import { CloudOff, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Sun } from "@lucide/svelte";
+
+  import { tick } from "svelte";
+  import { flip } from "svelte/animate";
 
   import { shortDate } from "../lib/dates";
   import { menu } from "../lib/menu.svelte";
   import { notebookMenu, tagMenu } from "../lib/menus";
+  import { LOST, peersOf } from "../lib/notebooks";
   import { type Scope, store } from "../lib/store.svelte";
   import { toggleTheme } from "../lib/theme.svelte";
+  import NotebookLook from "./NotebookLook.svelte";
+  import NotebookMark from "./NotebookMark.svelte";
   import ProfileMenu from "./ProfileMenu.svelte";
 
   let adding = $state(false);
   let name = $state("");
   let renaming = $state<string | null>(null);
+  /** Carnet dont on choisit l'icône. */
+  let looking = $state<string | null>(null);
+  let scroller = $state<HTMLElement>();
+  let list = $state<HTMLElement>();
+  /** Lu par les lecteurs d'écran après un déplacement. */
+  let said = $state("");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const current = (scope: Scope) =>
     store.view === "notes" &&
     !store.query &&
     scope.kind === store.scope.kind &&
     ("value" in scope ? scope.value : "") === ("value" in store.scope ? store.scope.value : "");
+
+  const looked = $derived(store.notebooks.find((notebook) => notebook.slug === looking));
 
   const sync = $derived.by(() => {
     const { running, at, error, local } = store.sync;
@@ -35,6 +50,84 @@
     if (title && title !== current) void store.renameNotebook(slug, title);
   }
 
+  const rowOf = (slug: string) => list?.querySelector<HTMLElement>(`[data-slug="${CSS.escape(slug)}"]`);
+
+  async function place(slug: string, to: number) {
+    if (!store.moveNotebook(slug, to)) return;
+    await tick();
+    const row = rowOf(slug);
+    row?.scrollIntoView({ block: "nearest" });
+    // Changer de place dans la page fait perdre le focus.
+    row?.querySelector("button")?.focus({ preventScroll: true });
+    const peers = peersOf(store.notebooks, slug);
+    said = `${peers[to]?.title}, position ${to + 1} sur ${peers.length}`;
+  }
+
+  const move = (slug: string, step: number) =>
+    void place(slug, peersOf(store.notebooks, slug).findIndex((notebook) => notebook.slug === slug) + step);
+
+  /** Appui sur un carnet : un clic, tant que la souris n'a pas bougé. */
+  let press: { slug: string; pointer: number; y: number; scroll: number } | null = null;
+  /** `shift` : de combien il suit la souris. `mark` : hauteur du repère dans la liste, absent s'il ne changerait pas de place. */
+  let drag = $state.raw<{ slug: string; to: number; shift: number; mark: number | null } | null>(null);
+  /** Le relâchement est suivi d'un clic, qui n'en est pas un. */
+  let dragged = false;
+  let pointerY = 0;
+
+  function grab(event: PointerEvent, slug: string, order: number) {
+    dragged = false;
+    if (event.button !== 0 || event.pointerType === "touch" || order === LOST) return;
+    press = { slug, pointer: event.pointerId, y: event.clientY, scroll: scroller!.scrollTop };
+  }
+
+  function follow(event: PointerEvent & { currentTarget: HTMLElement }) {
+    if (!press || event.pointerId !== press.pointer) return;
+    pointerY = event.clientY;
+    if (!drag) {
+      if (Math.abs(pointerY - press.y) < 5) return;
+      event.currentTarget.setPointerCapture(press.pointer);
+      dragged = true;
+      requestAnimationFrame(scroll);
+    }
+    aim();
+  }
+
+  function aim() {
+    const { slug, y, scroll } = press!;
+    const peers = peersOf(store.notebooks, slug);
+    const from = peers.findIndex((notebook) => notebook.slug === slug);
+    const others = peers.toSpliced(from, 1).map((notebook) => rowOf(notebook.slug)!);
+    const at = pointerY - list!.getBoundingClientRect().top;
+    const found = others.findIndex((row) => row.offsetTop + row.offsetHeight / 2 > at);
+    const to = found < 0 ? others.length : found;
+    const next = others[to];
+    const last = others.at(-1);
+    const mark = to === from ? null : next ? next.offsetTop : last!.offsetTop + last!.offsetHeight;
+    drag = { slug, to, mark, shift: pointerY - y + scroller!.scrollTop - scroll };
+  }
+
+  /** Près d'un bord, la liste défile sous le carnet tenu. */
+  function scroll() {
+    if (!drag) return;
+    const { top, bottom } = scroller!.getBoundingClientRect();
+    const edge = 32;
+    const depth = pointerY < top + edge ? pointerY - top - edge : Math.max(0, pointerY - bottom + edge);
+    const before = scroller!.scrollTop;
+    scroller!.scrollTop += Math.max(-edge, Math.min(depth, edge)) / 4;
+    if (scroller!.scrollTop !== before) aim();
+    requestAnimationFrame(scroll);
+  }
+
+  function release() {
+    const dropped = drag;
+    press = drag = null;
+    if (dropped?.mark != null) void place(dropped.slug, dropped.to);
+  }
+
+  function cancel() {
+    press = drag = null;
+  }
+
   async function add() {
     const title = name.trim();
     adding = false;
@@ -45,9 +138,18 @@
   }
 </script>
 
+<svelte:window
+  onkeydowncapture={(event) => {
+    if (!drag || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancel();
+  }}
+/>
+
 <nav class="sidebar" aria-label="Navigation">
   <div class="who"><ProfileMenu /></div>
-  <div class="scroll">
+  <div class="scroll" bind:this={scroller}>
     <ul>
       <li>
         <button aria-current={current({ kind: "all" }) || undefined} onclick={() => store.show({ kind: "all" })}>
@@ -80,7 +182,8 @@
         <Plus size={15} />
       </button>
     </div>
-    <ul>
+    <p class="sr-only" aria-live="polite">{said}</p>
+    <ul class="notebooks" bind:this={list} style:--mark={drag?.mark == null ? undefined : `${drag.mark}px`}>
       {#if adding}
         <li>
           <input
@@ -100,9 +203,15 @@
           />
         </li>
       {/if}
-      {#each store.notebooks as { slug, title } (slug)}
+      {#each store.notebooks as notebook (notebook.slug)}
+        {const { slug, title } = $derived(notebook)}
         {const scope = $derived({ kind: "notebook", value: slug } as const)}
-        <li>
+        <li
+          data-slug={slug}
+          class={{ held: drag?.slug === slug }}
+          style:translate={drag?.slug === slug ? `0 ${drag.shift}px` : undefined}
+          animate:flip={{ duration: still ? 0 : 160 }}
+        >
           {#if renaming === slug}
             <input
               class="field"
@@ -118,11 +227,30 @@
           {:else}
             <button
               aria-current={current(scope) || undefined}
-              onclick={() => store.show(scope)}
+              onclick={() => dragged || store.show(scope)}
               ondblclick={() => (renaming = slug)}
-              oncontextmenu={(event) => menu.show(event, title, () => notebookMenu(slug, () => (renaming = slug)))}
+              onpointerdown={(event) => grab(event, slug, notebook.order)}
+              onpointermove={follow}
+              onpointerup={release}
+              onlostpointercapture={cancel}
+              onpointercancel={cancel}
+              onkeydown={(event) => {
+                const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+                if (!step || !event.altKey) return;
+                event.preventDefault();
+                move(slug, step);
+              }}
+              oncontextmenu={(event) =>
+                menu.show(event, title, () =>
+                  notebookMenu(slug, {
+                    rename: () => (renaming = slug),
+                    look: () => (looking = slug),
+                    move: (step) => move(slug, step),
+                  }),
+                )}
             >
-              <NotebookIcon size={16} /><span>{title}</span>
+              <NotebookMark {notebook} /><span>{title}</span>
+              {#if notebook.pinned}<Pin size={13} aria-label="épinglé" />{/if}
             </button>
           {/if}
         </li>
@@ -172,6 +300,9 @@
     </button>
   </footer>
 </nav>
+{#if looked}
+  <NotebookLook notebook={looked} row={rowOf(looked.slug)!} onclose={() => (looking = null)} />
+{/if}
 
 <style>
   .sidebar {
@@ -194,6 +325,34 @@
 
   ul {
     list-style: none;
+  }
+
+  .notebooks {
+    position: relative;
+
+    /* Où le carnet tenu se posera. */
+    &[style*="--mark"]::after {
+      content: "";
+      position: absolute;
+      inset: calc(var(--mark) - 1px) 0.25rem auto;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--accent);
+      pointer-events: none;
+      z-index: 2;
+    }
+  }
+
+  .held {
+    position: relative;
+    z-index: 1;
+
+    & button,
+    & button:hover {
+      background: color-mix(in oklab, var(--raised) 80%, transparent);
+      box-shadow: var(--shadow);
+      cursor: grabbing;
+    }
   }
 
   li button {

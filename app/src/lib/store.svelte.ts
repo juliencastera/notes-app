@@ -6,7 +6,8 @@ import { AutoSync, type Outcome } from "./autosync";
 import { newId } from "./links";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
 import { NoteSession } from "./session.svelte";
-import type { Note, Notebook, NoteRow, Profile, SyncReport, TodoEdit, TodoRow } from "./types";
+import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
+import type { Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow } from "./types";
 
 export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
 
@@ -58,6 +59,8 @@ class Store {
   /** Les todos de tous les profils. */
   everyTodo = $state.raw<TodoRow[] | null>(null);
   private declared = $state.raw<Notebook[]>([]);
+  /** Dernier enregistrement de carnets lancé. */
+  private writing: Promise<void> = Promise.resolve();
   private cards = $state.raw<Profile[]>(knownProfiles());
   /** Quel profil montrer en arrivant, sur ce PC. */
   opening = $state.raw<Opening>(readOpening());
@@ -128,13 +131,12 @@ class Store {
 
   /** Un carnet nommé par une note existe, même si sa fiche n'est pas (encore) dans le coffre. */
   notebooks = $derived.by((): Notebook[] => {
-    const titles = new Map((this.notes ?? []).flatMap(({ notebook }) => (notebook ? [[notebook, notebook]] : [])));
-    for (const { slug, title, profile } of this.declared) {
-      if (profile === this.profile.slug || titles.has(slug)) titles.set(slug, title);
-    }
+    const named = new Set((this.notes ?? []).flatMap(({ notebook }) => notebook ?? []));
     const { slug: profile } = this.profile;
-    const notebooks = [...titles].map(([slug, title]) => ({ slug, title, profile }));
-    return notebooks.sort((a, b) => a.title.localeCompare(b.title, "fr"));
+    const known = this.declared.filter((notebook) => notebook.profile === profile || named.has(notebook.slug));
+    for (const { slug } of known) named.delete(slug);
+    const look = { icon: null, color: null, pinned: false, order: LOST };
+    return sortNotebooks([...known, ...[...named].map((slug) => ({ slug, title: slug, profile, ...look }))]);
   });
 
   conflicts = $derived(this.notes?.filter((note) => note.conflict_of) ?? []);
@@ -178,9 +180,13 @@ class Store {
   async refresh(): Promise<void> {
     const turn = ++this.refreshes;
     try {
+      const { writing } = this;
+      await writing;
       const [library, todos] = await Promise.all([api.library(), api.todos()]);
       if (turn !== this.refreshes) return;
-      this.declared = library.notebooks;
+      // Un carnet modifié pendant la lecture : ce qu'on vient de lire est déjà dépassé.
+      if (writing === this.writing) this.declared = library.notebooks;
+      else this.refreshSoon();
       this.cards = library.profiles;
       this.problems = library.problems;
       this.everyTodo = todos;
@@ -571,6 +577,30 @@ class Store {
     }
   }
 
+  /** Icône, couleur, épingle ou rang : visible tout de suite, enregistré ensuite, dans l'ordre des gestes. */
+  editNotebooks(edits: [string, NotebookEdit][]): void {
+    if (!edits.length) return;
+    this.declared = this.declared.map((notebook) =>
+      edits.reduce((known, [slug, edit]) => (slug === known.slug ? { ...known, ...edit } : known), notebook),
+    );
+    this.writing = this.writing
+      .then(() => api.editNotebooks(edits))
+      .then(
+        () => this.touched(),
+        (error: unknown) => {
+          this.fail("Carnet non modifié", error);
+          this.refreshSoon();
+        },
+      );
+  }
+
+  /** Le met à la place `to` parmi ses semblables. Rend `false` s'il y est déjà. */
+  moveNotebook(slug: string, to: number): boolean {
+    const edits = ranksFor(peersOf(this.notebooks, slug), slug, to);
+    this.editNotebooks(edits);
+    return edits.length > 0;
+  }
+
   /** Ses notes restent, sans carnet. Annulable. */
   async removeNotebook(slug: string): Promise<void> {
     const ids = (this.rows ?? []).filter((note) => note.notebook === slug).map((note) => note.id);
@@ -607,7 +637,9 @@ class Store {
       const slug = await api.ensureNotebook(profile, title);
       this.touched();
       if (!this.declared.some((notebook) => notebook.slug === slug)) {
-        this.declared = [...this.declared, { slug, title, profile }];
+        const orders = this.declared.filter((notebook) => notebook.profile === profile).map(({ order }) => order);
+        const order = Math.max(-STEP, ...orders) + STEP;
+        this.declared = [...this.declared, { slug, title, profile, icon: null, color: null, pinned: false, order }];
       }
       return slug;
     } catch (error) {
@@ -763,6 +795,7 @@ class Store {
   }
 
   async flushAll(): Promise<boolean> {
+    await this.writing;
     const results = await Promise.all([...this.sessions.values()].map((session) => session.flush()));
     return results.every(Boolean);
   }

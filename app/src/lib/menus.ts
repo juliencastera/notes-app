@@ -1,6 +1,8 @@
 /** Ce que propose le clic droit, selon l'endroit. */
 import {
+  ArrowDown,
   ArrowRightLeft,
+  ArrowUp,
   Bell,
   BellOff,
   Bold,
@@ -19,7 +21,10 @@ import {
   Link2Off,
   ListTodo,
   Notebook,
+  Palette,
   Pencil,
+  Pin,
+  PinOff,
   RefreshCw,
   Scissors,
   SquarePen,
@@ -34,6 +39,7 @@ import { commands } from "./commands";
 import type { Action, NoteEditor, TableAction } from "./editor/types";
 import { hrefTo } from "./links";
 import type { Entry, Item } from "./menu.svelte";
+import { LOST, peersOf } from "./notebooks";
 import { store } from "./store.svelte";
 import { formatDue } from "./tokens";
 import type { TodoRow } from "./types";
@@ -54,10 +60,11 @@ export function noteMenu(id: string): Entry[] {
   const { editor } = ui;
   const notebooks = (): Entry[] => [
     { label: "Aucun carnet", checked: !note.notebook, run: () => void store.setNotebook(id, null) },
-    ...store.notebooks.map(({ slug, title }) => ({
-      label: title,
-      checked: note.notebook === slug,
-      run: () => void store.setNotebook(id, slug),
+    ...store.notebooks.map((notebook) => ({
+      label: notebook.title,
+      notebook,
+      checked: note.notebook === notebook.slug,
+      run: () => void store.setNotebook(id, notebook.slug),
     })),
   ];
   const tags = (): Entry[] =>
@@ -92,7 +99,19 @@ export function noteMenu(id: string): Entry[] {
   ];
 }
 
-export function notebookMenu(slug: string, rename: () => void): Entry[] {
+/** Ce que la barre latérale sait faire d'un carnet. */
+export interface NotebookActions {
+  rename: () => void;
+  look: () => void;
+  move: (step: number) => void;
+}
+
+export function notebookMenu(slug: string, { rename, look, move }: NotebookActions): Entry[] {
+  const notebook = store.notebooks.find((candidate) => candidate.slug === slug);
+  if (!notebook) return [];
+  const { pinned, order } = notebook;
+  const peers = peersOf(store.notebooks, slug);
+  const at = peers.indexOf(notebook);
   return [
     {
       label: "Nouvelle note dans ce carnet",
@@ -102,7 +121,20 @@ export function notebookMenu(slug: string, rename: () => void): Entry[] {
         store.create();
       },
     },
-    { label: "Renommer", icon: Pencil, run: rename },
+    // Sans fiche, il n'y a rien à modifier.
+    ...when(
+      order !== LOST,
+      "line",
+      {
+        label: pinned ? "Détacher" : "Épingler en tête",
+        icon: pinned ? PinOff : Pin,
+        run: () => store.editNotebooks([[slug, { pinned: !pinned }]]),
+      },
+      { label: "Icône et couleur", icon: Palette, run: look },
+      { label: "Renommer", icon: Pencil, run: rename },
+      { label: "Monter", icon: ArrowUp, hint: "Alt+↑", disabled: at === 0, run: () => move(-1) },
+      { label: "Descendre", icon: ArrowDown, hint: "Alt+↓", disabled: at === peers.length - 1, run: () => move(1) },
+    ),
     "line",
     { label: "Supprimer le carnet", icon: Trash2, run: () => void store.removeNotebook(slug) },
     { note: "Ses notes sont gardées, sans carnet." },

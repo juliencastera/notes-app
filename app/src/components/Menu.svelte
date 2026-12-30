@@ -3,6 +3,7 @@
   import { onMount, tick } from "svelte";
 
   import { type Entry, headsFor, type Item, menu, type Opened } from "../lib/menu.svelte";
+  import NotebookMark from "./NotebookMark.svelte";
 
   let { opened }: { opened: Opened } = $props();
 
@@ -166,7 +167,7 @@
     {onpointermove}
     onclick={(event) => choose(item, event)}
   >
-    {#if item.icon}{const Icon = $derived(item.icon)}<Icon size={16} />{:else if !compact}<i></i>{/if}
+    {#if item.icon}{const Icon = $derived(item.icon)}<Icon size={16} />{:else if item.notebook}<NotebookMark notebook={item.notebook} />{:else if !compact}<i></i>{/if}
     {#if !compact}
       <span>{item.label}</span>
       {#if item.hint}<small>{item.hint}</small>{/if}

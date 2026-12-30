@@ -1,8 +1,12 @@
 import type { Plus } from "@lucide/svelte";
 
+import type { Notebook } from "./types";
+
 export interface Item {
   label: string;
   icon?: typeof Plus;
+  /** Montre l'icône de ce carnet. */
+  notebook?: Notebook;
   /** Raccourci, ou précision. */
   hint?: string;
   /** Défini : un choix parmi d'autres, coché ou non. */

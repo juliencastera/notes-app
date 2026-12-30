@@ -30,7 +30,15 @@ export interface Notebook {
   slug: string;
   title: string;
   profile: string;
+  /** Nom d'une icône de `notebooks.ts`, ou un emoji. */
+  icon: string | null;
+  color: string | null;
+  pinned: boolean;
+  order: number;
 }
+
+/** Ce qu'on change à un carnet sans le renommer. */
+export type NotebookEdit = { icon: string | null } | { color: string | null } | { pinned: boolean } | { order: number };
 
 /** Ce qu'on change à un todo sans ouvrir sa note. */
 export type TodoEdit =

@@ -6,6 +6,7 @@ import type {
   Library,
   Note,
   Notebook,
+  NotebookEdit,
   NoteRow,
   Profile,
   Saved,
@@ -31,6 +32,8 @@ export const api = {
   backlinks: (id: string) => invoke<NoteRow[]>("backlinks", { id }),
   ensureNotebook: (profile: string, title: string) => invoke<string>("ensure_notebook", { profile, title }),
   renameNotebook: (slug: string, title: string) => invoke<void>("rename_notebook", { slug, title }),
+  /** Tout ou rien, en une écriture. */
+  editNotebooks: (edits: [string, NotebookEdit][]) => invoke<void>("edit_notebooks", { edits }),
   /** Sort ces notes du carnet, puis le retire. */
   removeNotebook: (slug: string, notes: string[]) => invoke<Notebook>("remove_notebook", { slug, notes }),
   restoreNotebook: (notebook: Notebook, notes: string[]) => invoke<void>("restore_notebook", { notebook, notes }),
