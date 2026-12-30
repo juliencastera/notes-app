@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { Bell, ChevronRight, ListFilter, PanelLeft, Plus, Repeat, X } from "@lucide/svelte";
+  import { Bell, Calendar, ChevronRight, ListFilter, PanelLeft, Plus, Repeat, X } from "@lucide/svelte";
   import { flip } from "svelte/animate";
   import { SvelteSet } from "svelte/reactivity";
   import { fade } from "svelte/transition";
@@ -25,6 +25,7 @@
   import { menu } from "../lib/menu.svelte";
   import { todoMenu } from "../lib/menus";
   import { nameOf } from "../lib/names";
+  import { readSpoken, withoutSpoken } from "../lib/spoken";
   import { store } from "../lib/store.svelte";
   import { byDone, byDue, dayFrom, doneToday, type Group, LATE } from "../lib/todos";
   import { formatDue, tokenLabel } from "../lib/tokens";
@@ -120,15 +121,33 @@
   }
 
   let draft = $state("");
+  /** L'échéance lue dans le texte et dont on n'a pas voulu : elle reste du texte. */
+  let refused = $state("");
+  let line = $state<HTMLInputElement>();
+  const spoken = $derived(readSpoken(draft, refused));
+
+  function refuse() {
+    if (spoken) refused = draft.slice(spoken.from, spoken.to);
+    line?.focus();
+  }
+
+  function onType(event: KeyboardEvent) {
+    // Effacer juste après l'échéance retire la pastille, pas encore le texte.
+    if (event.key !== "Backspace" || event.ctrlKey || !spoken || !line) return;
+    if (line.selectionStart !== spoken.to || line.selectionEnd !== spoken.to) return;
+    event.preventDefault();
+    refuse();
+  }
 
   async function add(event: Event) {
     event.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
+    const typed = draft.trim();
+    if (!typed) return;
+    const text = spoken ? `${withoutSpoken(draft, spoken)} due:${spoken.due}` : typed;
     // La ligne se vide tout de suite, pour enchaîner.
-    draft = "";
+    draft = refused = "";
     status = "open";
-    if (!(await store.addTodo(text))) draft ||= text;
+    if (!(await store.addTodo(text))) draft ||= typed;
   }
 
   function clear() {
@@ -276,8 +295,27 @@
         aria-label="Ajouter un todo à la note « À trier »"
         title="Entrée pour l'ajouter à la note « À trier »"
         autocomplete="off"
+        aria-describedby="spoken"
+        bind:this={line}
         bind:value={draft}
+        onkeydown={onType}
+        oninput={() => {
+          if (!draft.trim()) refused = "";
+        }}
       />
+      <span id="spoken" role="status">
+        {#if spoken}
+          <button
+            type="button"
+            class="spoken"
+            aria-label="Échéance : {formatDue(spoken.due)}. Ne pas en faire une échéance"
+            title="Échéance comprise. Retour arrière ou un clic pour la laisser en texte"
+            onclick={refuse}
+          >
+            <Calendar size={13} />{formatDue(spoken.due)}<X size={13} />
+          </button>
+        {/if}
+      </span>
       {#if draft.trim()}<button class="button primary">Ajouter</button>{/if}
     </form>
     {#if store.todos === null}
@@ -466,6 +504,28 @@
       background: none;
       -webkit-user-select: text;
       user-select: text;
+    }
+  }
+
+  .spoken {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 1.625rem;
+    padding: 0 0.45rem;
+    border: 0;
+    border-radius: 6px;
+    background: var(--selected);
+    color: var(--text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &:hover {
+      background: color-mix(in oklch, var(--selected) 80%, var(--accent));
+    }
+    & :global(svg) {
+      flex: none;
     }
   }
 
