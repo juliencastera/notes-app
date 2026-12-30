@@ -209,3 +209,16 @@ fn hors_ligne_le_travail_reste_commite() {
     assert!(git(lab.a.root(), &["diff", "--quiet", "HEAD"]));
     assert_eq!(all_notes(&lab.a).len(), 1);
 }
+
+#[test]
+fn verrou_git_abandonne_leve_mais_pas_un_verrou_recent() {
+    let lab = lab();
+    let lock = lab.a.root().join(".git/index.lock");
+    let file = std::fs::File::create(&lock).unwrap();
+    lab.a.save(&Note::new("A", "x")).unwrap();
+    assert!(sync(&lab.a).is_err());
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+    file.set_modified(old).unwrap();
+    drop(file);
+    assert!(sync(&lab.a).unwrap().sent);
+}

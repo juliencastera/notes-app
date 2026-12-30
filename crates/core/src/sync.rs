@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
@@ -19,6 +20,7 @@ use crate::note::{self, Note};
 use crate::vault::{Vault, hostname};
 
 const MAX_ROUNDS: u32 = 8;
+const STALE: Duration = Duration::from_secs(5 * 60);
 /// Abandonne un transfert figé (Wi-Fi perdu en route) au lieu d'attendre sans fin.
 const STALLED: [&str; 4] = ["-c", "http.lowSpeedLimit=100", "-c", "http.lowSpeedTime=20"];
 
@@ -64,6 +66,7 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
     }
 
     let git = vault.git();
+    drop_stale_lock(vault)?;
     let mut report = SyncReport::default();
     let message = format!("notes: {}", hostname());
 
@@ -123,9 +126,22 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
         }
         // Attente croissante et décalée d'un PC à l'autre pour ne pas se heurter en boucle.
         let jitter = Ulid::generate().random() as u64 % 150;
-        std::thread::sleep(std::time::Duration::from_millis(u64::from(round) * 100 + jitter));
+        std::thread::sleep(Duration::from_millis(u64::from(round) * 100 + jitter));
     }
     bail!("trop de synchronisations simultanées, réessaie dans un instant")
+}
+
+/// Une coupure de courant pendant une commande git laisse un verrou qui bloquerait toutes les synchros suivantes.
+fn drop_stale_lock(vault: &Vault) -> Result<()> {
+    let lock = vault.root().join(".git/index.lock");
+    let age = fs::metadata(&lock)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|time| time.elapsed().ok());
+    if age.is_some_and(|age| age > STALE) {
+        fs::remove_file(lock)?;
+    }
+    Ok(())
 }
 
 fn count(vault: &Vault, range: &str) -> Result<u64> {
