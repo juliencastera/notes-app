@@ -120,8 +120,8 @@ clé de déploiement GitHub, et un proxy HTTPS devant le port 8080. Une clé en 
 seuls les profils nommés sont servis.
 
 - Webhook GitHub : `https://<adresse>/webhook/github`, type `application/json`, événement *push*.
-- `notes-server check`, dans le conteneur, essaie chaque réglage, dit si « Fait » pourra écrire, et envoie un
-  message Telegram.
+- `notes-server check`, dans le conteneur, essaie chaque réglage, et dit si « Fait » pourra écrire. Il n'envoie
+  rien sur Telegram, sauf avec `--message`.
 
 ## Tests
 

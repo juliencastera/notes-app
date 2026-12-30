@@ -58,6 +58,12 @@ impl Bot {
         self.call("sendMessage", body, ANSWER).await.map(drop)
     }
 
+    /// Vérifie qu'on a le droit d'écrire ici sans rien envoyer : au plus, le bot paraît « en train d'écrire ».
+    pub async fn reach(&self, chat: &str) -> Result<(), Refusal> {
+        let body = json!({ "chat_id": chat, "action": "typing" });
+        self.call("sendChatAction", body, ANSWER).await.map(drop)
+    }
+
     /// Sans `keyboard`, les boutons disparaissent.
     pub async fn edit(&self, chat: &str, message: i64, html: &str, keyboard: Option<Value>) -> Result<(), Refusal> {
         let body = text(json!({ "chat_id": chat, "message_id": message }), html, keyboard);

@@ -8,7 +8,8 @@ use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    match run(std::env::args().nth(1).as_deref()).await {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args.iter().map(String::as_str).collect::<Vec<_>>()).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("erreur : {error:#}");
@@ -17,9 +18,9 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run(command: Option<&str>) -> Result<()> {
+async fn run(command: &[&str]) -> Result<()> {
     match command {
-        None => {
+        [] => {
             let config = Config::from_env()?;
             let listener = TcpListener::bind(config.listen)
                 .await
@@ -36,7 +37,7 @@ async fn run(command: Option<&str>) -> Result<()> {
             }
         }
         // Lancée par Docker : la réponse du serveur, sans outil de plus dans l'image.
-        Some("healthcheck") => {
+        ["healthcheck"] => {
             let port = Config::from_env()?.listen.port();
             let client = reqwest::Client::builder()
                 .no_proxy()
@@ -46,14 +47,17 @@ async fn run(command: Option<&str>) -> Result<()> {
             ensure!(reply.status().is_success(), "le serveur répond {}", reply.status());
             Ok(())
         }
-        Some("check") => {
+        ["check"] | ["check", "--message"] => {
             ensure!(
-                Server::new(Config::from_env()?)?.check().await,
+                Server::new(Config::from_env()?)?.check(command.len() > 1).await,
                 "au moins un réglage est à revoir"
             );
             Ok(())
         }
-        Some(other) => bail!("commande inconnue : {other} (aucune, check ou healthcheck)"),
+        _ => bail!(
+            "commande inconnue : {} (aucune, check, check --message ou healthcheck)",
+            command.join(" ")
+        ),
     }
 }
 

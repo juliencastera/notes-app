@@ -90,8 +90,8 @@ impl Server {
         }
     }
 
-    /// Vérifie chaque réglage pour de vrai et envoie un message d'essai. Rend `false` si l'un échoue.
-    pub async fn check(self: Arc<Self>) -> bool {
+    /// Vérifie chaque réglage pour de vrai. `message` : envoie aussi un message d'essai. Rend `false` si l'un échoue.
+    pub async fn check(self: Arc<Self>, message: bool) -> bool {
         let mut fine = true;
         let mut report = |what: String, result: Result<String>| match result {
             Ok(detail) => println!("ok     {what} {detail}"),
@@ -128,15 +128,14 @@ impl Server {
         if let Some((bot, chats)) = &self.telegram {
             for chat in chats.all() {
                 let names = served(chats, chat);
-                let text = format!("Les rappels arriveront ici ({}).", telegram::escape(&names));
-                let sent = bot
-                    .send(chat, &text, None)
-                    .await
-                    .map_err(|refusal| anyhow!(refusal.reason));
-                report(
-                    format!("Telegram, {names}"),
-                    sent.map(|()| "(message d'essai envoyé)".into()),
-                );
+                let (tried, detail) = if message {
+                    let text = format!("Les rappels arriveront ici ({}).", telegram::escape(&names));
+                    (bot.send(chat, &text, None).await, "(message d'essai envoyé)")
+                } else {
+                    (bot.reach(chat).await, "")
+                };
+                let tried = tried.map_err(|refusal| anyhow!(refusal.reason));
+                report(format!("Telegram, {names}"), tried.map(|()| detail.into()));
             }
         }
         if self.telegram.is_some() {

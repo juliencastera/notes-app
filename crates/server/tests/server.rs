@@ -92,6 +92,16 @@ async fn telegram(State(world): State<Arc<World>>, Json(body): Json<Value>) -> (
     (StatusCode::OK, Json(json!({ "ok": true })))
 }
 
+/// Même refus que pour un message.
+async fn reached(Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
+    assert_eq!(body["action"], "typing");
+    if body["chat_id"] == "33" {
+        let reply = json!({ "ok": false, "description": "Bad Request: chat not found" });
+        return (StatusCode::BAD_REQUEST, Json(reply));
+    }
+    (StatusCode::OK, Json(json!({ "ok": true, "result": true })))
+}
+
 async fn updates(State(world): State<Arc<World>>, Json(body): Json<Value>) -> Json<Value> {
     assert_eq!(body["allowed_updates"], json!(["callback_query"]));
     let offset = body["offset"].as_i64().unwrap();
@@ -249,6 +259,7 @@ async fn du_todo_au_rappel() {
     let url = listen(
         Router::new()
             .route("/botJETON/sendMessage", post(telegram))
+            .route("/botJETON/sendChatAction", post(reached))
             .route("/botJETON/getUpdates", post(updates))
             .route("/botJETON/answerCallbackQuery", post(answered))
             .route("/botJETON/editMessageText", post(edited))
@@ -435,9 +446,12 @@ async fn du_todo_au_rappel() {
 
     // La vérification des réglages signale la conversation qui refuse, et se tait une fois celle-ci retirée.
     let server = |env: &HashMap<String, String>| Server::new(Config::new(env).unwrap()).unwrap();
-    assert!(!server(&env).check().await);
+    let before = world.messages().len();
+    assert!(!server(&env).check(false).await);
     env.remove("TELEGRAM_CHAT_ID_MUET");
-    assert!(server(&env).check().await);
+    assert!(server(&env).check(false).await);
+    assert_eq!(world.messages().len(), before, "rien n'est envoyé sans le demander");
+    assert!(server(&env).check(true).await);
     let trial = world.messages().pop().unwrap();
     assert!(trial.1.contains("arriveront ici"), "{}", trial.1);
 }
