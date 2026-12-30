@@ -30,6 +30,7 @@ fn main() {
             commands::save_note,
             commands::remove_note,
             commands::edit_todo,
+            commands::add_todo,
             commands::backlinks,
             commands::ensure_notebook,
             commands::rename_notebook,

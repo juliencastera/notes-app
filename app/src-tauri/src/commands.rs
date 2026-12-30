@@ -120,6 +120,17 @@ pub fn edit_todo(state: State<'_, AppState>, id: String, line: usize, text: Stri
     Ok(state.get()?.vault.edit_todo(&id, line, &text, &change)?)
 }
 
+/// `note` : celle qui recueille les todos ajoutés sans en ouvrir une. Elle est créée à la première fois.
+#[tauri::command(async)]
+pub fn add_todo(state: State<'_, AppState>, note: String, profile: String, text: String) -> Answer<String> {
+    let open = state.get()?;
+    let notes = open.index()?.0.notes(Some(&profile), None, None)?;
+    let known = notes.iter().find(|row| row.title == note && row.conflict_of.is_none());
+    Ok(open
+        .vault
+        .add_todo(known.map(|row| row.id.as_str()), &note, &profile, &text)?)
+}
+
 #[tauri::command(async)]
 pub fn backlinks(state: State<'_, AppState>, id: String) -> Answer<Vec<NoteRow>> {
     Ok(state.get()?.index()?.0.backlinks(&id)?)

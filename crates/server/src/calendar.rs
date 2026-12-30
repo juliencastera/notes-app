@@ -133,6 +133,8 @@ mod tests {
             text: text.into(),
             priority: None,
             due: due.map(Into::into),
+            every: None,
+            done_at: None,
             remind_at: Some("2027-01-05T08:30".into()),
             tags: vec![],
             profile: "perso".into(),

@@ -121,6 +121,8 @@ mod tests {
             text: "Appeler le <plombier>".into(),
             priority: Some(1),
             due: due.map(Into::into),
+            every: None,
+            done_at: None,
             remind_at: remind_at.map(Into::into),
             tags: vec![],
             profile: "pro".into(),

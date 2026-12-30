@@ -65,7 +65,13 @@ Une case à cocher Markdown, suivie de jetons facultatifs en texte simple, dans 
 | `p:` | `1` (haute) à `3` (basse) |
 | `due:` | `AAAA-MM-JJ` ou `AAAA-MM-JJTHH:MM`, heure locale |
 | `remind:` | `-30m`, `-2h`, `-1d` avant l'échéance, `-0m` à l'heure dite, ou une date absolue |
+| `every:` | `day`, `week` ou `month` ; demande une échéance |
+| `done:` | quand il a été coché, comme `due:` ; écrit tout seul, retiré si on décoche |
 | `#tag` | |
+
+Cocher un todo répété écrit le suivant sur la ligne au-dessus, à la première échéance après aujourd'hui, et retire
+`every:` de celui qui est coché. Le décocher aussitôt retire le suivant. Un todo coché sans `done:` l'a été par une
+ancienne version, ou à la main hors de l'app.
 
 Une échéance sans heure compte comme 9 h pour les rappels. Un jeton mal écrit reste affiché dans le texte.
 

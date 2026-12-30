@@ -1,11 +1,13 @@
 //! Les boutons sous chaque rappel : le redemander plus tard, ou cocher le todo.
 
+use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use anyhow::Result;
 use chrono::{Days, Local, NaiveDateTime, NaiveTime, TimeDelta, Timelike};
+use notes_core::{Note, todo};
 use serde_json::{Value, json};
 
 use crate::Server;
@@ -103,18 +105,35 @@ async fn act(server: &Arc<Server>, action: Action, sent: &Sent) -> Result<String
         return Ok(format!("Nouveau rappel {}.", spoken(until.date(), Some(until), now)));
     }
     let (writer, todo) = (server.clone(), sent.clone());
-    tokio::task::spawn_blocking(move || {
+    let ticked = tokio::task::spawn_blocking(move || {
+        let ticked = Cell::new(true);
         writer.mirror().send("notes: todo coché depuis Telegram", |vault| {
+            ticked.set(!passed(&vault.load(&todo.note)?, &todo));
+            if !ticked.get() {
+                return Ok(());
+            }
             vault.set_todo(&todo.note, todo.line, &todo.text, true)
-        })
+        })?;
+        anyhow::Ok(ticked.get())
     })
     .await??;
+    if !ticked {
+        return Ok("Déjà fait : le suivant est prévu.".into());
+    }
     server.journal.wake_up(sent, None)?;
     // La copie est déjà à jour : la relecture ne verrait aucun changement.
     server.dirty.store(true, Ordering::Relaxed);
     server.wake.notify_one();
     server.announce();
     Ok("Fait.".into())
+}
+
+/// Vrai si ce rappel d'un todo répété a déjà été coché ailleurs : le todo ouvert de même nom est le suivant.
+fn passed(note: &Note, sent: &Sent) -> bool {
+    let mut open = todo::extract(&note.body)
+        .into_iter()
+        .filter(|todo| !todo.done && todo.text == sent.text);
+    open.clone().any(|todo| todo.every.is_some()) && open.all(|todo| todo.remind_at.as_ref() != Some(&sent.at))
 }
 
 /// `None` : l'action n'est pas de remettre à plus tard.
@@ -149,6 +168,26 @@ mod tests {
         for wrong in ["", "fait", "fait:", "fait:x", "autre:1"] {
             assert_eq!(parse(wrong), None, "{wrong}");
         }
+    }
+
+    #[test]
+    fn un_ancien_rappel_ne_coche_pas_le_suivant() {
+        let sent = |at: &str| Sent {
+            note: String::new(),
+            line: 1,
+            text: "Point".into(),
+            at: at.into(),
+            html: String::new(),
+        };
+        let note = Note::new(
+            "n",
+            "- [ ] Point due:2027-01-11T09:00 remind:-0m every:week\n- [x] Point due:2027-01-04T09:00\n",
+        );
+        assert!(passed(&note, &sent("2027-01-04T09:00")));
+        assert!(!passed(&note, &sent("2027-01-11T09:00")));
+        // Un todo simple, même reporté, se coche toujours.
+        let note = Note::new("n", "- [ ] Point due:2027-01-11T09:00 remind:-0m\n");
+        assert!(!passed(&note, &sent("2027-01-04T09:00")));
     }
 
     #[test]

@@ -12,7 +12,7 @@ use crate::vault::DEFAULT_PROFILE;
 use crate::{Note, Vault, todo};
 
 /// À incrémenter à chaque changement de schéma ou d'extraction : l'index est alors reconstruit.
-const VERSION: i64 = 4;
+const VERSION: i64 = 5;
 
 const NOTE: &str = "n.id, n.title, n.profile, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt";
 
@@ -23,7 +23,7 @@ CREATE TABLE notes (
 );
 CREATE TABLE todos (
     note_id TEXT NOT NULL, line INTEGER NOT NULL, done INTEGER NOT NULL, text TEXT NOT NULL, priority INTEGER,
-    due TEXT, remind_at TEXT, tags TEXT NOT NULL, PRIMARY KEY (note_id, line)
+    due TEXT, remind_at TEXT, tags TEXT NOT NULL, every TEXT, done_at TEXT, PRIMARY KEY (note_id, line)
 ) WITHOUT ROWID;
 CREATE TABLE links (source TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY (source, target)) WITHOUT ROWID;
 CREATE INDEX links_target ON links (target);
@@ -64,6 +64,8 @@ pub struct TodoRow {
     pub priority: Option<u8>,
     pub due: Option<String>,
     pub remind_at: Option<String>,
+    pub every: Option<String>,
+    pub done_at: Option<String>,
     pub tags: Vec<String>,
     pub profile: String,
     pub notebook: Option<String>,
@@ -192,7 +194,8 @@ impl Index {
 
     pub fn todos(&self, filter: &TodoFilter) -> Result<Vec<TodoRow>> {
         let mut statement = self.db.prepare(
-            "SELECT t.note_id, n.title, t.line, t.done, t.text, t.priority, t.due, t.remind_at, t.tags, n.notebook, n.profile
+            "SELECT t.note_id, n.title, t.line, t.done, t.text, t.priority, t.due, t.remind_at, t.tags, n.notebook, n.profile,
+                    t.every, t.done_at
              FROM todos t JOIN notes n ON n.id = t.note_id
              WHERE (?1 IS NULL OR t.done = ?1)
                AND (?2 IS NULL OR t.priority = ?2)
@@ -225,6 +228,8 @@ impl Index {
                     tags: json_list(row, 8)?,
                     notebook: row.get(9)?,
                     profile: row.get(10)?,
+                    every: row.get(11)?,
+                    done_at: row.get(12)?,
                 })
             },
         )?;
@@ -339,7 +344,7 @@ fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Resul
     )?;
     for todo in todo::extract(&note.body) {
         tx.execute(
-            "INSERT INTO todos VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO todos VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 meta.id,
                 todo.line as i64,
@@ -349,6 +354,8 @@ fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Resul
                 todo.due,
                 todo.remind_at,
                 serde_json::to_string(&todo.tags)?,
+                todo.every,
+                todo.done_at,
             ],
         )?;
     }

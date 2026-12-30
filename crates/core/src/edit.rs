@@ -1,14 +1,14 @@
 //! Modifications venues d'une interface : jamais d'écrasement de ce qu'une synchro ou la CLI a écrit entre-temps.
 
-use anyhow::{Context, Result, bail};
-use chrono::Local;
+use anyhow::{Context, Result, bail, ensure};
+use chrono::{Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use ulid::Ulid;
 
 use crate::note::{self, Note, now};
 use crate::sync::merge_text;
-use crate::vault::{Vault, hostname};
+use crate::vault::{DEFAULT_PROFILE, Vault, hostname};
 use crate::{todo, todo::Todo};
 
 #[derive(Debug, Serialize)]
@@ -30,6 +30,10 @@ pub enum TodoEdit {
         remind: Option<String>,
     },
     Priority(Option<u8>),
+    /// Reporte l'échéance à ce jour, sans changer l'heure.
+    Postpone(NaiveDate),
+    /// `day`, `week` ou `month`. Sans échéance, la première est aujourd'hui.
+    Repeat(Option<String>),
 }
 
 impl Vault {
@@ -93,6 +97,11 @@ impl Vault {
                 .into_iter()
                 .filter(|t| t.text == text)
                 .collect();
+            // Cocher un todo répété a pu écrire le suivant à sa place : celui qu'on décoche est juste dessous.
+            let moved = matches!(change, TodoEdit::Done(false))
+                && todos.iter().any(|t| t.line == line && !t.done && t.every.is_some())
+                && todos.iter().any(|t| t.line == line + 1 && t.done);
+            let line = line + usize::from(moved);
             let todo = match todos.iter().find(|t| t.line == line) {
                 Some(todo) => todo,
                 None if todos.len() == 1 => &todos[0],
@@ -105,21 +114,74 @@ impl Vault {
                 .find('\n')
                 .map_or(note.body.len(), |length| content + length);
             let written = &note.body[content..end];
-            let (range, new) = match change {
-                TodoEdit::Done(done) => (mark..mark + 1, if *done { "x" } else { " " }.to_owned()),
+            let now = Local::now().naive_local();
+            let new = match change {
+                TodoEdit::Done(true) => {
+                    let (ticked, next) = todo::complete(written, now);
+                    // Au-dessus : ce qui dépend du todo coché reste sous lui.
+                    let next = next.map(|next| format!("{} ]{next}\n", &note.body[start..mark]));
+                    let line = format!("{}{}x]{ticked}", next.unwrap_or_default(), &note.body[start..mark]);
+                    note.body.replace_range(start..end, &line);
+                    return Ok(());
+                }
+                TodoEdit::Done(false) => {
+                    let prefix = format!("{} ]", &note.body[start..mark]);
+                    let above = note.body[..start].trim_end_matches('\n');
+                    let above = above.rfind('\n').map_or(0, |at| at + 1);
+                    let (open, born) = todo::reopen(written, note.body[above..start].trim_end().strip_prefix(&prefix));
+                    let from = if born { above } else { start };
+                    note.body.replace_range(from..end, &format!("{prefix}{open}"));
+                    return Ok(());
+                }
                 TodoEdit::Plan { due, remind } => {
                     let tokens = [("due:", due), ("remind:", remind)];
                     let tokens = tokens.map(|(name, value)| value.as_ref().map(|value| format!("{name}{value}")));
-                    (content..end, todo::retoken(written, &["due:", "remind:"], &tokens)?)
+                    // Sans échéance, il n'y a plus rien à répéter.
+                    let names = ["due:", "remind:", "every:"];
+                    let names = if due.is_some() { &names[..2] } else { &names[..] };
+                    todo::retoken(written, names, &tokens)?
                 }
                 TodoEdit::Priority(priority) => {
                     let token = priority.map(|priority| format!("p:{priority}"));
-                    (content..end, todo::retoken(written, &["p:"], &[token])?)
+                    todo::retoken(written, &["p:"], &[token])?
+                }
+                TodoEdit::Postpone(to) => todo::postpone(written, *to, now)?,
+                TodoEdit::Repeat(every) => {
+                    let first = every.is_some() && todo.due.is_none();
+                    let first = first.then(|| format!("due:{}", now.format("%Y-%m-%d")));
+                    let every = every.as_ref().map(|every| format!("every:{every}"));
+                    todo::retoken(written, &["every:"], &[first, every])?
                 }
             };
-            note.body.replace_range(range, &new);
+            note.body.replace_range(content..end, &new);
             Ok(())
         })
+    }
+
+    /// Ajoute un todo au bout de la note `id`, ou d'une nouvelle note `title` de ce profil. Rend son identifiant.
+    pub fn add_todo(&self, id: Option<&str>, title: &str, profile: &str, text: &str) -> Result<String> {
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        ensure!(!text.is_empty(), "le todo est vide");
+        let line = format!("- [ ] {text}\n");
+        let Some(id) = id else {
+            let mut note = Note::new(title, &line);
+            note.meta.profile = (profile != DEFAULT_PROFILE).then(|| profile.to_owned());
+            self.save(&note)?;
+            return Ok(note.meta.id);
+        };
+        self.update(id, |note| {
+            let body = note.body.trim_end();
+            let last = body.lines().last().unwrap_or("").trim_start();
+            // À la suite d'une liste, sinon après un blanc : collé à un paragraphe, il en ferait partie.
+            let gap = if last.starts_with("- [") || body.is_empty() {
+                "\n"
+            } else {
+                "\n\n"
+            };
+            note.body = format!("{body}{gap}{line}");
+            Ok(())
+        })?;
+        Ok(id.to_owned())
     }
 
     /// Coche ou décoche.
@@ -198,10 +260,82 @@ mod tests {
         change(TodoEdit::Priority(None)).unwrap();
         change(plan(None, None)).unwrap();
         change(TodoEdit::Done(true)).unwrap();
-        assert_eq!(line(), "- [x] Appeler  **Paul** #pro");
+        assert!(line().starts_with("- [x] Appeler  **Paul** #pro done:20"), "{}", line());
+        change(TodoEdit::Done(false)).unwrap();
+        assert_eq!(line(), "- [ ] Appeler  **Paul** #pro");
+        assert!(change(TodoEdit::Repeat(Some("jamais".into()))).is_err());
         assert!(change(plan(Some("demain"), None)).is_err());
         assert!(change(TodoEdit::Priority(Some(7))).is_err());
         assert!(body().ends_with("#pro\n- [ ] autre\n"));
+    }
+
+    #[test]
+    fn un_todo_repete_passe_au_suivant_et_en_revient() {
+        let (_dir, vault) = vault();
+        let source = "texte\n\n- [ ] avant\n  - [ ] Point due:2020-01-01T09:00 remind:-0m p:1\n    - [ ] sous-point\n";
+        let note = Note::new("n", source);
+        let id = &note.meta.id;
+        vault.save(&note).unwrap();
+        let body = || vault.load(id).unwrap().body;
+        let change = |line, edit| vault.edit_todo(id, line, "Point", &edit);
+        change(5, TodoEdit::Repeat(Some("week".into()))).unwrap();
+        let repeated = body();
+        assert!(repeated.contains("p:1 every:week\n"));
+        change(5, TodoEdit::Done(true)).unwrap();
+        let lines: Vec<_> = todo::extract(&body());
+        assert_eq!(
+            lines.iter().map(|t| (t.done, t.text.as_str())).collect::<Vec<_>>(),
+            [
+                (false, "avant"),
+                (false, "Point"),
+                (true, "Point"),
+                (false, "sous-point")
+            ]
+        );
+        assert!(body().contains("\n    - [ ] sous-point") && lines[1].due > lines[2].due && lines[2].every.is_none());
+        change(6, TodoEdit::Done(false)).unwrap();
+        assert_eq!(body(), repeated);
+        change(5, TodoEdit::Done(true)).unwrap();
+        change(5, TodoEdit::Done(false)).unwrap();
+        assert_eq!(body(), repeated, "décoché avec le numéro de ligne d'avant");
+        change(5, TodoEdit::Repeat(None)).unwrap();
+        assert_eq!(body(), format!("\n{source}"));
+        // Sans échéance, répéter en donne une ; la retirer retire aussi la répétition.
+        vault
+            .edit_todo(id, 6, "sous-point", &TodoEdit::Repeat(Some("day".into())))
+            .unwrap();
+        assert!(todo::extract(&body())[2].due.is_some());
+        vault
+            .edit_todo(
+                id,
+                6,
+                "sous-point",
+                &TodoEdit::Plan {
+                    due: None,
+                    remind: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(body(), format!("\n{source}"));
+    }
+
+    #[test]
+    fn ajouter_un_todo_a_la_suite() {
+        let (_dir, vault) = vault();
+        let id = vault.add_todo(None, "À trier", "pro", "  Pain\n p:1 ").unwrap();
+        assert_eq!(vault.add_todo(Some(&id), "À trier", "pro", "Lait").unwrap(), id);
+        let note = vault.load(&id).unwrap();
+        assert_eq!(note.meta.profile.as_deref(), Some("pro"));
+        assert_eq!(note.body, "\n- [ ] Pain p:1\n- [ ] Lait\n");
+        vault
+            .update(&id, |note| {
+                note.body = "\ntexte\n".into();
+                Ok(())
+            })
+            .unwrap();
+        vault.add_todo(Some(&id), "À trier", "pro", "Sel").unwrap();
+        assert_eq!(vault.load(&id).unwrap().body, "\ntexte\n\n- [ ] Sel\n");
+        assert!(vault.add_todo(None, "À trier", "pro", " \n").is_err());
     }
 
     #[test]
@@ -289,10 +423,16 @@ mod tests {
         let id = &note.meta.id;
         vault.set_todo(id, 9, "é [a]", true).unwrap();
         vault.set_todo(id, 4, "b", true).unwrap();
-        assert_eq!(vault.load(id).unwrap().body, "\n- [x] é [a]\n- [ ] b\n- [x] b\n");
+        let marks = |note: Note| {
+            todo::extract(&note.body)
+                .into_iter()
+                .map(|t| (t.text, t.done, t.done_at.is_some()))
+        };
+        let expected = [("é [a]", true), ("b", false), ("b", true)].map(|(text, done)| (text.to_owned(), done, done));
+        assert!(marks(vault.load(id).unwrap()).eq(expected));
         assert!(vault.set_todo(id, 9, "b", true).is_err());
         vault.set_todo(id, 2, "é [a]", false).unwrap();
-        assert!(vault.load(id).unwrap().body.starts_with("\n- [ ] é"));
+        assert!(vault.load(id).unwrap().body.starts_with("\n- [ ] é [a]\n"));
     }
 
     #[test]
