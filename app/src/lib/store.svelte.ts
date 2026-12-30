@@ -31,6 +31,9 @@ export const COLORS = [
   ["pink", "Rose"],
 ] as const;
 
+/** La note qui recueille les todos ajoutés depuis leur liste. */
+const INBOX = "À trier";
+
 function recall<T>(key: string): T | null {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null") as T | null;
@@ -62,6 +65,8 @@ class Store {
   private declared = $state.raw<Notebook[]>([]);
   /** Dernier enregistrement de carnets lancé. */
   private writing: Promise<void> = Promise.resolve();
+  /** Dernier todo ajouté depuis la liste. */
+  private adding: Promise<boolean> = Promise.resolve(true);
   private cards = $state.raw<Profile[]>(knownProfiles());
   /** Quel profil montrer en arrivant, sur ce PC. */
   opening = $state.raw<Opening>(readOpening());
@@ -482,6 +487,27 @@ class Store {
     return this.editTodo(todo, { done }, { done, done_at: done ? localMinute(new Date()) : null });
   }
 
+  /** Ajoute un todo à la note « À trier » du profil affiché. Rend `false` s'il n'est pas enregistré. */
+  addTodo(text: string): Promise<boolean> {
+    const { slug } = this.profile;
+    const add = async () => {
+      const inbox = this.notes?.find((note) => note.title === INBOX && !note.conflict_of);
+      try {
+        if (inbox) await this.sessions.get(inbox.id)?.flush();
+        const id = await api.addTodo(INBOX, slug, text);
+        this.touched();
+        if (this.sessions.has(id)) void this.load(id);
+        await this.refresh();
+        return true;
+      } catch (error) {
+        this.fail("Todo non ajouté", error);
+        return false;
+      }
+    };
+    // L'un après l'autre : deux ajouts rapides créeraient chacun leur note.
+    return (this.adding = this.adding.then(add));
+  }
+
   /** Échéance et rappel d'un todo, depuis la liste. Annulable en recommençant : la note garde le reste de la ligne. */
   planTodo(todo: TodoRow, due: string | null, remind: string | null): void {
     void this.editTodo(todo, { plan: { due, remind } }, { due, remind_at: remind && due });
@@ -797,7 +823,7 @@ class Store {
   }
 
   async flushAll(): Promise<boolean> {
-    await this.writing;
+    await Promise.all([this.writing, this.adding]);
     const results = await Promise.all([...this.sessions.values()].map((session) => session.flush()));
     return results.every(Boolean);
   }

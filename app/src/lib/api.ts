@@ -29,6 +29,8 @@ export const api = {
   removeNote: (id: string) => invoke<Note>("remove_note", { id }),
   editTodo: (id: string, line: number, text: string, change: TodoEdit) =>
     invoke<void>("edit_todo", { id, line, text, change }),
+  /** Au bout de la note `note` du profil, créée au besoin. Rend son identifiant. */
+  addTodo: (note: string, profile: string, text: string) => invoke<string>("add_todo", { note, profile, text }),
   backlinks: (id: string) => invoke<NoteRow[]>("backlinks", { id }),
   ensureNotebook: (profile: string, title: string) => invoke<string>("ensure_notebook", { profile, title }),
   renameNotebook: (slug: string, title: string) => invoke<void>("rename_notebook", { slug, title }),

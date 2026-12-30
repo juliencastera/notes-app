@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Bell, ChevronRight, PanelLeft } from "@lucide/svelte";
+  import { Bell, ChevronRight, PanelLeft, Plus } from "@lucide/svelte";
   import { flip } from "svelte/animate";
   import { SvelteSet } from "svelte/reactivity";
   import { fade } from "svelte/transition";
@@ -59,6 +59,18 @@
       setTimeout(() => leaving.delete(key), 1400);
     } else leaving.delete(key);
     void store.toggleTodo(todo);
+  }
+
+  let draft = $state("");
+
+  async function add(event: Event) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    // La ligne se vide tout de suite, pour enchaîner.
+    draft = "";
+    status = "open";
+    if (!(await store.addTodo(text))) draft ||= text;
   }
 
   function clear() {
@@ -147,6 +159,17 @@
   </header>
 
   <div class="scroll">
+    <form class="add" onsubmit={add}>
+      <Plus size={16} />
+      <input
+        placeholder="Ajouter un todo"
+        aria-label="Ajouter un todo à la note « À trier »"
+        title="Entrée pour l'ajouter à la note « À trier »"
+        autocomplete="off"
+        bind:value={draft}
+      />
+      {#if draft.trim()}<button class="button primary">Ajouter</button>{/if}
+    </form>
     {#if store.todos === null}
       <div class="column" aria-busy="true" aria-label="Chargement des todos">
         {#each [44, 61, 38, 55, 49, 33] as width, index (index)}
@@ -189,7 +212,7 @@
               {#if filtered}<button class="button" onclick={clear}>Effacer les filtres</button>{/if}
             {:else}
               <p>Rien à faire pour l'instant.</p>
-              <p>Dans une note, le bouton Todo transforme la ligne en case à cocher. Elle apparaîtra ici.</p>
+              <p>Écris un todo ci-dessus, ou coche « Todo » dans une note : la ligne apparaîtra ici.</p>
             {/if}
           </div>
         {/each}
@@ -231,6 +254,36 @@
   .scroll {
     flex: 1;
     overflow-y: auto;
+  }
+
+  .add {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: 55.5rem;
+    height: 2.5rem;
+    margin: 0.75rem 1.25rem 0;
+    padding: 0 0.3rem 0 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+
+    &:focus-within {
+      border-color: var(--accent);
+    }
+    & > :global(svg) {
+      flex: none;
+      color: var(--muted);
+    }
+    & input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: 0;
+      outline: 0;
+      background: none;
+      -webkit-user-select: text;
+      user-select: text;
+    }
   }
 
   .column {
