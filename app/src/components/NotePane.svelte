@@ -240,8 +240,8 @@
       <div class="conflict">
         <p>
           {session?.draft.meta.conflict_of
-            ? "Cette copie contient ce qui a été écrit au même endroit sur un autre PC."
-            : "Une copie de cette note contient une autre version du même passage."}
+            ? "Un même passage a changé sur deux PC : cette copie en garde la seconde version."
+            : "Un même passage a changé sur deux PC : une copie en garde la seconde version."}
         </p>
         <button class="button primary" onclick={() => store.compare(conflict)}>Comparer</button>
       </div>
