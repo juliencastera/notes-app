@@ -173,6 +173,7 @@ fn run(cli: Cli) -> Result<()> {
                 tag,
                 profile: profile.map(str::to_owned),
                 notebook: find_notebook(&vault, profile, notebook)?,
+                without_checklists: true,
             };
             for todo in index(&vault)?.todos(&filter)? {
                 println!(

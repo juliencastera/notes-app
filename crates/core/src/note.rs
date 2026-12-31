@@ -23,6 +23,9 @@ pub struct Meta {
     /// En tête de son carnet et de toutes les notes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// Liste à part : ses cases sans échéance ni rappel ne se mêlent pas aux todos.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub checklist: bool,
     pub created: DateTime<Utc>,
     pub updated: DateTime<Utc>,
     /// Présent uniquement sur une copie de conflit : identifiant de la note d'origine.
@@ -58,6 +61,7 @@ impl Note {
                 notebook: None,
                 tags: Vec::new(),
                 pinned: false,
+                checklist: false,
                 created: now,
                 updated: now,
                 conflict_of: None,
@@ -200,6 +204,8 @@ pub fn merge(
             tags: merge_tags(b.map_or(&[], |m| &m.tags), &o.tags, &t.tags),
             // Sans ancêtre commun, une seule épingle suffit.
             pinned: pick(b.map(|m| &m.pinned), &o.pinned, &t.pinned).unwrap_or(true),
+            // Dans le doute, ses todos se voient.
+            checklist: pick(b.map(|m| &m.checklist), &o.checklist, &t.checklist).unwrap_or(false),
             created: o.created.min(t.created),
             updated: o.updated.max(t.updated),
             conflict_of,
@@ -325,6 +331,11 @@ mod tests {
             ..ours.clone()
         };
         assert!(pinned(None, &plain, &ours) && !pinned(None, &plain, &plain));
+
+        ours.meta.checklist = true;
+        let listed = |base, ours, theirs| merge(base, ours, theirs, never).unwrap().unwrap().meta.checklist;
+        assert!(listed(Some(&base), &ours, &theirs) && !listed(Some(&ours), &base, &ours));
+        assert!(listed(None, &ours, &ours) && !listed(None, &plain, &ours));
 
         theirs.meta.title = "autre titre".into();
         assert!(merge(Some(&base), &ours, &theirs, never).unwrap().is_none());

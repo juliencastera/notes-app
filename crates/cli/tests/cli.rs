@@ -38,6 +38,23 @@ fn parcours_complet() {
 
     let todos = ok(&vault, &["todos"]);
     assert!(todos.contains("Appeler le plombier") && !todos.contains("Mesurer"));
+
+    // Une liste à part ne montre que ses cases avec une échéance ou un rappel.
+    let boxes = "- [ ] Santal\n- [ ] Vétiver due:2027-02-01\n- [ ] Iris remind:2027-02-01T09:00";
+    let list = ok(&vault, &["new", "Envies", "-b", boxes]);
+    assert!(ok(&vault, &["todos"]).contains("Santal"));
+    let file = vault.join(notes_core::Vault::note_path(list.trim()).unwrap());
+    let source = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(
+        &file,
+        source.replace("title: Envies\n", "title: Envies\nchecklist: true\n"),
+    )
+    .unwrap();
+    let todos = ok(&vault, &["todos"]);
+    assert!(
+        !todos.contains("Santal") && todos.contains("Vétiver") && todos.contains("Iris"),
+        "{todos}"
+    );
     assert_eq!(ok(&vault, &["todos", "--due-by", "2027-01-04"]), "");
     assert!(ok(&vault, &["todos", "-d", "2027-01-05", "-p", "1", "-t", "travaux"]).contains("p1"));
     assert!(ok(&vault, &["todos", "-s", "done"]).contains("Mesurer"));
