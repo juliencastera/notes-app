@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { CloudOff, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Sun, Trash2 } from "@lucide/svelte";
+  import { CloudOff, Compass, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Sun, Trash2 } from "@lucide/svelte";
 
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
 
   import { tagColors } from "../lib/colors.svelte";
+  import { command } from "../lib/commands";
   import { shortDate } from "../lib/dates";
   import { edgeSpeed } from "../lib/drop";
   import { keymap } from "../lib/keymap.svelte";
@@ -14,6 +15,7 @@
   import { type Scope, store } from "../lib/store.svelte";
   import { theme } from "../lib/theme.svelte";
   import { ui } from "../lib/ui.svelte";
+  import Hint from "./Hint.svelte";
   import NotebookLook from "./NotebookLook.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import ProfileMenu from "./ProfileMenu.svelte";
@@ -168,6 +170,13 @@
 
 <nav class="sidebar" aria-label="Navigation">
   <div class="who"><ProfileMenu /></div>
+  <ul class="go">
+    <li>
+      <button title={keymap.tip(command("palette").label, "palette")} aria-haspopup="dialog" onclick={command("palette").run}>
+        <Compass size={16} /><span>Aller à…</span><Hint id="palette" />
+      </button>
+    </li>
+  </ul>
   <div class="scroll" bind:this={scroller}>
     <ul>
       <li>
@@ -352,6 +361,10 @@
 
   .who {
     padding: 0.45rem 0.6rem 0;
+  }
+
+  .go {
+    padding: 0.3rem 0.6rem 0;
   }
 
   .scroll {
