@@ -1,22 +1,14 @@
 import type { TableAction } from "./editor/types";
+import { keymap } from "./keymap.svelte";
+import { combosOf, type CommandId, shortcutOf, SHORTCUTS } from "./shortcuts";
 import { store } from "./store.svelte";
 import { theme } from "./theme.svelte";
 import { ui } from "./ui.svelte";
 
 export interface Command {
+  id?: CommandId;
   label: string;
-  /** Ex. « Ctrl+Maj+L ». */
-  keys?: string;
-  /** Touche physique attendue avec Ctrl. */
-  key?: string;
-  shift?: boolean;
-  /** Avec Alt au lieu de Ctrl. */
-  alt?: boolean;
-  /** Seule, sans Ctrl. */
-  bare?: boolean;
   run: () => void;
-  /** Ce que fait le raccourci, quand cela dépend de l'endroit où l'on est. */
-  press?: () => void;
 }
 
 function showNotes(): void {
@@ -50,46 +42,79 @@ function outsideTable(run: () => void): void {
   else run();
 }
 
-export const commands: Command[] = [
-  { label: "Nouvelle note", keys: "Ctrl+N", key: "n", run: () => void store.create() },
-  { label: "Rechercher dans les notes", keys: "Ctrl+Maj+F", key: "f", shift: true, run: focusSearch },
-  { label: "Rechercher dans la note ouverte", keys: "Ctrl+F", key: "f", run: findHere, press: findAround },
-  { label: "Aller à une note, un carnet, un tag ou une commande", keys: "Ctrl+K", key: "k", run: () => (ui.palette = "open") },
-  { label: "Revenir à la note d'avant", keys: "Alt+←", key: "arrowleft", alt: true, run: () => store.go(-1) },
-  { label: "Repartir vers la note d'après", keys: "Alt+→", key: "arrowright", alt: true, run: () => store.go(1) },
-  { label: "Voir les notes", keys: "Ctrl+1", key: "1", run: showNotes },
-  { label: "Voir les todos", keys: "Ctrl+2", key: "2", run: () => (store.view = "todos") },
-  { label: "Voir la corbeille", keys: "Ctrl+3", key: "3", run: () => (store.view = "trash") },
-  { label: "Synchroniser", keys: "Ctrl+S", key: "s", run: () => void store.syncNow() },
-  {
-    label: "Passer du texte au Markdown",
-    keys: "Ctrl+E",
-    key: "e",
-    // Sans note sous les yeux, rien ne montrerait que le mode a changé.
-    run: () => ui.editor && ui.setMode(ui.mode === "rich" ? "source" : "rich"),
-  },
-  {
-    label: "Voir les conflits",
-    run: () => (store.conflicts.length ? store.show({ kind: "conflicts" }) : store.say("Aucun conflit")),
-  },
-  { label: "Profil suivant", keys: "Ctrl+Maj+P", key: "p", shift: true, run: () => store.nextProfile() },
-  { label: "Nouveau profil", run: () => (ui.settings = "new-profile") },
-  { label: "Réglages", keys: "Ctrl+,", key: ",", run: () => (ui.settings = "open") },
-  { label: "Importer depuis Joplin", run: () => (ui.joplin = true) },
-  { label: "Citer une note", keys: "Ctrl+L", key: "l", run: () => ui.editor && (ui.palette = "link") },
-  { label: "Échéance et rappel", keys: "Ctrl+R", key: "r", run: () => outsideTable(() => (ui.reminder = ui.editor !== null)) },
-  { label: "Todo", keys: "Ctrl+T", key: "t", run: () => outsideTable(() => ui.editor?.run("todo")) },
-  {
-    label: "Insérer un tableau",
-    keys: "Ctrl+Maj+T",
-    key: "t",
-    shift: true,
-    run: () => (ui.tablePicker = ui.editor !== null),
-  },
-  { label: "Afficher ou masquer les carnets", keys: "Ctrl+Maj+B", key: "b", shift: true, run: () => (ui.focus ? (ui.focus = false) : (ui.sidebar = !ui.sidebar)) },
-  { label: "Mode concentration : plus que la page", keys: "F11", key: "f11", bare: true, run: () => ui.toggleFocus() },
-  { label: "Thème clair ou sombre", keys: "Ctrl+Maj+L", key: "l", shift: true, run: () => theme.toggle() },
-];
+/** Le profil d'après, en boucle. Rien de ce qu'on était en train d'écrire ne se perd. */
+function nextProfile(): void {
+  // Un formulaire rempli mais pas validé ne sait pas s'enregistrer seul : on ne le ferme pas à sa place.
+  if (ui.reminder) return store.say("Enregistre ou ferme d'abord le rappel, puis change de profil");
+  if (store.comparing) return store.say("Termine ou ferme d'abord la comparaison, puis change de profil");
+  // Un nom de carnet, un tag… s'enregistrent quand on quitte leur champ.
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+  if (store.nextProfile()) ui.announceProfile();
+}
+
+/** Ce que fait chaque raccourci qui vaut partout. */
+const RUN: Readonly<Record<CommandId, () => void>> = {
+  "note.new": () => void store.create(),
+  "search.all": focusSearch,
+  "search.note": findHere,
+  palette: () => (ui.palette = "open"),
+  back: () => store.go(-1),
+  forward: () => store.go(1),
+  "view.notes": showNotes,
+  "view.todos": () => (store.view = "todos"),
+  "view.trash": () => (store.view = "trash"),
+  sync: () => void store.syncNow(),
+  // Sans note sous les yeux, rien ne montrerait que le mode a changé.
+  mode: () => ui.editor && ui.setMode(ui.mode === "rich" ? "source" : "rich"),
+  conflicts: () => (store.conflicts.length ? store.show({ kind: "conflicts" }) : store.say("Aucun conflit")),
+  "profile.next": nextProfile,
+  "profile.new": () => (ui.settings = "new-profile"),
+  settings: () => (ui.settings = "open"),
+  joplin: () => (ui.joplin = true),
+  link: () => ui.editor && (ui.palette = "link"),
+  reminder: () => outsideTable(() => (ui.reminder = ui.editor !== null)),
+  todo: () => outsideTable(() => ui.editor?.run("todo")),
+  table: () => (ui.tablePicker = ui.editor !== null),
+  sidebar: () => (ui.focus ? (ui.focus = false) : (ui.sidebar = !ui.sidebar)),
+  focus: () => ui.toggleFocus(),
+  theme: () => theme.toggle(),
+  "shortcuts.guide": () => (ui.guide = !ui.guide),
+  "shortcuts.edit": () => (ui.shortcuts = true),
+};
+
+export const command = (id: CommandId): Command & { id: CommandId } => ({ id, label: shortcutOf(id).label, run: RUN[id] });
+
+/** Celles de la palette, dans l'ordre où elle les propose. */
+export const commands = (Object.keys(RUN) as CommandId[]).map(command);
+
+/** Ce qu'un raccourci fait de plus au clavier, selon l'endroit où l'on est. */
+const PRESS: Partial<Record<CommandId, () => void>> = { "search.note": findAround };
+
+/** Les touches d'office que l'éditeur ou le moteur web prendraient pour eux si on les a libérées : Ctrl+R recharge la page. */
+const CLAIMED: ReadonlySet<string | null> = new Set(
+  SHORTCUTS.flatMap((shortcut) =>
+    !("fixed" in shortcut) && (shortcut.context === "global" || shortcut.context === "editor") ? [shortcut.key] : [],
+  ),
+);
+
+/** Une frappe, avant l'éditeur et ses propres raccourcis. */
+export function press(event: KeyboardEvent): void {
+  const writing = ui.editor?.focused() ?? false;
+  const found = keymap.find(event, writing ? ["global", "editor"] : ["global"]);
+  const free = combosOf(event)[0];
+  if (!found) {
+    if (!free || !CLAIMED.has(free)) return;
+    // Rendue à la liste, à un carnet, à la corbeille : c'est là qu'elle agit.
+    if (!writing && [...keymap.keys.values()].some(({ key }) => key === free)) return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  if (!found) return;
+  if (found.action) return ui.editor?.run(found.action);
+  const id = found.id as CommandId;
+  // Derrière une fenêtre ouverte, on ne verrait pas ce que le raccourci a fait. Le guide, lui, s'ouvre par-dessus.
+  if (id === "shortcuts.guide" || !document.querySelector("dialog[open]")) (PRESS[id] ?? RUN[id])();
+}
 
 const TABLE_ACTIONS: [TableAction, string][] = [
   ["rowAbove", "Tableau : ligne au-dessus"],
@@ -124,15 +149,4 @@ export function profileCommands(): Command[] {
         }))
       : []),
   ];
-}
-
-export function matches(event: KeyboardEvent, command: Command): boolean {
-  if (command.bare) return event.key.toLowerCase() === command.key && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
-  if (command.alt) {
-    return event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === command.key;
-  }
-  if (!command.key || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
-  // Sur un clavier AZERTY, « 1 » s'obtient avec Maj : on compare alors la touche physique.
-  if (/\d/.test(command.key)) return event.code === `Digit${command.key}`;
-  return event.key.toLowerCase() === command.key && event.shiftKey === (command.shift ?? false);
 }

@@ -117,7 +117,7 @@ export interface NoteEditor {
   destroy(): void;
 }
 
-/** Le presse-papiers, hors d'un Ctrl+V. */
+/** Le presse-papiers, hors d'un collage au clavier. */
 export async function readClipboard(): Promise<{ html: string; text: string; files: File[] }> {
   const content = { html: "", text: "", files: [] as File[] };
   for (const item of await navigator.clipboard.read()) {

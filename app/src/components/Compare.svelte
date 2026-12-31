@@ -4,6 +4,7 @@
   import { api } from "../lib/api";
   import { shortDate } from "../lib/dates";
   import { assemble, type Choice, compare, compareWords, type Piece } from "../lib/diff";
+  import { keymap } from "../lib/keymap.svelte";
   import { originOf, store, titleOf } from "../lib/store.svelte";
   import type { Note } from "../lib/types";
 
@@ -81,7 +82,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (event.key === "Escape") store.comparing = null;
-    else if (event.key === "Enter" && event.ctrlKey) finish();
+    else if (keymap.is(event, "compare.finish")) finish();
     else return;
     event.preventDefault();
   }
@@ -110,7 +111,7 @@
 
 <main>
   <header>
-    <button class="button icon" title="Revenir à la note (Échap)" aria-label="Revenir à la note" onclick={() => (store.comparing = null)}>
+    <button class="button icon" title={keymap.tip("Revenir à la note", "close")} aria-label="Revenir à la note" onclick={() => (store.comparing = null)}>
       <ArrowLeft size={16} />
     </button>
     <h1>{pair ? titleOf(pair.copy) : (store.notes?.find((note) => note.id === id)?.title ?? "")}</h1>
@@ -119,7 +120,7 @@
         {pair.original ? "Garder deux notes" : "En faire une note normale"}
       </button>
       {#if pair.original}
-        <button class="button primary" title="Ctrl+Entrée" disabled={left > 0} onclick={finish}>Réunir</button>
+        <button class="button primary" title={keymap.hint("compare.finish")} disabled={left > 0} onclick={finish}>Réunir</button>
       {/if}
     {/if}
   </header>

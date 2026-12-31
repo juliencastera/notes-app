@@ -7,6 +7,7 @@
   import { tagColors } from "../lib/colors.svelte";
   import { shortDate } from "../lib/dates";
   import { edgeSpeed } from "../lib/drop";
+  import { keymap } from "../lib/keymap.svelte";
   import { menu } from "../lib/menu.svelte";
   import { notebookMenu, tagMenu } from "../lib/menus";
   import { LOST, peersOf } from "../lib/notebooks";
@@ -149,8 +150,10 @@
     adding = false;
     name = "";
     if (!title) return;
+    const { slug: profile } = store.profile;
     const slug = await store.createNotebook(title);
-    if (slug) store.show({ kind: "notebook", value: slug });
+    // On a pu changer de profil entre-temps.
+    if (slug && profile === store.profile.slug) store.show({ kind: "notebook", value: slug });
   }
 </script>
 
@@ -252,8 +255,8 @@
               onlostpointercapture={cancel}
               onpointercancel={cancel}
               onkeydown={(event) => {
-                const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-                if (!step || !event.altKey) return;
+                const step = keymap.is(event, "notebook.up") ? -1 : keymap.is(event, "notebook.down") ? 1 : 0;
+                if (!step) return;
                 event.preventDefault();
                 move(slug, step);
               }}
@@ -313,7 +316,7 @@
   <footer>
     <button
       class={["button", "sync", { failed: store.sync.error }]}
-      title="{sync.detail && `${sync.detail}\n`}Synchroniser maintenant : Ctrl+S"
+      title="{sync.detail && `${sync.detail}\n`}{keymap.tip("Synchroniser maintenant", "sync")}"
       onclick={() => store.syncNow()}
     >
       <span class={["spin", { on: store.sync.running }]}>
@@ -321,7 +324,7 @@
       </span>
       <span class="label">{sync.label}</span>
     </button>
-    <button class="button icon" title="Thème clair ou sombre (Ctrl+Maj+L)" aria-label="Changer de thème" onclick={() => theme.toggle()}>
+    <button class="button icon" title={keymap.tip("Thème clair ou sombre", "theme")} aria-label="Changer de thème" onclick={() => theme.toggle()}>
       {#if theme.scheme === "dark"}<Moon size={16} />{:else}<Sun size={16} />{/if}
     </button>
   </footer>

@@ -60,7 +60,7 @@ const disk = { notebooks: [] as Notebook[], calls: [] as [string, NotebookEdit][
 vi.mock("../src/lib/api", () => ({
   api: {
     currentVault: async () => ({ root: "C:/notes" }),
-    library: async (): Promise<Library> => ({ notes: [], notebooks: disk.notebooks, profiles: [{ slug: "perso", title: "Perso", color: "teal" }], problems: [], trash: { notes: [], notebooks: [], days: 30 }, colors: {} }),
+    library: async (): Promise<Library> => ({ notes: [], notebooks: disk.notebooks, profiles: [{ slug: "perso", title: "Perso", color: "teal" }], problems: [], trash: { notes: [], notebooks: [], days: 30 }, colors: {}, keymap: {} }),
     todos: async () => [],
     ensureNotebook: async (_: string, title: string) => title,
     editNotebooks: async (edits: [string, NotebookEdit][]) => {

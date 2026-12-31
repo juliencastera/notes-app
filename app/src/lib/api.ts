@@ -50,6 +50,7 @@ export const api = {
   trashNotebook: (slug: string, notes: string[], keep: boolean) => invoke<void>("trash_notebook", { slug, notes, keep }),
   restoreNotebook: (slug: string, notes: string[]) => invoke<void>("restore_notebook", { slug, notes }),
   /** `null` : la couleur d'office. */
+  setKeymap: (changes: Record<string, string | null>) => invoke<void>("set_keymap", { changes }),
   setTagColor: (tag: string, color: string | null) => invoke<void>("set_tag_color", { tag, color }),
   /** `slug` à `null` : nouveau profil. */
   saveProfile: (slug: string | null, title: string, color: string) =>

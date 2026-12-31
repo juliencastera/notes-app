@@ -18,11 +18,13 @@
 
 <script lang="ts">
   import { Bell, Calendar, ChevronRight, ListFilter, PanelLeft, Plus, Repeat, X } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
   import { flip } from "svelte/animate";
   import { SvelteSet } from "svelte/reactivity";
   import { fade } from "svelte/transition";
 
   import { PRIORITY_COLORS } from "../lib/colors.svelte";
+  import { keymap } from "../lib/keymap.svelte";
   import { menu } from "../lib/menu.svelte";
   import { todoMenu } from "../lib/menus";
   import { nameOf } from "../lib/names";
@@ -122,11 +124,19 @@
     void store.postponeTodos(late, dayFrom(offset), label);
   }
 
-  let draft = $state("");
+  /** Commencé puis laissé là : on le retrouve en revenant, dans le profil où on l'écrivait. */
+  const { slug: owner } = store.profile;
+  const kept = ui.drafts.get(owner);
+  let draft = $state(kept?.draft ?? "");
   /** L'échéance lue dans le texte et dont on n'a pas voulu : elle reste du texte. */
-  let refused = $state("");
+  let refused = $state(kept?.refused ?? "");
   let line = $state<HTMLInputElement>();
   const spoken = $derived(readSpoken(draft, refused));
+
+  onDestroy(() => {
+    if (draft.trim()) ui.drafts.set(owner, { draft, refused });
+    else ui.drafts.delete(owner);
+  });
 
   function refuse() {
     if (spoken) refused = draft.slice(spoken.from, spoken.to);
@@ -208,7 +218,7 @@
   <header>
     <button
       class="button icon"
-      title="Carnets (Ctrl+Maj+B)"
+      title={keymap.tip("Carnets", "sidebar")}
       aria-label="Afficher ou masquer les carnets"
       onclick={() => (ui.sidebar = !ui.sidebar)}
     >

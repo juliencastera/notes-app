@@ -3,6 +3,7 @@
 
   import { shortDate } from "../lib/dates";
   import { dropOn, movedBy } from "../lib/drop";
+  import { keymap } from "../lib/keymap.svelte";
   import { menu } from "../lib/menu.svelte";
   import { listMenu, noteMenu, notesMenu } from "../lib/menus";
   import { nameOf, restOf } from "../lib/names";
@@ -127,16 +128,16 @@
       event.preventDefault();
       if (ui.find) ui.editor?.focusFound();
       else ui.editor?.focus();
-    } else if (event.key.toLowerCase() === "a" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+    } else if (keymap.is(event, "list.all")) {
       event.preventDefault();
       store.pickAll();
     } else if (event.key === "Escape" && chosen.size) {
       event.preventDefault();
       store.unpick();
-    } else if (event.key === "Delete" && chosen.size) {
+    } else if (keymap.is(event, "list.delete") && chosen.size) {
       event.preventDefault();
       void store.remove(...chosen);
-    } else if (event.key === "Delete" && index >= 0) {
+    } else if (keymap.is(event, "list.delete") && index >= 0) {
       // La note ouverte peut venir d'ailleurs : on ne supprime que ce que la liste montre.
       event.preventDefault();
       void store.remove(rows[index]!.id);
@@ -191,23 +192,23 @@
       <button class="button icon" title="Ranger dans un carnet" aria-label="Ranger les notes choisies" onclick={() => (ui.palette = "file")}>
         <NotebookPen size={16} />
       </button>
-      <button class="button icon" title="Supprimer (Suppr)" aria-label="Supprimer les notes choisies" onclick={() => store.remove(...chosen)}>
+      <button class="button icon" title={keymap.tip("Supprimer", "list.delete")} aria-label="Supprimer les notes choisies" onclick={() => store.remove(...chosen)}>
         <Trash2 size={16} />
       </button>
-      <button class="button icon" title="Ne plus choisir (Échap)" aria-label="Ne plus choisir" onclick={() => store.unpick()}>
+      <button class="button icon" title={keymap.tip("Ne plus choisir", "close")} aria-label="Ne plus choisir" onclick={() => store.unpick()}>
         <X size={16} />
       </button>
     {:else}
       <button
         class="button icon"
-        title="Carnets (Ctrl+Maj+B)"
+        title={keymap.tip("Carnets", "sidebar")}
         aria-label="Afficher ou masquer les carnets"
         onclick={() => (ui.sidebar = !ui.sidebar)}
       >
         <PanelLeft size={16} />
       </button>
       <h1>{store.query ? "Recherche" : title}</h1>
-      <button class="button icon" title="Nouvelle note (Ctrl+N)" aria-label="Nouvelle note" onclick={() => store.create()}>
+      <button class="button icon" title={keymap.tip("Nouvelle note", "note.new")} aria-label="Nouvelle note" onclick={() => store.create()}>
         <SquarePen size={16} />
       </button>
     {/if}
@@ -307,7 +308,7 @@
             onclick={(event) => onclick(event, note.id)}
           >
             <strong>{@render marked(pieces(nameOf(note), match))}</strong>
-            <!-- Au clavier : menu de la note, ou Ctrl+K. -->
+            <!-- Au clavier : menu de la note, ou la palette. -->
             <button
               class="button icon pin"
               tabindex="-1"

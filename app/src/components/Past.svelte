@@ -7,6 +7,7 @@
   import { dayName, timeOf } from "../lib/dates";
   import { compare, compareWords, type Piece } from "../lib/diff";
   import { showNote } from "../lib/editor/preview";
+  import { keymap } from "../lib/keymap.svelte";
   import { noteIdOf } from "../lib/links";
   import { nameOf } from "../lib/names";
   import { store } from "../lib/store.svelte";
@@ -101,7 +102,7 @@
   function onkeydown(event: KeyboardEvent) {
     if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
     if (event.key === "Escape") close();
-    else if (event.key === "Enter" && event.ctrlKey) void rewind();
+    else if (keymap.is(event, "past.restore")) void rewind();
     else return;
     event.preventDefault();
   }
@@ -126,7 +127,7 @@
 
 <main>
   <header>
-    <button class="button icon" title="Revenir à la note (Échap)" aria-label="Revenir à la note" onclick={close}>
+    <button class="button icon" title={keymap.tip("Revenir à la note", "close")} aria-label="Revenir à la note" onclick={close}>
       <ArrowLeft size={16} />
     </button>
     <h1>{row ? nameOf(row) : ""}<small>Versions précédentes</small></h1>
@@ -135,7 +136,7 @@
         <button class="button" aria-pressed={!reading} onclick={() => (reading = false)}>Différences</button>
         <button class="button" aria-pressed={reading} onclick={() => (reading = true)}>Texte</button>
       </div>
-      <button class="button primary" title="Ctrl+Entrée" disabled={!past || busy} onclick={rewind}>
+      <button class="button primary" title={keymap.hint("past.restore")} disabled={!past || busy} onclick={rewind}>
         <Undo2 size={15} />Revenir à cette version
       </button>
     {/if}

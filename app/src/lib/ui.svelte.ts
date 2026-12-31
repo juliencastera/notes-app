@@ -37,7 +37,21 @@ class Ui {
   question = $state.raw<Question | null>(null);
   /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */
   settings = $state<"closed" | "open" | "new-profile">("closed");
+  /** Le guide des raccourcis, et l'écran où on les règle. */
+  guide = $state(false);
+  shortcuts = $state(false);
+  /** Montre un instant le profil où l'on vient d'arriver. Le numéro repousse la fin quand on enchaîne. */
+  arrival = $state(0);
+  /** Todo commencé et pas encore ajouté, par profil. */
+  readonly drafts = new Map<string, { draft: string; refused: string }>();
   closeAnyway = false;
+  #farewell: ReturnType<typeof setTimeout> | undefined;
+
+  announceProfile(): void {
+    clearTimeout(this.#farewell);
+    this.arrival++;
+    this.#farewell = setTimeout(() => (this.arrival = 0), 1300);
+  }
 
   toggleFocus(): void {
     this.focus = !this.focus;

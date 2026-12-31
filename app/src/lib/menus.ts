@@ -39,12 +39,14 @@ import {
 } from "@lucide/svelte";
 
 import { autoColor, COLORS, PRIORITY_COLORS, tagColors } from "./colors.svelte";
-import { commands } from "./commands";
+import { command as commandOf } from "./commands";
 import type { Action, NoteEditor, TableAction } from "./editor/types";
+import { keymap } from "./keymap.svelte";
 import { hrefTo } from "./links";
 import type { Entry, Item } from "./menu.svelte";
 import { LOST, peersOf } from "./notebooks";
 import { nameOf } from "./names";
+import type { CommandId, ShortcutId } from "./shortcuts";
 import { store } from "./store.svelte";
 import { formatDue, REPEATS } from "./tokens";
 import type { TodoRow } from "./types";
@@ -54,10 +56,10 @@ import { laterChoices, soonChoices } from "./when";
 
 const when = (condition: unknown, ...entries: Entry[]): Entry[] => (condition ? entries : []);
 
-const newNote = (): Item => ({ label: "Nouvelle note", icon: SquarePen, hint: "Ctrl+N", run: () => void store.create() });
+const newNote = (): Item => ({ label: "Nouvelle note", icon: SquarePen, hint: keymap.hint("note.new"), run: () => void store.create() });
 
 export function listMenu(): Entry[] {
-  return [newNote(), { label: "Synchroniser", icon: RefreshCw, hint: "Ctrl+S", run: () => void store.syncNow() }];
+  return [newNote(), { label: "Synchroniser", icon: RefreshCw, hint: keymap.hint("sync"), run: () => void store.syncNow() }];
 }
 
 const pinning = (ids: string[], pinned: boolean): Item => ({
@@ -124,7 +126,7 @@ export function noteMenu(id: string): Entry[] {
     ...when(store.profiles.length > 1, { label: "Changer de profil", icon: ArrowRightLeft, items: profiles }),
     ...asideFor([id]),
     "line",
-    { label: "Supprimer", icon: Trash2, hint: "Suppr", run: () => void store.remove(id) },
+    { label: "Supprimer", icon: Trash2, hint: keymap.hint("list.delete"), run: () => void store.remove(id) },
   ];
 }
 
@@ -165,7 +167,7 @@ export function notesMenu(ids: string[]): Entry[] {
     }),
     ...asideFor(ids),
     "line",
-    { label: `Supprimer les ${ids.length} notes`, icon: Trash2, hint: "Suppr", run: () => void store.remove(...ids) },
+    { label: `Supprimer les ${ids.length} notes`, icon: Trash2, hint: keymap.hint("list.delete"), run: () => void store.remove(...ids) },
   ];
 }
 
@@ -204,8 +206,8 @@ export function notebookMenu(slug: string, { rename, look, move }: NotebookActio
       },
       { label: "Icône et couleur", icon: Palette, run: look },
       { label: "Renommer", icon: Pencil, run: rename },
-      { label: "Monter", icon: ArrowUp, hint: "Alt+↑", disabled: at === 0, run: () => move(-1) },
-      { label: "Descendre", icon: ArrowDown, hint: "Alt+↓", disabled: at === peers.length - 1, run: () => move(1) },
+      { label: "Monter", icon: ArrowUp, hint: keymap.hint("notebook.up"), disabled: at === 0, run: () => move(-1) },
+      { label: "Descendre", icon: ArrowDown, hint: keymap.hint("notebook.down"), disabled: at === peers.length - 1, run: () => move(1) },
       "line",
       count
         ? {
@@ -355,23 +357,23 @@ const STYLES: [Action, string][] = [
 export function editorMenu(editor: NoteEditor, link: string | null, open: (href: string) => void): Entry[] {
   const selected = editor.hasSelection();
   const inTable = editor.inTable();
-  const command = (label: string, icon: Item["icon"], name = label): Item => {
-    const { keys, run } = commands.find((candidate) => candidate.label === name)!;
-    return { label, icon, hint: keys, run };
+  const command = (id: CommandId, icon: Item["icon"]): Item => {
+    const { label, run } = commandOf(id);
+    return { label, icon, hint: keymap.hint(id), run };
   };
-  const mark = (action: Action, label: string, icon: Item["icon"], hint?: string): Item => ({
+  const mark = (action: Action & ShortcutId, label: string, icon: Item["icon"]): Item => ({
     label,
     icon,
-    hint,
+    hint: keymap.hint(action),
     checked: ui.active.has(action),
     run: () => editor.run(action),
   });
   const table = (action: TableAction, label: string): Item => ({ label, run: () => editor.editTable(action) });
   const copy = (cut: boolean) => () => {
-    if (!editor.copy(cut)) store.say(`Utilise Ctrl+${cut ? "X" : "C"}`);
+    if (!editor.copy(cut)) store.say(`Utilise ${keymap.hint(cut ? "cut" : "copy")}`);
   };
   const paste = () =>
-    void editor.paste().catch(() => store.say("Le presse-papiers n'a pas répondu, utilise Ctrl+V", "error"));
+    void editor.paste().catch(() => store.say(`Le presse-papiers n'a pas répondu, utilise ${keymap.hint("paste")}`, "error"));
   return [
     ...when(
       link,
@@ -384,14 +386,14 @@ export function editorMenu(editor: NoteEditor, link: string | null, open: (href:
       { label: "Retirer le lien", icon: Link2Off, run: () => editor.unlink() },
       "line",
     ),
-    { label: "Couper", icon: Scissors, hint: "Ctrl+X", disabled: !selected, run: copy(true) },
-    { label: "Copier", icon: Copy, hint: "Ctrl+C", disabled: !selected, run: copy(false) },
-    { label: "Coller", icon: ClipboardPaste, hint: "Ctrl+V", run: paste },
+    { label: "Couper", icon: Scissors, hint: keymap.hint("cut"), disabled: !selected, run: copy(true) },
+    { label: "Copier", icon: Copy, hint: keymap.hint("copy"), disabled: !selected, run: copy(false) },
+    { label: "Coller", icon: ClipboardPaste, hint: keymap.hint("paste"), run: paste },
     "line",
     {
       row: [
-        mark("bold", "Gras", Bold, "Ctrl+B"),
-        mark("italic", "Italique", Italic, "Ctrl+I"),
+        mark("bold", "Gras", Bold),
+        mark("italic", "Italique", Italic),
         mark("strike", "Barré", Strikethrough),
         mark("code", "Code", Code),
       ],
@@ -423,11 +425,11 @@ export function editorMenu(editor: NoteEditor, link: string | null, open: (href:
               })),
           },
           "line" as const,
-          command("Todo", ListTodo),
-          command("Échéance et rappel", Bell),
-          command("Insérer un tableau", Table),
+          command("todo", ListTodo),
+          command("reminder", Bell),
+          command("table", Table),
         ]),
-    command("Citer une note", Link2),
+    command("link", Link2),
     { note: "Orthographe : Maj + clic droit" },
   ];
 }

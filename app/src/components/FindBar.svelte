@@ -2,6 +2,7 @@
   import { ChevronDown, ChevronUp, X } from "@lucide/svelte";
   import { untrack } from "svelte";
 
+  import { keymap } from "../lib/keymap.svelte";
   import type { Search } from "../lib/passages";
   import { ui } from "../lib/ui.svelte";
 
@@ -51,13 +52,13 @@
       {onkeydown}
     />
     <span role="status">{!find.query.trim() ? "" : total ? `${current + 1} sur ${total}` : "Aucun passage"}</span>
-    <button class="button icon" title="Précédent (Maj+Entrée)" aria-label="Passage précédent" disabled={!total} onclick={() => ui.editor?.showFound(-1)}>
+    <button class="button icon" title={keymap.tip("Précédent", "find.previous")} aria-label="Passage précédent" disabled={!total} onclick={() => ui.editor?.showFound(-1)}>
       <ChevronUp size={16} />
     </button>
     <button class="button icon" title="Suivant (Entrée)" aria-label="Passage suivant" disabled={!total} onclick={() => ui.editor?.showFound(1)}>
       <ChevronDown size={16} />
     </button>
-    <button class="button icon" title="Fermer (Échap)" aria-label="Fermer la recherche" onclick={close}><X size={16} /></button>
+    <button class="button icon" title={keymap.tip("Fermer", "close")} aria-label="Fermer la recherche" onclick={close}><X size={16} /></button>
   </div>
 {/if}
 

@@ -104,12 +104,6 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
           },
         }),
       ),
-      Prec.high(
-        keymap.of([
-          { key: "Mod-b", run: () => (editor.run("bold"), true) },
-          { key: "Mod-i", run: () => (editor.run("italic"), true) },
-        ]),
-      ),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) events.changed();

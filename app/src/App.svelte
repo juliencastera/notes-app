@@ -17,7 +17,8 @@
   import Todos from "./components/Todos.svelte";
   import Trash from "./components/Trash.svelte";
   import Welcome from "./components/Welcome.svelte";
-  import { commands, matches } from "./lib/commands";
+  import { press } from "./lib/commands";
+  import { keymap } from "./lib/keymap.svelte";
   import { menu } from "./lib/menu.svelte";
   import { checkVersion, server } from "./lib/server.svelte";
   import { store } from "./lib/store.svelte";
@@ -67,13 +68,7 @@
   });
 
   function onkeydown(event: KeyboardEvent) {
-    if (store.phase === "welcome" || event.defaultPrevented) return;
-    const command = commands.find((candidate) => matches(event, candidate));
-    if (!command) return;
-    event.preventDefault();
-    event.stopPropagation();
-    // Derrière une fenêtre ouverte, on ne verrait pas ce que le raccourci a fait.
-    if (!document.querySelector("dialog[open]")) (command.press ?? command.run)();
+    if (store.phase !== "welcome" && !event.defaultPrevented && !keymap.listening) press(event);
   }
 
   /** Les boutons latéraux de la souris, comme dans un navigateur. */
@@ -90,7 +85,7 @@
   }
 </script>
 
-<!-- Avant l'éditeur, dont certains raccourcis (Ctrl+E, Ctrl+Maj+B) ont un autre sens. -->
+<!-- Avant l'éditeur, dont certains raccourcis ont un autre sens. -->
 <svelte:window onkeydowncapture={onkeydown} {onmouseup} {oncontextmenu} />
 
 {#if store.phase === "welcome"}

@@ -4,6 +4,7 @@
   import { SvelteSet } from "svelte/reactivity";
 
   import { shortDate } from "../lib/dates";
+  import { keymap } from "../lib/keymap.svelte";
   import { menu } from "../lib/menu.svelte";
   import { askErase, restore, trashMenu } from "../lib/menus";
   import { nameOf, restOf } from "../lib/names";
@@ -110,20 +111,17 @@
 
   function onkeydown(event: KeyboardEvent) {
     const from = event.target as HTMLElement;
-    if (from.closest("select") || event.shiftKey || event.metaKey) return;
-    if (event.altKey || event.ctrlKey) {
-      const line = event.ctrlKey && event.key === "Enter" ? target() : null;
-      if (line) restore(line);
-      else if (event.altKey && previewed && event.key === "ArrowDown") move(1);
-      else if (event.altKey && previewed && event.key === "ArrowUp") move(-1);
-      else return;
-    } else if (event.key === "Escape" && store.previewing) {
+    if (from.closest("select")) return;
+    const line = keymap.is(event, "trash.restore") || keymap.is(event, "trash.erase") ? target() : null;
+    if (line) {
+      if (keymap.is(event, "trash.restore")) restore(line);
+      else askErase([line]);
+    } else if (previewed && keymap.is(event, "trash.next")) move(1);
+    else if (previewed && keymap.is(event, "trash.previous")) move(-1);
+    else if (event.shiftKey || event.metaKey || event.altKey || event.ctrlKey) return;
+    else if (event.key === "Escape" && store.previewing) {
       if (list?.contains(from) || covered()) void close();
       else resume();
-    } else if (event.key === "Delete") {
-      const line = target();
-      if (!line) return;
-      askErase([line]);
     } else if (list?.contains(from) || from === root) {
       if (!walk(event.key)) return;
     } else return;
@@ -201,7 +199,7 @@
   <header>
     <button
       class="button icon"
-      title="Carnets (Ctrl+Maj+B)"
+      title={keymap.tip("Carnets", "sidebar")}
       aria-label="Afficher ou masquer les carnets"
       onclick={() => (ui.sidebar = !ui.sidebar)}
     >

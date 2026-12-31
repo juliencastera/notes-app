@@ -5,6 +5,7 @@
   import { resolveImage } from "../lib/assets";
   import { shortDate } from "../lib/dates";
   import { showNote } from "../lib/editor/preview";
+  import { keymap } from "../lib/keymap.svelte";
   import { noteIdOf } from "../lib/links";
   import { askErase, restore } from "../lib/menus";
   import { nameOf } from "../lib/names";
@@ -76,23 +77,23 @@
 
 <section aria-label="Aperçu de {nameOf(row)}">
   <header>
-    <button class="button icon back" title="Revenir à la corbeille (Échap)" aria-label="Revenir à la corbeille" onclick={close}>
+    <button class="button icon back" title={keymap.tip("Revenir à la corbeille", "close")} aria-label="Revenir à la corbeille" onclick={close}>
       <ArrowLeft size={16} />
     </button>
     <h2>{nameOf(row)}</h2>
-    <button class="button icon" title="Note précédente (Alt+↑)" aria-label="Note précédente" disabled={at <= 0} onclick={() => move(-1)}>
+    <button class="button icon" title={keymap.tip("Note précédente", "trash.previous")} aria-label="Note précédente" disabled={at <= 0} onclick={() => move(-1)}>
       <ChevronUp size={16} />
     </button>
     <button
       class="button icon"
-      title="Note suivante (Alt+↓)"
+      title={keymap.tip("Note suivante", "trash.next")}
       aria-label="Note suivante"
       disabled={at < 0 || at === order.length - 1}
       onclick={() => move(1)}
     >
       <ChevronDown size={16} />
     </button>
-    <button class="button icon shut" title="Fermer l'aperçu (Échap)" aria-label="Fermer l'aperçu" onclick={close}>
+    <button class="button icon shut" title={keymap.tip("Fermer l'aperçu", "close")} aria-label="Fermer l'aperçu" onclick={close}>
       <X size={16} />
     </button>
   </header>
@@ -108,10 +109,10 @@
       {#if gone}Son carnet « {gone.title} » reviendra avec elle.{/if}
     </p>
     <div>
-      <button class="button" title="Suppr" onclick={() => askErase([alone(row)])}>
+      <button class="button" title={keymap.hint("trash.erase")} onclick={() => askErase([alone(row)])}>
         <Trash2 size={15} />Supprimer définitivement
       </button>
-      <button class="button primary" title="Ctrl+Entrée" onclick={() => restore(alone(row))}><Undo2 size={15} />Restaurer</button>
+      <button class="button primary" title={keymap.hint("trash.restore")} onclick={() => restore(alone(row))}><Undo2 size={15} />Restaurer</button>
     </div>
   </div>
   <!-- Le texte défile au clavier : c'est lui qui prend le focus. -->

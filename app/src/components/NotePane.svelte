@@ -23,6 +23,7 @@
   import { createRichEditor } from "../lib/editor/rich";
   import { createSourceEditor } from "../lib/editor/source";
   import type { EditorEvents, Mention, NoteEditor } from "../lib/editor/types";
+  import { keymap } from "../lib/keymap.svelte";
   import { noteIdOf } from "../lib/links";
   import { menu } from "../lib/menu.svelte";
   import { nameOf, UNTITLED } from "../lib/names";
@@ -33,6 +34,7 @@
   import Backlinks from "./Backlinks.svelte";
   import FindBar from "./FindBar.svelte";
   import Mentions from "./Mentions.svelte";
+  import Keys from "./Keys.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import Prose from "./Prose.svelte";
   import Tag from "./Tag.svelte";
@@ -246,13 +248,13 @@
           }}
         />
         <span class={["status", { error: session?.status === "error" }]} role="status">{status ?? ""}</span>
-        <div class="modes" role="group" aria-label="Mode d'écriture" title="Changer de mode (Ctrl+E)">
+        <div class="modes" role="group" aria-label="Mode d'écriture" title={keymap.tip("Changer de mode", "mode")}>
           <button class="button" aria-pressed={ui.mode === "rich"} onclick={() => ui.setMode("rich")}>Texte</button>
           <button class="button" aria-pressed={ui.mode === "source"} onclick={() => ui.setMode("source")}>Markdown</button>
         </div>
         <button
           class={["button icon focus", { on: ui.focus }]}
-          title={ui.focus ? "Quitter le mode concentration (F11)" : "Mode concentration (F11)"}
+          title={keymap.tip(ui.focus ? "Quitter le mode concentration" : "Mode concentration", "focus")}
           aria-label="Mode concentration"
           aria-pressed={ui.focus}
           onclick={() => ui.toggleFocus()}
@@ -406,7 +408,9 @@
     <div class="nothing">
       <p>Choisis une note dans la liste, ou commence-en une.</p>
       <button class="button primary" onclick={() => store.create()}>Écrire une note</button>
-      <p><kbd>Ctrl+K</kbd> pour aller partout au clavier</p>
+      {#if keymap.keys.get("palette")?.key}
+        <p><Keys combo={keymap.keys.get("palette")!.key!} /> pour aller partout au clavier</p>
+      {/if}
     </div>
   {/if}
 </main>
@@ -697,13 +701,5 @@
     padding: 2rem;
     text-align: center;
     color: var(--muted);
-  }
-
-  kbd {
-    padding: 0.1rem 0.35rem;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    font: inherit;
-    font-size: 0.8125rem;
   }
 </style>

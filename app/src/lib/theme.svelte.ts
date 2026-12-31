@@ -33,7 +33,7 @@ class ThemeChoice {
   #system = $state<Scheme>(system.matches ? "dark" : "light");
   readonly scheme = $derived<Scheme>(this.choice === "system" ? this.#system : this.choice);
   readonly current = $derived(this.favourites[this.scheme]);
-  /** Ctrl+Maj+L a quitté le mode Système : le refaire y revient. */
+  /** Le raccourci a quitté le mode Système : le refaire y revient. */
   #paused = false;
 
   constructor() {

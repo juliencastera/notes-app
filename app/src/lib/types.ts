@@ -73,6 +73,8 @@ export interface Library {
   trash: Trash;
   /** Couleurs choisies, par tag. */
   colors: Record<string, string>;
+  /** Raccourcis changés pour tous les PC : une combinaison ou `none`, par identifiant. */
+  keymap: Record<string, string>;
 }
 
 export interface Trash {

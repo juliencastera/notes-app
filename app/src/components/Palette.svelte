@@ -4,6 +4,7 @@
   import { tagColors } from "../lib/colors.svelte";
   import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
+  import { keymap } from "../lib/keymap.svelte";
   import { hrefTo } from "../lib/links";
   import { nameOf } from "../lib/names";
   import { fold, store } from "../lib/store.svelte";
@@ -59,11 +60,11 @@
     const fromCommand = (command: Command): Item => ({
       key: command.label,
       label: command.label,
-      hint: command.keys ?? "",
+      hint: (command.id && keymap.hint(command.id)) ?? "",
       run: command.run,
     });
     const notes = (store.notes ?? []).filter((note) => !linking || note.id !== store.selectedId);
-    const actions = linking ? [] : [...tableCommands(), ...profileCommands(), ...commands].filter((c) => c.key !== "k" && answers(c.label));
+    const actions = linking ? [] : [...tableCommands(), ...profileCommands(), ...commands].filter((c) => c.id !== "palette" && answers(c.label));
     const found = findNotes(notes, query, text ? 30 : linking ? 30 : 6).map(fromNote);
     const creation: Item[] =
       linking && text

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronsUpDown, Plus, Settings2 } from "@lucide/svelte";
 
+  import { keymap } from "../lib/keymap.svelte";
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
 
@@ -32,7 +33,7 @@
 <button
   bind:this={trigger}
   class="trigger"
-  title="Changer de profil (Ctrl+Maj+P)"
+  title={keymap.tip("Changer de profil", "profile.next")}
   popovertarget="profile-menu"
   aria-haspopup="menu"
   aria-expanded={open}

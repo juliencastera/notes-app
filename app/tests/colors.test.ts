@@ -13,6 +13,7 @@ vi.mock("../src/lib/api", () => ({
       problems: [],
       trash: { notes: [], notebooks: [], days: 30 },
       colors: { ...disk.colors },
+      keymap: {},
     }),
     todos: async () => [],
     async setTagColor(tag: string, color: string | null) {

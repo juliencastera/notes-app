@@ -16,6 +16,8 @@
   } from "@lucide/svelte";
 
   import { type Action, INLINE } from "../lib/editor/types";
+  import { keymap } from "../lib/keymap.svelte";
+  import type { ShortcutId } from "../lib/shortcuts";
   import { ui } from "../lib/ui.svelte";
   import Reminder from "./Reminder.svelte";
   import TablePicker from "./TablePicker.svelte";
@@ -38,11 +40,11 @@
   const keepFocus = (event: Event) => event.preventDefault();
 </script>
 
-{#snippet tool(action: Action, label: string, keys: string, Icon: typeof Bold)}
+{#snippet tool(action: Action & ShortcutId, label: string, Icon: typeof Bold)}
   <button
     class={["button icon", { spare: SPARE.has(action) }]}
     disabled={disabled || (ui.table !== null && !INLINE.has(action))}
-    title={keys ? `${label} (${keys})` : label}
+    title={keymap.tip(label, action)}
     aria-label={label}
     aria-pressed={ui.active.has(action)}
     onpointerdown={keepFocus}
@@ -66,14 +68,14 @@
     <ChevronDown size={14} />
   </span>
   <span class="gap"></span>
-  {@render tool("bold", "Gras", "Ctrl+B", Bold)}
-  {@render tool("italic", "Italique", "Ctrl+I", Italic)}
-  {@render tool("strike", "Barré", "", Strikethrough)}
-  {@render tool("code", "Code", "", Code)}
+  {@render tool("bold", "Gras", Bold)}
+  {@render tool("italic", "Italique", Italic)}
+  {@render tool("strike", "Barré", Strikethrough)}
+  {@render tool("code", "Code", Code)}
   <span class="gap"></span>
-  {@render tool("bullets", "Liste à puces", "", List)}
-  {@render tool("numbers", "Liste numérotée", "", ListOrdered)}
-  {@render tool("quote", "Citation", "", TextQuote)}
+  {@render tool("bullets", "Liste à puces", List)}
+  {@render tool("numbers", "Liste numérotée", ListOrdered)}
+  {@render tool("quote", "Citation", TextQuote)}
   <button
     class="button icon"
     {disabled}
@@ -88,7 +90,7 @@
     id="table-button"
     class="button icon"
     {disabled}
-    title="Insérer un tableau (Ctrl+Maj+T)"
+    title={keymap.tip("Insérer un tableau", "table")}
     aria-label="Insérer un tableau"
     aria-expanded={ui.tablePicker}
     onmousedown={keepFocus}
@@ -111,7 +113,7 @@
   <button
     class="button"
     disabled={disabled || ui.table !== null}
-    title="Todo (Ctrl+T)"
+    title={keymap.tip("Todo", "todo")}
     aria-pressed={ui.active.has("todo")}
     onmousedown={keepFocus}
     onclick={() => ui.editor?.run("todo")}
@@ -122,7 +124,7 @@
     id="reminder-button"
     class="button"
     disabled={disabled || ui.table !== null}
-    title="Échéance et rappel (Ctrl+R)"
+    title={keymap.tip("Échéance et rappel", "reminder")}
     aria-expanded={ui.reminder}
     onmousedown={keepFocus}
     onclick={() => (ui.reminder = !ui.reminder)}
@@ -132,7 +134,7 @@
   <button
     class="button"
     {disabled}
-    title="Citer une note (Ctrl+L, ou [[ dans le texte)"
+    title="{keymap.tip("Citer une note", "link")}, ou [[ dans le texte"
     onmousedown={keepFocus}
     onclick={() => (ui.palette = "link")}
   >

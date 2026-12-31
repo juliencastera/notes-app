@@ -4,6 +4,7 @@ import { SvelteMap } from "svelte/reactivity";
 import { api } from "./api";
 import { AutoSync, type Outcome } from "./autosync";
 import { COLORS, tagColors } from "./colors.svelte";
+import { applied, keymap } from "./keymap.svelte";
 import { newId } from "./links";
 import { nameOf, UNTITLED } from "./names";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
@@ -223,6 +224,7 @@ class Store {
       this.cards = library.profiles;
       this.problems = library.problems;
       tagColors.receive(library.colors);
+      keymap.receive(library.keymap);
       this.everyTodo = todos;
       const rows = new Map(library.notes.filter((row) => !this.removing.has(row.id)).map((row) => [row.id, row]));
       // Ce qui n'est pas encore enregistré prime sur ce que le disque vient de répondre.
@@ -306,10 +308,15 @@ class Store {
     if (target) this.open(target.id);
   }
 
-  nextProfile(): void {
+  /** Le suivant, en boucle. Rend `false` s'il n'y en a qu'un. */
+  nextProfile(): boolean {
     const { profiles } = this;
-    if (profiles.length < 2) return this.say("Tu n'as qu'un profil. Ajoutes-en un depuis son nom, en haut à gauche.");
+    if (profiles.length < 2) {
+      this.say("Tu n'as qu'un profil. Ajoutes-en un depuis son nom, en haut à gauche.");
+      return false;
+    }
     this.switchTo(profiles[(profiles.indexOf(this.profile) + 1) % profiles.length]!.slug);
+    return true;
   }
 
   private enterProfile(slug: string): void {
@@ -1034,6 +1041,12 @@ class Store {
     const { [tag]: _, ...others } = tagColors.chosen;
     tagColors.chosen = color ? { ...others, [tag]: color } : others;
     void this.write(() => api.setTagColor(tag, color), "Couleur non enregistrée");
+  }
+
+  /** Change des raccourcis pour tous les PC, d'un seul geste. Une valeur `null` rend la touche d'office. */
+  setKeymap(changes: Record<string, string | null>): void {
+    keymap.synced = applied(keymap.synced, changes);
+    void this.write(() => api.setKeymap(changes), "Raccourcis non enregistrés");
   }
 
   /** Un geste déjà à l'écran, enregistré dans l'ordre. Rend `false` si le disque l'a refusé : on relit alors tout. */
