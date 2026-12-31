@@ -2399,7 +2399,7 @@ dependencies = [
 
 [[package]]
 name = "notes-app"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "notes-core",
@@ -2416,7 +2416,7 @@ dependencies = [
 
 [[package]]
 name = "notes-cli"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2427,7 +2427,7 @@ dependencies = [
 
 [[package]]
 name = "notes-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2443,7 +2443,7 @@ dependencies = [
 
 [[package]]
 name = "notes-server"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
