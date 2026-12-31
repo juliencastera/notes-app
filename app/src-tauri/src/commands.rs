@@ -276,6 +276,12 @@ pub fn joplin_import(state: State<'_, AppState>, profile: String, folders: Vec<S
     Ok(Joplin::open(&source)?.import(&state.get()?.vault, &profile, Some(&folders))?)
 }
 
+/// Le dépôt distant du coffre, pour le donner à un autre PC.
+#[tauri::command(async)]
+pub fn remote(state: State<'_, AppState>) -> Answer<Option<String>> {
+    Ok(state.get()?.vault.remote()?)
+}
+
 /// Le serveur du NAS retenu sur ce PC, et la liaison avec lui : l'interface est prête à recevoir ses événements.
 #[tauri::command(async)]
 pub fn listen_server(app: AppHandle) -> Option<Server> {

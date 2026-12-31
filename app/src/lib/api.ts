@@ -62,6 +62,8 @@ export const api = {
   syncNow: (quiet: boolean) => invoke<SyncReport>("sync_now", { quiet }),
   joplinSurvey: () => invoke<JoplinReport | null>("joplin_survey"),
   joplinImport: (profile: string, folders: string[]) => invoke<JoplinReport>("joplin_import", { profile, folders }),
+  /** L'adresse du dépôt distant, sans identifiant. */
+  remote: () => invoke<string | null>("remote"),
   /** Se relie au serveur retenu, et le rend. */
   listenServer: () => invoke<Server | null>("listen_server"),
   setServer: (server: Server | null) => invoke<void>("set_server", { server }),

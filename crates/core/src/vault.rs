@@ -132,6 +132,22 @@ impl Vault {
         &self.root
     }
 
+    /// Adresse du dépôt distant, telle qu'on peut la donner : un identifiant écrit dedans n'en sort pas.
+    pub fn remote(&self) -> Result<Option<String>> {
+        // Pas `remote get-url`, qui applique les réécritures `insteadOf` de ce PC.
+        let url = self
+            .git()
+            .text(["config", "--get", "--default", "", "remote.origin.url"])?;
+        Ok((!url.is_empty()).then(|| match url.split_once("://") {
+            Some((scheme @ ("http" | "https"), rest)) => {
+                let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+                let host = host.rsplit('@').next().unwrap_or(host);
+                format!("{scheme}://{host}/{path}")
+            }
+            _ => url,
+        }))
+    }
+
     /// Fichiers propres à ce PC (index, verrous). Sous `.git/`, ils ne peuvent pas être versionnés par erreur.
     pub fn local(&self, name: &str) -> PathBuf {
         self.root.join(".git/notesapp").join(name)
@@ -519,6 +535,22 @@ mod tests {
         assert_eq!(slugify("../../etc"), "etc");
         assert_eq!(slugify("CON"), "n-con");
         assert_eq!(slugify("日本").len(), 26);
+    }
+
+    #[test]
+    fn l_adresse_du_depot_sort_sans_identifiant() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(&dir.path().join("v"), None).unwrap();
+        assert_eq!(vault.remote().unwrap(), None);
+        for (stored, given) in [
+            ("https://github.com/a/b.git", "https://github.com/a/b.git"),
+            ("https://moi:secret@github.com/a/b.git", "https://github.com/a/b.git"),
+            ("https://secret@github.com/a/b@c", "https://github.com/a/b@c"),
+            ("git@github.com:a/b.git", "git@github.com:a/b.git"),
+        ] {
+            vault.git().run(["config", "remote.origin.url", stored]).unwrap();
+            assert_eq!(vault.remote().unwrap().as_deref(), Some(given));
+        }
     }
 
     #[test]

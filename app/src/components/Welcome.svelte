@@ -3,10 +3,15 @@
   import { open } from "@tauri-apps/plugin-dialog";
 
   import { api } from "../lib/api";
+  import { readPairing, short } from "../lib/pairing";
+  import { server } from "../lib/server.svelte";
   import { store } from "../lib/store.svelte";
 
   let folder = $state("");
   let remote = $state("");
+  let code = $state("");
+  const pairing = $derived(readPairing(code));
+  const wrong = $derived(code.trim() !== "" && !pairing);
   let busy = $state<"create" | "open" | null>(null);
   let error = $state("");
 
@@ -14,7 +19,11 @@
     busy = kind;
     error = "";
     try {
-      store.enter((await action()).root);
+      const { root } = await action();
+      const linked = pairing?.server;
+      store.enter(root);
+      // Les notes sont là : un serveur injoignable ne doit pas les retenir.
+      if (linked) server.save(linked).catch((reason: unknown) => store.fail("Serveur non relié", reason));
     } catch (reason) {
       error = String(reason);
     } finally {
@@ -36,7 +45,7 @@
   <form
     onsubmit={(event) => {
       event.preventDefault();
-      void attempt("create", () => api.createVault(folder, remote.trim() || null));
+      void attempt("create", () => api.createVault(folder, pairing?.remote ?? (remote.trim() || null)));
     }}
   >
     <h1>Où ranger tes notes ?</h1>
@@ -50,22 +59,49 @@
       </button>
     </div>
 
-    <label for="remote">Dépôt GitHub privé <span>(facultatif)</span></label>
+    <label for="code">Code d'un autre PC <span>(facultatif)</span></label>
     <input
-      id="remote"
+      id="code"
       class="field"
-      placeholder="https://github.com/compte/notes.git"
-      bind:value={remote}
+      type="password"
+      autocomplete="off"
+      spellcheck="false"
+      aria-describedby="code-hint"
+      aria-invalid={wrong}
+      bind:value={code}
       disabled={busy !== null}
     />
-    <p class="hint">Pour retrouver tes notes sur tes autres PC. S'il en contient déjà, elles seront récupérées.</p>
+    <p id="code-hint" class={["hint", { wrong }]} role="status">
+      {#if pairing}
+        Tes notes viendront de {short(pairing.remote)}{pairing.server ? `, avec le serveur ${short(pairing.server.url)}` : ""}.
+        GitHub peut te demander de te connecter.
+      {:else if wrong}
+        Ce code est incomplet ou n'en est pas un. Copie-le de nouveau sur l'autre PC.
+      {:else}
+        Notes est déjà sur un autre PC ? Copie-y le code dans Réglages, « Relier un autre PC ».
+      {/if}
+    </p>
+
+    {#if !pairing}
+      <label for="remote">Dépôt GitHub privé <span>(facultatif)</span></label>
+      <input
+        id="remote"
+        class="field"
+        placeholder="https://github.com/compte/notes.git"
+        bind:value={remote}
+        disabled={busy !== null}
+      />
+      <p class="hint">Pour retrouver tes notes sur tes autres PC. S'il en contient déjà, elles seront récupérées.</p>
+    {/if}
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="line end">
       <button type="button" class="button" disabled={busy !== null} onclick={openExisting}>
         {busy === "open" ? "Ouverture…" : "Ouvrir un coffre existant"}
       </button>
-      <button class="button primary" disabled={busy !== null}>{busy === "create" ? "Création…" : "Commencer"}</button>
+      <button class="button primary" disabled={busy !== null || wrong}>
+        {busy !== "create" ? "Commencer" : pairing ? "Récupération…" : "Création…"}
+      </button>
     </div>
   </form>
 </main>
@@ -125,6 +161,10 @@
 
   .hint {
     font-size: 0.8125rem;
+  }
+
+  .wrong {
+    color: var(--danger);
   }
 
   .error {

@@ -69,6 +69,7 @@ fn main() {
             commands::joplin_survey,
             commands::joplin_import,
             commands::sync_now,
+            commands::remote,
             commands::listen_server,
             commands::set_server,
             commands::newer_version,

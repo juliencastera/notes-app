@@ -1,10 +1,12 @@
 <script lang="ts">
   import { getVersion } from "@tauri-apps/api/app";
 
+  import { api } from "../lib/api";
   import { keymap } from "../lib/keymap.svelte";
   import { checkVersion, server } from "../lib/server.svelte";
   import { DEFAULT_PROFILE, store } from "../lib/store.svelte";
   import type { Opening } from "../lib/opening";
+  import { writePairing } from "../lib/pairing";
   import { tally } from "../lib/trash";
   import { ui } from "../lib/ui.svelte";
   import Colors from "./Colors.svelte";
@@ -17,6 +19,21 @@
   let token = $state("");
   let refusal = $state("");
   let busy = $state(false);
+
+  /** Le dépôt à donner à un autre PC ; `undefined` tant qu'on ne sait pas. */
+  let remote = $state<string | null>();
+  let copied = $state(false);
+  let copyRefusal = $state("");
+
+  async function copyPairing() {
+    try {
+      await navigator.clipboard.writeText(writePairing({ remote: remote!, server: server.saved }));
+      copied = true;
+      copyRefusal = "";
+    } catch (error) {
+      copyRefusal = `Copie impossible : ${String(error)}`;
+    }
+  }
 
   const counts = $derived.by(() => {
     const counts = new Map<string, number>();
@@ -50,7 +67,13 @@
 
   $effect(() => {
     if (ui.settings === "closed") return;
-    name = refusal = "";
+    name = refusal = copyRefusal = "";
+    copied = false;
+    remote = undefined;
+    void api.remote().then(
+      (address) => (remote = address),
+      (error: unknown) => (copyRefusal = String(error)),
+    );
     url = server.saved?.url ?? "";
     token = server.saved?.token ?? "";
     dialog?.showModal();
@@ -259,6 +282,24 @@
         </form>
       </section>
 
+      <section aria-labelledby="settings-pairing">
+        <h2 id="settings-pairing">Relier un autre PC</h2>
+        {#if remote === null}
+          <p>Ce coffre n'a pas de dépôt GitHub : un autre PC n'aurait rien à récupérer.</p>
+        {:else}
+          <p>
+            Copie ce code, puis colle-le au premier lancement de Notes sur l'autre PC. Il contient l'adresse de ton dépôt{server.saved
+              ? " et le jeton du serveur : garde-le pour toi"
+              : ""}. GitHub demandera quand même de te connecter.
+          </p>
+          <div class="line keys">
+            <button class="button strong" disabled={!remote} onclick={copyPairing}>Copier le code</button>
+            <span class="linked copied" role="status">{copied ? "Copié" : ""}</span>
+          </div>
+        {/if}
+        {#if copyRefusal}<p class="failed" role="alert">{copyRefusal}</p>{/if}
+      </section>
+
       <div class="actions">
         {#await getVersion() then version}<small>Version {version}</small>{/await}
         <button class="button" onclick={() => checkVersion(false)}>
@@ -379,6 +420,10 @@
 
   .keys {
     margin-left: -0.6rem;
+  }
+
+  .copied {
+    align-self: center;
   }
 
   .server {

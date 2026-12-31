@@ -34,6 +34,10 @@ pnpm tauri build --no-bundle   # target\release\notes-app.exe
 
 Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adresse d'un dépôt GitHub privé.
 
+Sur un deuxième PC, un code suffit : dans les réglages du premier (Ctrl+,), « Relier un autre PC » le copie, et le premier
+lancement du second le demande. Il contient l'adresse du dépôt et, s'il y en a un, le serveur avec son jeton : passe-le par
+un gestionnaire de mots de passe. Il n'ouvre pas les notes, GitHub demande toujours de se connecter. Git doit être installé.
+
 - **Profils** : « Perso » existe d'office ; ajoute « Pro » depuis le menu en haut à gauche. L'app n'en montre qu'un à la
   fois : notes, todos, carnets, tags et recherche. Tous partagent le même dépôt GitHub. Le menu au-dessus d'une note la
   range dans un autre profil.
