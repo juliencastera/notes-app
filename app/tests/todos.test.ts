@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { byDone, byDue, dayFrom, doneToday, postponed, remindToken } from "../src/lib/todos";
+import { byDone, byDue, byNote, dayFrom, doneToday, leftLabel, leftOf, postponed, remindToken } from "../src/lib/todos";
 import type { TodoRow } from "../src/lib/types";
 
 const NOW = new Date(2027, 0, 6, 10, 0);
@@ -35,6 +35,20 @@ test("par échéance", () => {
     "Sans échéance : libre",
   ]);
   expect(dayFrom(-6, NOW)).toBe("2026-12-31");
+});
+
+test("ceux d'une note, dans l'ordre du texte", () => {
+  const first = todo("un");
+  const second = todo("deux", { done: true });
+  const other = todo("ailleurs", { note_id: "b", done: true });
+  const notes = byNote([second, other, first]);
+  expect([...notes].map(([id, todos]) => [id, todos.map(({ text }) => text)])).toEqual([
+    ["a", ["un", "deux"]],
+    ["b", ["ailleurs"]],
+  ]);
+  expect(leftOf(notes.get("a")!)).toBe(1);
+  expect([...notes.values()].map(leftLabel)).toEqual(["1 à faire", "Tout est fait"]);
+  expect(notes.get("c")).toBeUndefined();
 });
 
 test("terminés aujourd'hui, le dernier d'abord", () => {

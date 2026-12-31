@@ -10,7 +10,7 @@ import { nameOf, UNTITLED } from "./names";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
 import { NoteSession } from "./session.svelte";
 import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
-import { dayFrom, postponed, remindToken } from "./todos";
+import { byNote, dayFrom, postponed, remindToken } from "./todos";
 import { localMinute } from "./tokens";
 import { type Binned, binned, nextOf } from "./trash";
 import type { Meta, Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow, Trash } from "./types";
@@ -138,6 +138,9 @@ class Store {
       return note && (!note.checklist || dated(todo));
     });
   });
+
+  /** Tous ceux d'une note, même tenue hors de Todos : elle dit elle-même ce qu'il lui reste. */
+  todosIn = $derived(byNote(this.everyTodo ?? []));
 
   tags = $derived.by(() => {
     const counts = new Map<string, number>();

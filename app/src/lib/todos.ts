@@ -1,4 +1,4 @@
-/** Range les todos par échéance, et ceux qui sont terminés par date de fin. */
+/** Range les todos par échéance, par note, et ceux qui sont terminés par date de fin. */
 import { localMinute } from "./tokens";
 import type { TodoRow } from "./types";
 
@@ -25,6 +25,25 @@ export function byDue(todos: TodoRow[], now = new Date()): Group[] {
     groups[!date ? 4 : date < today ? 0 : date === today ? 1 : date <= week ? 2 : 3]!.todos.push(todo);
   }
   return groups.filter((group) => group.todos.length);
+}
+
+/** Ceux de chaque note, dans l'ordre du texte. */
+export function byNote(todos: readonly TodoRow[]): Map<string, TodoRow[]> {
+  const notes = new Map<string, TodoRow[]>();
+  for (const todo of todos) {
+    const own = notes.get(todo.note_id);
+    if (own) own.push(todo);
+    else notes.set(todo.note_id, [todo]);
+  }
+  for (const own of notes.values()) own.sort((a, b) => a.line - b.line);
+  return notes;
+}
+
+export const leftOf = (todos: readonly TodoRow[]): number => todos.filter((todo) => !todo.done).length;
+
+export function leftLabel(todos: readonly TodoRow[]): string {
+  const left = leftOf(todos);
+  return left ? `${left} à faire` : "Tout est fait";
 }
 
 const latestFirst = (a: TodoRow, b: TodoRow) => (b.done_at ?? "").localeCompare(a.done_at ?? "");

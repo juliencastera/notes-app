@@ -35,6 +35,7 @@
   import FindBar from "./FindBar.svelte";
   import Mentions from "./Mentions.svelte";
   import Keys from "./Keys.svelte";
+  import NoteTodos from "./NoteTodos.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import Prose from "./Prose.svelte";
   import Tag from "./Tag.svelte";
@@ -114,6 +115,10 @@
     return place;
   }
 
+  function revealLine(editor: NoteEditor, line: number) {
+    editor.reveal(line > 1 ? editor.body().split("\n", line - 1).join("\n").length + 1 : 0);
+  }
+
   /** Monte l'éditeur d'une note. Il est recréé à chaque note : l'historique d'annulation ne passe pas de l'une à l'autre. */
   function mount(host: HTMLElement, session: NoteSession, mode: Mode): () => void {
     session.collect();
@@ -137,8 +142,7 @@
     session.leaving = leaving;
 
     if (store.reveal !== null) {
-      const start = body.split("\n", store.reveal - 1).join("\n").length + 1;
-      current.reveal(start);
+      revealLine(current, store.reveal);
       store.reveal = null;
     } else if (place?.serial === serial && place.mode === mode) {
       // Le texte a changé ailleurs pendant qu'on le lisait : ni le curseur ni la page ne doivent bouger.
@@ -323,6 +327,12 @@
               <ChevronDown size={13} />
             </span>
           </label>
+        {/if}
+        {const todos = $derived(store.selectedId ? store.todosIn.get(store.selectedId) : undefined)}
+        {#if todos}
+          {#key store.selectedId}
+            <NoteTodos {todos} reveal={(line) => ui.editor && revealLine(ui.editor, line)} />
+          {/key}
         {/if}
         {#if session ? session.draft.meta.checklist : row?.checklist}
           <span class="aside" title="Ses cases n'apparaissent dans Todos qu'avec une échéance ou un rappel">
