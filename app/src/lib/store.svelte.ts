@@ -311,14 +311,18 @@ class Store {
     if (target) this.open(target.id);
   }
 
-  /** Le suivant, en boucle. Rend `false` s'il n'y en a qu'un. */
+  /** Celui où mène « Profil suivant », en boucle. */
+  following = $derived(
+    this.profiles.length > 1 ? this.profiles[(this.profiles.indexOf(this.profile) + 1) % this.profiles.length]! : null,
+  );
+
+  /** Rend `false` s'il n'y a qu'un profil. */
   nextProfile(): boolean {
-    const { profiles } = this;
-    if (profiles.length < 2) {
+    if (!this.following) {
       this.say("Tu n'as qu'un profil. Ajoutes-en un depuis son nom, en haut à gauche.");
       return false;
     }
-    this.switchTo(profiles[(profiles.indexOf(this.profile) + 1) % profiles.length]!.slug);
+    this.switchTo(this.following.slug);
     return true;
   }
 

@@ -4,6 +4,7 @@
   import { keymap } from "../lib/keymap.svelte";
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
+  import Hint from "./Hint.svelte";
 
   const current = $derived(store.profile);
   let menu = $state<HTMLElement>();
@@ -44,7 +45,7 @@
     enter();
   }}
 >
-  <i data-profile={current.color}></i><span>{current.title}</span><ChevronsUpDown size={14} />
+  <i data-profile={current.color}></i><b><span>{current.title}</span>{#if store.following}<Hint id="profile.next" />{/if}</b><ChevronsUpDown size={14} />
 </button>
 <div
   bind:this={menu}
@@ -70,6 +71,7 @@
       onclick={() => run(() => store.switchTo(profile.slug))}
     >
       <i data-profile={profile.color}></i><span>{profile.title}</span>
+      {#if profile === store.following}<Hint id="profile.next" />{/if}
     </button>
   {/each}
   <hr aria-hidden="true" />
@@ -79,7 +81,7 @@
     onpointermove={(event) => event.currentTarget.focus()}
     onclick={() => run(() => (ui.settings = "new-profile"))}
   >
-    <Plus size={15} /><span>Nouveau profil</span>
+    <Plus size={15} /><span>Nouveau profil</span><Hint id="profile.new" />
   </button>
   <button
     role="menuitem"
@@ -87,7 +89,7 @@
     onpointermove={(event) => event.currentTarget.focus()}
     onclick={() => run(() => (ui.settings = "open"))}
   >
-    <Settings2 size={15} /><span>Réglages</span>
+    <Settings2 size={15} /><span>Réglages</span><Hint id="settings" />
   </button>
 </div>
 
@@ -128,6 +130,25 @@
     white-space: nowrap;
   }
 
+  /* Une seule rangée : à côté d'un nom long, le raccourci passe dessous, hors de vue. */
+  b {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 0.5rem;
+    min-width: 0;
+    height: 1.45em;
+    overflow: hidden;
+    font-weight: inherit;
+
+    & span {
+      flex: none;
+      max-width: 100%;
+    }
+  }
+
   i {
     flex: none;
     width: 0.8rem;
@@ -139,7 +160,9 @@
 
   .popup {
     inset: 3.1rem auto auto 0.6rem;
-    width: 14rem;
+    width: max-content;
+    min-width: 14rem;
+    max-width: 26rem;
     max-height: calc(100dvh - 4rem);
     overflow-y: auto;
 
