@@ -27,6 +27,7 @@ Exemple complet, vérifié par les tests : [exemple-note.md](exemple-note.md).
 | `notebook` | non | slug d'un fichier de `notebooks/` |
 | `profile` | non | slug d'un fichier de `profiles/` ; absent : `perso` |
 | `tags` | non | liste |
+| `pinned` | non | `true` : en tête de son carnet et de toutes les notes |
 | `conflict_of` | non | sur une copie de conflit : `id` de l'original |
 | `deleted` | non | UTC, RFC 3339 : dans la corbeille depuis cette date |
 | `source_url` | non | page d'origine d'une note importée de Joplin |

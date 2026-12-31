@@ -215,6 +215,7 @@ impl Joplin {
                     tags: self.tags.get(&item.id).cloned().unwrap_or_default(),
                     created: date(item.created),
                     updated: date(item.updated),
+                    pinned: false,
                     conflict_of: None,
                     deleted: None,
                     extra,

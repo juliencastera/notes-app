@@ -20,6 +20,9 @@ pub struct Meta {
     pub notebook: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// En tête de son carnet et de toutes les notes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
     pub created: DateTime<Utc>,
     pub updated: DateTime<Utc>,
     /// Présent uniquement sur une copie de conflit : identifiant de la note d'origine.
@@ -54,6 +57,7 @@ impl Note {
                 profile: None,
                 notebook: None,
                 tags: Vec::new(),
+                pinned: false,
                 created: now,
                 updated: now,
                 conflict_of: None,
@@ -194,6 +198,8 @@ pub fn merge(
             profile,
             notebook,
             tags: merge_tags(b.map_or(&[], |m| &m.tags), &o.tags, &t.tags),
+            // Sans ancêtre commun, une seule épingle suffit.
+            pinned: pick(b.map(|m| &m.pinned), &o.pinned, &t.pinned).unwrap_or(true),
             created: o.created.min(t.created),
             updated: o.updated.max(t.updated),
             conflict_of,
@@ -305,6 +311,20 @@ mod tests {
         assert_eq!(merged.meta.title, "nouveau titre");
         assert_eq!(merged.meta.notebook.as_deref(), Some("travail"));
         assert_eq!(merged.meta.tags, ["a", "d", "c"]);
+
+        // L'épingle ne met jamais deux PC en conflit.
+        ours.meta.pinned = true;
+        let pinned = |base, ours, theirs| merge(base, ours, theirs, never).unwrap().unwrap().meta.pinned;
+        assert!(pinned(Some(&base), &ours, &theirs) && pinned(Some(&base), &theirs, &ours));
+        assert!(!pinned(Some(&ours), &ours, &base) && !pinned(Some(&ours), &base, &ours));
+        let plain = Note {
+            meta: Meta {
+                pinned: false,
+                ..ours.meta.clone()
+            },
+            ..ours.clone()
+        };
+        assert!(pinned(None, &plain, &ours) && !pinned(None, &plain, &plain));
 
         theirs.meta.title = "autre titre".into();
         assert!(merge(Some(&base), &ours, &theirs, never).unwrap().is_none());

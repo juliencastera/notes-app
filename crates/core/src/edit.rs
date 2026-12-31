@@ -219,6 +219,7 @@ pub(crate) fn conflict_copy(ours: &Note) -> Note {
         Local::now().format("%d/%m/%Y %H:%M")
     );
     copy.meta.conflict_of = Some(ours.meta.id.clone());
+    copy.meta.pinned = false;
     copy.meta.updated = now();
     copy
 }
@@ -324,6 +325,7 @@ mod tests {
         let mut filed = note.clone();
         filed.meta.notebook = Some("maison".into());
         filed.meta.tags = vec!["urgent".into()];
+        filed.meta.pinned = true;
         let saved = vault.save_edit(Some(&note), &filed).unwrap().note;
         assert_eq!((&saved, saved.meta.updated), (&filed, note.meta.updated));
         // Rangée ici pendant que la CLI écrit : c'est le texte qui la date, et le carnet est gardé.

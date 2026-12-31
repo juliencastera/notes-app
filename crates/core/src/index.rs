@@ -12,15 +12,16 @@ use crate::vault::DEFAULT_PROFILE;
 use crate::{Note, Vault, todo};
 
 /// À incrémenter à chaque changement de schéma ou d'extraction : l'index est alors reconstruit.
-const VERSION: i64 = 7;
+const VERSION: i64 = 8;
 
-const NOTE: &str = "n.id, n.title, n.profile, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt, n.deleted";
+const NOTE: &str =
+    "n.id, n.title, n.profile, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt, n.deleted, n.pinned";
 
 const SCHEMA: &str = "
 CREATE TABLE notes (
     num INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, mtime INTEGER NOT NULL, size INTEGER NOT NULL, title TEXT NOT NULL,
     profile TEXT NOT NULL, notebook TEXT, tags TEXT NOT NULL, updated TEXT NOT NULL, conflict_of TEXT, excerpt TEXT NOT NULL,
-    deleted TEXT
+    deleted TEXT, pinned INTEGER NOT NULL
 );
 CREATE TABLE todos (
     note_id TEXT NOT NULL, line INTEGER NOT NULL, done INTEGER NOT NULL, text TEXT NOT NULL, priority INTEGER,
@@ -49,6 +50,8 @@ pub struct NoteRow {
     pub excerpt: String,
     /// Dans la corbeille depuis cette date.
     pub deleted: Option<String>,
+    /// En tête de son carnet et de toutes les notes.
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -291,6 +294,7 @@ impl Index {
                 tags: json_list(row, 6)?,
                 excerpt: row.get(7)?,
                 deleted: row.get(8)?,
+                pinned: row.get(9)?,
             })
         };
         let mut statement = self.db.prepare(sql)?;
@@ -339,8 +343,8 @@ fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Resul
     let meta = &note.meta;
     let date = |at: chrono::DateTime<chrono::Utc>| at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     tx.execute(
-        "INSERT INTO notes (id, mtime, size, title, notebook, tags, updated, conflict_of, excerpt, profile, deleted)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        "INSERT INTO notes (id, mtime, size, title, notebook, tags, updated, conflict_of, excerpt, profile, deleted, pinned)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             meta.id,
             mtime,
@@ -353,6 +357,7 @@ fn insert(tx: &Transaction<'_>, note: &Note, (mtime, size): (i64, i64)) -> Resul
             note.excerpt(),
             meta.profile.as_deref().unwrap_or(DEFAULT_PROFILE),
             meta.deleted.map(date),
+            meta.pinned,
         ],
     )?;
     // Dans la corbeille, elle n'est plus ni trouvée, ni citée, et ses todos ne rappellent plus rien.
