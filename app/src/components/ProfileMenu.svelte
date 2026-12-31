@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronsUpDown, Plus, Settings2 } from "@lucide/svelte";
+  import { ChevronsUpDown, Keyboard, Plus, Settings2 } from "@lucide/svelte";
 
   import { keymap } from "../lib/keymap.svelte";
   import { store } from "../lib/store.svelte";
@@ -90,6 +90,14 @@
     onclick={() => run(() => (ui.settings = "open"))}
   >
     <Settings2 size={15} /><span>Réglages</span><Hint id="settings" />
+  </button>
+  <button
+    role="menuitem"
+    tabindex="-1"
+    onpointermove={(event) => event.currentTarget.focus()}
+    onclick={() => run(() => (ui.guide = true))}
+  >
+    <Keyboard size={15} /><span>Guide des raccourcis</span><Hint id="shortcuts.guide" />
   </button>
 </div>
 
