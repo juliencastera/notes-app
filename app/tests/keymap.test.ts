@@ -349,6 +349,28 @@ describe("frappe", () => {
     expect(letter.defaultPrevented).toBe(false);
   });
 
+  test("la touche des notes ramène où on en était, puis montre tout", async () => {
+    const { press, store, ui } = await start();
+    const notes = () => press(stroke("ctrl &", "Digit1"));
+    const maison = { kind: "notebook", value: "maison" } as const;
+    store.show(maison);
+    for (const view of ["todos", "trash"] as const) {
+      store.view = view;
+      notes();
+      expect([store.view, store.scope]).toEqual(["notes", maison]);
+    }
+    // En concentration, la liste est cachée : on la retrouve d'abord.
+    store.selectedId = "a";
+    ui.focus = true;
+    notes();
+    expect([ui.focus, store.scope]).toEqual([false, maison]);
+    notes();
+    expect([store.view, store.scope]).toEqual(["notes", { kind: "all" }]);
+    store.query = "pain";
+    notes();
+    expect([store.query, store.scope]).toEqual(["", { kind: "all" }]);
+  });
+
   test("une touche rendue à la liste lui parvient", async () => {
     const { press, assign, conflicts, keymap } = await start();
     assign("list.all", "Mod+E", true, conflicts("list.all", "Mod+E"));

@@ -16,6 +16,13 @@ function showNotes(): void {
   store.view = "notes";
 }
 
+/** Revient aux notes là où on en était. Si leur liste est déjà sous les yeux, les montre toutes. */
+function backToNotes(): void {
+  const listed = store.view === "notes" && !(ui.focus && store.selectedId);
+  if (listed) store.show({ kind: "all" });
+  else showNotes();
+}
+
 function focusSearch(): void {
   showNotes();
   requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.select());
@@ -60,7 +67,7 @@ const RUN: Readonly<Record<CommandId, () => void>> = {
   palette: () => (ui.palette = "open"),
   back: () => store.go(-1),
   forward: () => store.go(1),
-  "view.notes": showNotes,
+  "view.notes": backToNotes,
   "view.todos": () => (store.view = "todos"),
   "view.trash": () => (store.view = "trash"),
   sync: () => void store.syncNow(),

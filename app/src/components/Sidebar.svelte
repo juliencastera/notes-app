@@ -180,7 +180,12 @@
   <div class="scroll" bind:this={scroller}>
     <ul>
       <li>
-        <button aria-current={current({ kind: "all" }) || undefined} onclick={() => store.show({ kind: "all" })}>
+        <!-- Depuis Todos ou la corbeille, le raccourci ramène d'abord au carnet qu'on regardait. -->
+        <button
+          title={store.view === "notes" || store.scope.kind === "all" ? keymap.tip("Voir toutes les notes", "view.notes") : undefined}
+          aria-current={current({ kind: "all" }) || undefined}
+          onclick={() => store.show({ kind: "all" })}
+        >
           <i class="tint" data-profile="blue"><NotebookText size={16} /></i><span>Toutes les notes</span>
           <small>{store.notes?.length ?? ""}</small>
         </button>

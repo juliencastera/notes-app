@@ -92,7 +92,8 @@ Les touches d'origine, avant tes changements :
 | Ctrl+F | Rechercher dans la note ouverte, ou dans toutes depuis la liste |
 | Alt+← / Alt+→ | Revenir à la note d'avant, ou repartir (aussi avec les boutons latéraux de la souris) |
 | Ctrl+Maj+F | Rechercher dans toutes les notes |
-| Ctrl+1, Ctrl+2, Ctrl+3 | Notes, todos, corbeille |
+| Ctrl+1 | Revenir aux notes là où tu en étais ; si tu y es déjà, toutes les notes |
+| Ctrl+2, Ctrl+3 | Todos, corbeille |
 | Ctrl+E | Passer du texte au Markdown |
 | Ctrl+T | Transformer la ligne en todo |
 | Ctrl+R | Échéance, rappel, priorité |

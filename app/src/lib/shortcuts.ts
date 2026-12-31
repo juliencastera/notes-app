@@ -67,7 +67,7 @@ export const SHORTCUTS = [
     why: "Tu as suivi un lien pour vérifier un détail : tu reviens où tu écrivais.",
   },
   { id: "forward", label: "Repartir vers la note d'après", category: "Se déplacer", context: "global", key: "Alt+ArrowRight" },
-  { id: "view.notes", label: "Voir les notes", category: "Se déplacer", context: "global", key: "Mod+1" },
+  { id: "view.notes", label: "Voir les notes, puis toutes les notes", category: "Se déplacer", context: "global", key: "Mod+1" },
   { id: "view.todos", label: "Voir les todos", category: "Se déplacer", context: "global", key: "Mod+2" },
   { id: "view.trash", label: "Voir la corbeille", category: "Se déplacer", context: "global", key: "Mod+3" },
   { id: "conflicts", label: "Voir les conflits", category: "Se déplacer", context: "global", key: null },
