@@ -25,6 +25,13 @@
       "assetProtocol": { "enable": true, "scope": [] }
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERENDJCOEU1NkY0NDI4MUQKUldRZEtFUnY1YmhDM1YwU2JtQlFHdGttSFE2dnRsWVAzVHRMQnVLbVdMVXVuM2t2b3VGZWVDK0MK",
+      "endpoints": ["https://github.com/juliencastera/notes-app/releases/latest/download/latest.json"],
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis", "deb"],

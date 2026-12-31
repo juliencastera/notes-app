@@ -8,11 +8,12 @@ use notes_core::index::{Hit, NoteRow, TodoFilter, TodoRow};
 use notes_core::vault::{Notebook, NotebookEdit, Profile};
 use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, TodoEdit, Vault, Version, joplin};
 use serde::{Serialize, Serializer};
-use tauri::ipc::{InvokeBody, Request};
+use tauri::ipc::{Channel, InvokeBody, Request};
 use tauri::{AppHandle, State, Theme, WebviewWindow};
 
-use crate::net::{self, Update};
+use crate::net;
 use crate::state::{self, AppState, Server, remember_vault, remembered_vault};
+use crate::update;
 
 /// Transmet à l'interface le message complet de l'erreur, causes comprises.
 #[derive(Debug)]
@@ -305,8 +306,18 @@ pub fn set_server(app: AppHandle, server: Option<Server>) -> Answer<()> {
 }
 
 #[tauri::command]
-pub async fn newer_version(app: AppHandle) -> Answer<Option<Update>> {
-    Ok(net::newer(&app.package_info().version.to_string()).await?)
+pub async fn newer_version(app: AppHandle) -> Answer<Option<String>> {
+    Ok(update::check(&app).await?)
+}
+
+#[tauri::command]
+pub async fn download_update(app: AppHandle, progress: Channel<u8>) -> Answer<()> {
+    Ok(update::download(&app, progress).await?)
+}
+
+#[tauri::command(async)]
+pub fn install_update(app: AppHandle) -> Answer<()> {
+    Ok(update::install(&app)?)
 }
 
 #[tauri::command(async)]

@@ -24,9 +24,10 @@
   import { keymap } from "./lib/keymap.svelte";
   import { menu } from "./lib/menu.svelte";
   import { widthOf } from "./lib/panes";
-  import { checkVersion, server } from "./lib/server.svelte";
+  import { server } from "./lib/server.svelte";
   import { store } from "./lib/store.svelte";
   import { ui } from "./lib/ui.svelte";
+  import { updates } from "./lib/update.svelte";
 
   /** Mode concentration ; sans note à l'écran, il attend. */
   const alone = $derived(ui.focus && store.view === "notes" && store.selectedId !== null);
@@ -37,7 +38,7 @@
 
   onMount(() => {
     void store.start();
-    void checkVersion(true);
+    void updates.check(true);
     const listening = server.start();
     const window = getCurrentWindow();
     // Rien de ce qui vient d'être écrit ne se perd à la fermeture.

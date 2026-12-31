@@ -146,8 +146,3 @@ export interface Server {
 
 /** Où en est la liaison avec le serveur. */
 export type Link = { state: "off" | "connecting" | "connected" } | { state: "failed"; reason: string };
-
-export interface Update {
-  version: string;
-  url: string;
-}

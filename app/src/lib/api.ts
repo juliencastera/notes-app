@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 import type {
   Hit,
@@ -13,7 +13,6 @@ import type {
   SyncReport,
   TodoEdit,
   TodoRow,
-  Update,
   Version,
 } from "./types";
 
@@ -67,7 +66,13 @@ export const api = {
   /** Se relie au serveur retenu, et le rend. */
   listenServer: () => invoke<Server | null>("listen_server"),
   setServer: (server: Server | null) => invoke<void>("set_server", { server }),
-  newerVersion: () => invoke<Update | null>("newer_version"),
+  /** Le numéro de la dernière version publiée, si elle est plus récente. */
+  newerVersion: () => invoke<string | null>("newer_version"),
+  /** Celle que `newerVersion` vient de trouver. */
+  downloadUpdate: (progress: (percent: number) => void) =>
+    invoke<void>("download_update", { progress: new Channel<number>(progress) }),
+  /** Ne revient que si l'installation échoue : l'application redémarre. */
+  installUpdate: () => invoke<void>("install_update"),
   dressWindow: (color: number[], scheme: "light" | "dark" | null) => invoke<void>("dress_window", { color, scheme }),
   showWindow: () => invoke<void>("show_window"),
 };

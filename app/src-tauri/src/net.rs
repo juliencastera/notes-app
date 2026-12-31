@@ -1,17 +1,16 @@
-//! Les deux seules conversations de l'application hors de Git : le serveur du NAS et l'annonce des nouvelles versions.
+//! La liaison avec le serveur du NAS.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
 use reqwest::{StatusCode, Url};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::async_runtime::{JoinHandle, spawn};
 use tauri::{AppHandle, Emitter};
 
 use crate::state::Server;
 
-const RELEASES: &str = "https://api.github.com/repos/juliencastera/notes-app/releases/latest";
 /// Le serveur donne signe de vie toutes les 25 s : au-delà, la connexion est morte (veille, Wi-Fi changé).
 const SILENCE: Duration = Duration::from_secs(60);
 const RETRIES: [u64; 4] = [5, 15, 60, 300];
@@ -105,48 +104,6 @@ pub fn address(url: &str) -> Result<Url> {
     }
 }
 
-#[derive(Serialize)]
-pub struct Update {
-    version: String,
-    /// Le fichier à installer sur ce système, sinon la page de la version.
-    url: String,
-}
-
-/// La dernière version publiée, si elle est plus récente que celle-ci.
-pub async fn newer(current: &str) -> Result<Option<Update>> {
-    #[derive(Deserialize)]
-    struct Release {
-        tag_name: String,
-        html_url: String,
-        assets: Vec<Asset>,
-    }
-    #[derive(Deserialize)]
-    struct Asset {
-        name: String,
-        browser_download_url: String,
-    }
-    let client = client()?.timeout(Duration::from_secs(15)).build()?;
-    let reply = client.get(RELEASES).send().await.map_err(plain)?;
-    // Aucune version publiée.
-    if reply.status() == StatusCode::NOT_FOUND {
-        return Ok(None);
-    }
-    let release: Release = reply.error_for_status().map_err(plain)?.json().await.map_err(plain)?;
-    let version = release.tag_name.trim_start_matches('v').to_owned();
-    if !is_newer(&version, current) {
-        return Ok(None);
-    }
-    let suffix = if cfg!(windows) { ".exe" } else { ".deb" };
-    let file = release.assets.into_iter().find(|asset| asset.name.ends_with(suffix));
-    let url = file.map_or(release.html_url, |asset| asset.browser_download_url);
-    Ok(Some(Update { version, url }))
-}
-
-fn is_newer(version: &str, current: &str) -> bool {
-    let numbers = |text: &str| -> Option<Vec<u64>> { text.split('.').map(|part| part.parse().ok()).collect() };
-    matches!((numbers(version), numbers(current)), (Some(new), Some(old)) if new > old)
-}
-
 fn client() -> Result<reqwest::ClientBuilder> {
     Ok(reqwest::Client::builder()
         .user_agent("notes-app")
@@ -154,7 +111,7 @@ fn client() -> Result<reqwest::ClientBuilder> {
 }
 
 /// Un message pour l'utilisateur plutôt que la chaîne d'erreurs de la bibliothèque.
-fn plain(error: reqwest::Error) -> anyhow::Error {
+pub fn plain(error: reqwest::Error) -> anyhow::Error {
     let what = if error.is_connect() || error.is_timeout() {
         "injoignable"
     } else {
@@ -166,12 +123,6 @@ fn plain(error: reqwest::Error) -> anyhow::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn versions() {
-        assert!(is_newer("0.10.0", "0.9.9") && is_newer("1.0.0", "0.1.0"));
-        assert!(!is_newer("0.1.0", "0.1.0") && !is_newer("0.0.9", "0.1.0") && !is_newer("demain", "0.1.0"));
-    }
 
     #[test]
     fn le_jeton_ne_part_en_clair_qu_a_la_maison() {

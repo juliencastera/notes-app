@@ -91,7 +91,9 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes, GitHub demande toujo
   passage par passage ; le résultat s'annule.
 - **Joplin** : Ctrl+K puis « Importer depuis Joplin ». Tu choisis les carnets à ranger dans le profil affiché. Joplin
   n'est pas modifié, et relancer l'import n'ajoute que les nouvelles notes.
-- **Mises à jour** : l'app signale une nouvelle version et ouvre le téléchargement de l'installeur.
+- **Mises à jour** : l'app signale une nouvelle version au démarrage, et dans les réglages sur demande. « Installer » la
+  télécharge, vérifie sa signature, enregistre les notes, l'installe et redémarre. Sous Linux, le système demande le mot de
+  passe.
 
 Les touches d'origine, avant tes changements :
 
@@ -184,7 +186,12 @@ Les messages suivent [Conventional Commits](https://www.conventionalcommits.org/
 fusionner publie la release, puis GitHub Actions y ajoute l'installeur Windows et le paquet Debian/Ubuntu. Sur les autres
 branches, les mêmes tests et les mêmes builds tournent sans rien publier.
 
-À régler une fois dans GitHub : *Settings › Actions › General › Allow GitHub Actions to create and approve pull requests*.
+À régler une fois dans GitHub :
+
+- *Settings › Actions › General › Allow GitHub Actions to create and approve pull requests* ;
+- *Settings › Secrets and variables › Actions* : le secret `TAURI_SIGNING_PRIVATE_KEY`, contenu de la clé privée créée par
+  `pnpm tauri signer generate`. Elle signe les mises à jour, et sa clé publique est dans `tauri.conf.json`. Garde-la à
+  l'abri : si elle est perdue, les apps installées refuseront les versions suivantes, à réinstaller à la main.
 
 ## Arborescence
 

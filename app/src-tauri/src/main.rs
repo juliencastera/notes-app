@@ -3,6 +3,7 @@
 mod commands;
 mod net;
 mod state;
+mod update;
 
 use std::time::Duration;
 
@@ -17,8 +18,10 @@ fn main() {
                 .open_js_links_on_click(false)
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             app.manage(state::AppState::default());
+            app.manage(update::Found::default());
             // Construite ici plutôt que par la configuration, seule façon de permettre « Coller » au clic droit.
             let window = app.config().app.windows.first().expect("fenêtre principale");
             tauri::WebviewWindowBuilder::from_config(app.handle(), window)?
@@ -73,6 +76,8 @@ fn main() {
             commands::listen_server,
             commands::set_server,
             commands::newer_version,
+            commands::download_update,
+            commands::install_update,
             commands::dress_window,
             commands::show_window,
         ])

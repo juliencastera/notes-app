@@ -3,12 +3,13 @@
 
   import { api } from "../lib/api";
   import { keymap } from "../lib/keymap.svelte";
-  import { checkVersion, server } from "../lib/server.svelte";
+  import { server } from "../lib/server.svelte";
   import { DEFAULT_PROFILE, store } from "../lib/store.svelte";
   import type { Opening } from "../lib/opening";
   import { writePairing } from "../lib/pairing";
   import { tally } from "../lib/trash";
   import { ui } from "../lib/ui.svelte";
+  import { updates } from "../lib/update.svelte";
   import Colors from "./Colors.svelte";
   import Themes from "./Themes.svelte";
   import TrashDays from "./TrashDays.svelte";
@@ -19,6 +20,26 @@
   let token = $state("");
   let refusal = $state("");
   let busy = $state(false);
+
+  const { stage } = $derived(updates);
+
+  /** Où en est la mise à jour ; rien tant qu'on n'a rien demandé. */
+  const news = $derived.by(() => {
+    switch (stage.at) {
+      case "current":
+        return "Tu as la dernière version.";
+      case "ready":
+        return `La version ${stage.version} est disponible. Tes notes et tes réglages restent en place.`;
+      case "downloading":
+        return `Téléchargement de la version ${stage.version}…`;
+      case "installing":
+        return `Installation de la version ${stage.version}. Notes va redémarrer.`;
+      case "failed":
+        return `${stage.version ? `Version ${stage.version} non installée` : "Vérification impossible"} : ${stage.reason}.`;
+      default:
+        return "";
+    }
+  });
 
   /** Le dépôt à donner à un autre PC ; `undefined` tant qu'on ne sait pas. */
   let remote = $state<string | null>();
@@ -300,11 +321,26 @@
         {#if copyRefusal}<p class="failed" role="alert">{copyRefusal}</p>{/if}
       </section>
 
+      <section aria-labelledby="settings-version">
+        <h2 id="settings-version">Version{#await getVersion() then version}&nbsp;{version}{/await}</h2>
+        <p class={{ failed: stage.at === "failed" }} role="status">{news}</p>
+        <div class="line keys">
+          {#if "version" in stage && stage.version}
+            <button class="button strong" disabled={updates.busy} onclick={() => updates.install()}>
+              {stage.at === "downloading" ? `${stage.percent} %` : stage.at === "failed" ? "Réessayer" : "Installer et redémarrer"}
+            </button>
+            {#if stage.at === "failed"}
+              <button class="button" onclick={() => updates.fetchByHand()}>Télécharger l'installeur</button>
+            {/if}
+          {:else}
+            <button class="button strong" disabled={updates.busy} onclick={() => updates.check(false)}>
+              {stage.at === "checking" ? "Recherche…" : "Chercher une mise à jour"}
+            </button>
+          {/if}
+        </div>
+      </section>
+
       <div class="actions">
-        {#await getVersion() then version}<small>Version {version}</small>{/await}
-        <button class="button" onclick={() => checkVersion(false)}>
-          Chercher une mise à jour
-        </button>
         <button class="button primary" onclick={() => dialog?.close()}>Terminé</button>
       </div>
     </div>

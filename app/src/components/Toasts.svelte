@@ -3,8 +3,10 @@
   import { fly } from "svelte/transition";
 
   import { store } from "../lib/store.svelte";
+  import { updates } from "../lib/update.svelte";
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const { stage } = $derived(updates);
 </script>
 
 <div class="toasts" aria-live="polite">
@@ -23,6 +25,12 @@
       <button class="button icon" title="Fermer" aria-label="Fermer" onclick={() => store.dismiss(toast.id)}><X size={14} /></button>
     </div>
   {/each}
+  {#if stage.at === "downloading" || stage.at === "installing"}
+    <div class="toast wait" transition:fly={{ y: still ? 0 : 12, duration: 180 }}>
+      <p>{stage.at === "installing" ? `Installation de la version ${stage.version}. Notes va redémarrer.` : `Téléchargement de la version ${stage.version}…`}</p>
+      {#if stage.at === "downloading"}<span aria-hidden="true">{stage.percent} %</span>{/if}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -60,6 +68,14 @@
     & .button:not(.icon) {
       color: var(--accent);
       font-weight: 600;
+    }
+    &.wait {
+      padding: 0.6rem 0.9rem;
+
+      & span {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
     }
   }
 </style>
