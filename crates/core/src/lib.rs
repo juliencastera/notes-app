@@ -10,6 +10,7 @@ pub mod joplin;
 pub mod mirror;
 pub mod note;
 pub mod sync;
+mod tags;
 pub mod todo;
 mod trash;
 pub mod vault;

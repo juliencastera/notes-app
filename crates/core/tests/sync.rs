@@ -317,6 +317,26 @@ fn le_menage_passe_apres_les_nouvelles_des_autres() {
 }
 
 #[test]
+fn les_couleurs_de_tags_choisies_des_deux_cotes_se_rejoignent() {
+    let lab = lab();
+    lab.a.set_tag_color("accès", Some("red")).unwrap();
+    lab.b.set_tag_color("infra", Some("blue")).unwrap();
+    sync(&lab.a).unwrap();
+    assert!(sync(&lab.b).unwrap().set_aside.is_empty());
+    sync(&lab.a).unwrap();
+    lab.a.set_tag_color("accès", None).unwrap();
+    lab.b.set_tag_color("infra", Some("pink")).unwrap();
+    sync(&lab.a).unwrap();
+    assert!(sync(&lab.b).unwrap().set_aside.is_empty());
+    let colors = lab.b.tag_colors().unwrap();
+    assert_eq!(
+        colors.into_iter().collect::<Vec<_>>(),
+        [("infra".into(), "pink".into())]
+    );
+    converge(&lab);
+}
+
+#[test]
 fn les_versions_d_avant_se_relisent_et_se_reprennent() {
     let lab = lab();
     let id = shared_note(&lab, "un\ndeux\ntrois");
