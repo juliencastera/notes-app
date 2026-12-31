@@ -4,6 +4,7 @@
 .gitattributes                    fins de ligne LF partout, pièces jointes intactes
 meta/vault.yml                    marqueur du coffre et version du format
 meta/trash.yml                    durée de garde de la corbeille
+meta/tags.yml                     couleurs choisies pour les tags
 meta/conflicts/                   versions locales mises de côté (carnets, configuration)
 profiles/<slug>.yml               un profil : `title` et `color`
 notebooks/<slug>.yml              un carnet = un fichier ; le renommer ne change que `title`
@@ -43,7 +44,8 @@ Les clés inconnues sont conservées. Une valeur numérique doit être citée (`
 
 `perso` est le profil d'office : ses notes et ses carnets n'ont pas de clé `profile`, et sa fiche n'existe que si on l'a
 renommé ou recoloré. Un carnet appartient à un seul profil, écrit dans son fichier ; deux profils peuvent avoir chacun un
-carnet du même nom. Couleurs : `teal`, `violet`, `green`, `blue`, `pink`.
+carnet du même nom. Couleurs : `teal`, `blue`, `violet`, `pink`, `red`,
+`orange`, `yellow`, `lime`, `green`.
 
 ## Carnets
 
@@ -52,10 +54,16 @@ carnet du même nom. Couleurs : `teal`, `violet`, `green`, `blue`, `pink`.
 | `title` | oui | |
 | `profile` | non | absent : `perso` |
 | `icon` | non | nom d'une icône de l'application (`house`, `briefcase`…) ou un emoji |
-| `color` | non | teinte de l'icône, parmi celles des profils |
+| `color` | non | teinte de l'icône, parmi celles des profils ; absent : tirée du nom de fichier |
 | `pinned` | non | `true` : en tête de la liste |
 | `order` | non | rang dans le profil, `0` d'office ; à rang égal, ordre alphabétique |
 | `deleted` | non | UTC, RFC 3339 : dans la corbeille depuis cette date |
+
+## Tags
+
+Un tag n'existe que par les notes qui le portent. Sa couleur est tirée de son nom, la même sur tous les PC, sans rien
+enregistrer. `meta/tags.yml` ne garde que celles choisies à la main : une ligne `tag: couleur` par tag, avec les couleurs
+des profils. Deux PC qui changent des tags différents se fusionnent ; pour le même tag, la version distante l'emporte.
 
 ## Corbeille
 

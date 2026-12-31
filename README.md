@@ -58,6 +58,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 - **Versions précédentes** : au clic droit sur une note ou par Ctrl+K, jour par jour, avec le PC qui les a écrites et ce
   qui a changé depuis. On copie un passage perdu, ou on revient à une version ; le texte d'aujourd'hui en devient une à
   son tour, rien ne s'efface de l'historique.
+- **Couleurs** : chaque tag et chaque carnet a sa couleur d'office, la même sur tous les PC. Pour changer celle d'un tag,
+  clique dessus au-dessus de la note, ou clic droit dessus dans la barre latérale. « Automatique » y revient.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
