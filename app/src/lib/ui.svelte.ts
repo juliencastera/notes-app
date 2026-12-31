@@ -1,4 +1,5 @@
 import type { Action, Found, NoteEditor, TableState } from "./editor/types";
+import { type Pane, readPanes } from "./panes";
 import type { Search } from "./passages";
 
 export type Mode = "rich" | "source";
@@ -15,6 +16,8 @@ export interface Question {
 /** Ce qui ne concerne que l'affichage. */
 class Ui {
   sidebar = $state(true);
+  /** Largeurs choisies sur ce PC ; sans choix, celle d'office. */
+  panes = $state.raw(readPanes(localStorage.getItem("panes")));
   /** Mode concentration : plus que la page. */
   focus = $state(false);
   mode = $state<Mode>(localStorage.getItem("mode") === "source" ? "source" : "rich");
@@ -62,6 +65,12 @@ class Ui {
   setMode(mode: Mode): void {
     this.mode = mode;
     localStorage.setItem("mode", mode);
+  }
+
+  setPane(pane: Pane, width: number | null): void {
+    const { [pane]: _, ...others } = this.panes;
+    this.panes = width === null ? others : { ...others, [pane]: width };
+    localStorage.setItem("panes", JSON.stringify(this.panes));
   }
 
   toggleDoneToday(): void {

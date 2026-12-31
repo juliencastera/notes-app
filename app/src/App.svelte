@@ -23,6 +23,7 @@
   import { press } from "./lib/commands";
   import { keymap } from "./lib/keymap.svelte";
   import { menu } from "./lib/menu.svelte";
+  import { widthOf } from "./lib/panes";
   import { checkVersion, server } from "./lib/server.svelte";
   import { store } from "./lib/store.svelte";
   import { ui } from "./lib/ui.svelte";
@@ -94,7 +95,11 @@
 {#if store.phase === "welcome"}
   <Welcome />
 {:else}
-  <div class={["app", { alone, "no-side": !ui.sidebar && !ui.carry, wide: store.view !== "notes" }]}>
+  <div
+    class={["app", { alone, "no-side": !ui.sidebar && !ui.carry, wide: store.view !== "notes" }]}
+    style:--side-width={widthOf("side", ui.panes.side)}
+    style:--list-width={widthOf("list", ui.panes.list)}
+  >
     <Sidebar />
     {#if store.view === "todos"}
       {#key store.profile.slug}<Todos />{/key}
@@ -126,14 +131,14 @@
 <style>
   .app {
     display: grid;
-    grid-template: minmax(0, 1fr) / 13rem 18.5rem minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) / var(--side-width) var(--list-width) minmax(0, 1fr);
     height: 100dvh;
 
     &.wide {
-      grid-template-columns: 13rem minmax(0, 1fr);
+      grid-template-columns: var(--side-width) minmax(0, 1fr);
     }
     &.no-side {
-      grid-template-columns: 18.5rem minmax(0, 1fr);
+      grid-template-columns: var(--list-width) minmax(0, 1fr);
     }
     &.no-side.wide {
       grid-template-columns: minmax(0, 1fr);
@@ -144,19 +149,6 @@
     }
     &.alone {
       grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  @media (width < 900px) {
-    .app:not(.alone) {
-      grid-template-columns: 11rem 14rem minmax(0, 1fr);
-
-      &.wide {
-        grid-template-columns: 11rem minmax(0, 1fr);
-      }
-      &.no-side {
-        grid-template-columns: 14rem minmax(0, 1fr);
-      }
     }
   }
 </style>

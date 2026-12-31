@@ -19,6 +19,7 @@
   import NotebookLook from "./NotebookLook.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import ProfileMenu from "./ProfileMenu.svelte";
+  import Splitter from "./Splitter.svelte";
 
   let adding = $state(false);
   let name = $state("");
@@ -350,6 +351,7 @@
       {#if theme.scheme === "dark"}<Moon size={16} />{:else}<Sun size={16} />{/if}
     </button>
   </footer>
+  <Splitter pane="side" label="Largeur des carnets" />
 </nav>
 {#if looked}
   <NotebookLook notebook={looked} row={rowOf(looked.slug)!} onclose={() => (looking = null)} />
@@ -357,6 +359,7 @@
 
 <style>
   .sidebar {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;

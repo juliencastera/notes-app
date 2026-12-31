@@ -41,6 +41,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   l'heure et le jour. Un choix fait à la main tient jusqu'au prochain changement d'heure.
 - **Tableaux** : le bouton de la barre ouvre une grille où choisir la taille. Dans le tableau, Tab avance, Entrée descend
   et les poignées ajoutent, déplacent, alignent ou suppriment lignes et colonnes.
+- **Largeur des volets** : tire le bord droit des carnets ou de la liste, ou choisis-le avec Tab puis ← et →. Un
+  double-clic revient à la largeur d'origine. Chaque PC garde la sienne.
 - **Carnets** : clic droit pour épingler, changer l'icône (ou mettre un emoji) et sa couleur. L'ordre se règle en glissant,
   ou avec Alt+↑ et Alt+↓. Tout est synchronisé avec les notes.
 - **Notes épinglées** : l'épingle au survol d'une note, le clic droit ou Ctrl+K la gardent en tête de son carnet et de

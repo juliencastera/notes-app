@@ -13,6 +13,7 @@
   import { ui } from "../lib/ui.svelte";
   import Hint from "./Hint.svelte";
   import NotebookMark from "./NotebookMark.svelte";
+  import Splitter from "./Splitter.svelte";
   import Tag from "./Tag.svelte";
 
   /** Hauteur fixe : seules les lignes visibles existent, la liste reste fluide avec des milliers de notes. */
@@ -352,10 +353,12 @@
       </div>
     </div>
   {/if}
+  <Splitter pane="list" label="Largeur de la liste des notes" />
 </section>
 
 <style>
   section {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
