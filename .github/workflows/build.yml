@@ -8,6 +8,9 @@ on:
       ref:
         type: string
         required: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
   push:
     branches-ignore: [main, "release-please--**"]
 
@@ -27,16 +30,26 @@ jobs:
         include:
           - os: windows-latest
             bundle: nsis
-            file: target/release/bundle/nsis/*.exe
+            file: target/release/bundle/nsis/*.exe*
           # La plus ancienne : un paquet construit ici s'installe aussi sur les versions suivantes et sur Debian 12.
           - os: ubuntu-22.04
             bundle: deb
-            file: target/release/bundle/deb/*.deb
+            file: target/release/bundle/deb/*.deb*
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
     steps:
+      # L'app refuse une mise à jour que cette clé n'a pas signée.
+      - if: inputs.ref
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          test -n "$KEY" || {
+            echo "::error::Ajoute le secret TAURI_SIGNING_PRIVATE_KEY au dépôt, puis relance les jobs en échec."
+            exit 1
+          }
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
@@ -72,8 +85,12 @@ jobs:
           cargo clippy --locked --workspace --all-targets -- -D warnings
           cargo test --locked --workspace
 
-      - run: pnpm tauri build --bundles ${{ matrix.bundle }} -- --locked
+      # Seule une release est signée : les branches se construisent sans la clé.
+      - run: pnpm tauri build --bundles ${{ matrix.bundle }} ${{ inputs.ref && '--config src-tauri/tauri.release.conf.json' || '' }} -- --locked
         working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.ref && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
 
       - uses: actions/upload-artifact@v7
         with:

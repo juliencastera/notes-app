@@ -32,6 +32,8 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       ref: ${{ needs.release-please.outputs.tag }}
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
 
   publish:
     needs: [release-please, build]
@@ -43,7 +45,23 @@ jobs:
         with:
           path: packages
           merge-multiple: true
-      - run: gh release upload "$TAG" packages/* --clobber --repo "$GITHUB_REPOSITORY"
+      # `latest.json` est ce que les apps installées consultent. Il part en dernier : elles n'apprennent la nouvelle
+      # version qu'une fois ses fichiers en ligne.
+      - working-directory: packages
+        run: |
+          exe=$(ls *.exe) deb=$(ls *.deb)
+          jq -n --arg version "${TAG#v}" \
+            --arg exe "$FILES/$exe" --rawfile exe_signature "$exe.sig" \
+            --arg deb "$FILES/$deb" --rawfile deb_signature "$deb.sig" '{
+              version: $version,
+              platforms: {
+                "windows-x86_64": { url: $exe, signature: ($exe_signature | rtrimstr("\n")) },
+                "linux-x86_64-deb": { url: $deb, signature: ($deb_signature | rtrimstr("\n")) }
+              }
+            }' > latest.json
+          gh release upload "$TAG" "$exe" "$deb" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" latest.json --clobber --repo "$GITHUB_REPOSITORY"
         env:
+          FILES: ${{ github.server_url }}/${{ github.repository }}/releases/download/${{ needs.release-please.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag }}
