@@ -60,6 +60,10 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   son tour, rien ne s'efface de l'historique.
 - **Couleurs** : chaque tag et chaque carnet a sa couleur d'office, la même sur tous les PC. Pour changer celle d'un tag,
   clique dessus au-dessus de la note, ou clic droit dessus dans la barre latérale. « Automatique » y revient.
+- **Thèmes** : dans les réglages (Ctrl+,), section « Apparence ». Clairs : Notes clair, Papier, Brume. Sombres : Notes
+  sombre, One Dark, Terracotta, Forêt. « Système » suit le réglage de l'ordinateur, avec un thème préféré de chaque
+  côté. Le choix reste sur ce PC (`localStorage` de la fenêtre) : il n'entre ni dans les notes, ni sur GitHub. Pour
+  ajouter un thème, ajouter une entrée à `THEMES` dans `app/src/lib/themes.ts` ; `pnpm test` en vérifie les contrastes.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
@@ -87,7 +91,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+S | Synchroniser |
 | Ctrl+Maj+P | Profil suivant |
 | F11 | Mode concentration : ne garder que la page |
-| Ctrl+Maj+B, Ctrl+Maj+L | Carnets, thème |
+| Ctrl+Maj+B, Ctrl+Maj+L | Carnets, thème clair ou sombre |
 | Ctrl+, | Réglages : profils, corbeille, serveur, version |
 | Retour arrière | Dans l'ajout d'un todo, juste après une échéance comprise : la laisser en texte |
 | Flèches, Entrée, Ctrl+Entrée, Suppr | Dans la corbeille : parcourir, lire, restaurer, effacer |
