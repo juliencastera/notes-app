@@ -15,6 +15,7 @@
   import type { Note, Version } from "../lib/types";
   import Hint from "./Hint.svelte";
   import Prose from "./Prose.svelte";
+  import Words from "./Words.svelte";
 
   let { id }: { id: string } = $props();
 
@@ -121,8 +122,8 @@
 
 {#snippet text(row: { then: string; now: string }, side: "theirs" | "ours")}
   <p class="text">
-    {#each words(row) as piece, i (i)}{#if "same" in piece}{piece.same}{:else if piece[side]}<mark>{piece[side]}</mark
-        >{/if}{:else}{inWords(side === "theirs" ? row.then : row.now)}{/each}
+    {#each words(row) as piece, i (i)}{#if "same" in piece}<Words text={piece.same} />{:else if piece[side]}<mark><Words text={piece[side]} /></mark
+        >{/if}{:else}<Words text={inWords(side === "theirs" ? row.then : row.now)} />{/each}
   </p>
 {/snippet}
 
@@ -170,9 +171,9 @@
             {#each rows as row, position (position)}
               {#if "same" in row}
                 {#if row.same.length > 5}
-                  <details><summary>{row.same.length} lignes identiques</summary><p class="same">{inWords(row.same.join("\n"))}</p></details>
+                  <details><summary>{row.same.length} lignes identiques</summary><p class="same"><Words text={inWords(row.same.join("\n"))} /></p></details>
                 {:else if row.same.some(Boolean)}
-                  <p class="same">{inWords(row.same.join("\n"))}</p>
+                  <p class="same"><Words text={inWords(row.same.join("\n"))} /></p>
                 {/if}
               {:else}
                 <div class="change">

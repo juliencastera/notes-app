@@ -56,10 +56,10 @@ test("le curseur suit son texte", () => {
   expect(carry(3, before, before)).toBe(3);
 });
 
-test("les échéances se lisent en français, seulement dans les todos", () => {
-  const text = "Voir due:2031-01-05\n  - [ ] Payer due:2031-01-05T09:30 p:1 #banque\n* [x] Fini done:2031-01-05\nfin";
+test("les échéances se lisent en français et les todos commencent par leur case", () => {
+  const text = "Voir due:2031-01-05\n  - [ ] Payer due:2031-01-05T09:30 p:1 #banque\n* [x] Fini done:2031-01-05\n1. [X] Un\n2) [ ]\n- [ ](lien) [ ]\nfin";
   expect(inWords(text)).toBe(
-    "Voir due:2031-01-05\n  - [ ] Payer 5 janv. 2031 09:30 P1 #banque\n* [x] Fini fait 5 janv. 2031\nfin",
+    "Voir due:2031-01-05\n  ☐ Payer 5 janv. 2031 09:30 P1 #banque\n☑ Fini fait 5 janv. 2031\n1. ☑ Un\n2) ☐\n- [ ](lien) [ ]\nfin",
   );
 });
 

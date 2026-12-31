@@ -9,6 +9,7 @@
   import { inWords } from "../lib/tokens";
   import type { Note } from "../lib/types";
   import Hint from "./Hint.svelte";
+  import Words from "./Words.svelte";
 
   let { id }: { id: string } = $props();
 
@@ -102,8 +103,8 @@
     </span>
     {#if row[side]}
       <span class="text">
-        {#each words(row) as piece, i (i)}{#if "same" in piece}{piece.same}{:else if piece[side]}<mark>{piece[side]}</mark
-            >{/if}{:else}{inWords(row[side])}{/each}
+        {#each words(row) as piece, i (i)}{#if "same" in piece}<Words text={piece.same} />{:else if piece[side]}<mark><Words text={piece[side]} /></mark
+            >{/if}{:else}<Words text={inWords(row[side])} />{/each}
       </span>
     {:else}
       <span class="text absent">Rien à cet endroit</span>
@@ -161,10 +162,10 @@
           {#if row.lines.length > 5}
             <details>
               <summary>{row.lines.length} lignes identiques</summary>
-              <p class="same">{inWords(row.lines.join("\n"))}</p>
+              <p class="same"><Words text={inWords(row.lines.join("\n"))} /></p>
             </details>
           {:else if row.lines.some(Boolean)}
-            <p class="same">{inWords(row.lines.join("\n"))}</p>
+            <p class="same"><Words text={inWords(row.lines.join("\n"))} /></p>
           {/if}
         {:else}
           <fieldset>

@@ -80,12 +80,20 @@ export function tokenLabel({ kind, value }: Pick<Token, "kind" | "value">): stri
   return `rappel ${count} ${unit} avant`;
 }
 
-/** Le texte d'une note, avec ses échéances en français : « due:2027-01-05 » se lit « mar. 5 janv. ». */
+/** Les cases d'un texte rendu par `inWords`. */
+export const UNDONE = "☐";
+export const DONE = "☑";
+
+/**
+ * Le texte d'une note, avec ses échéances en français : « due:2027-01-05 » se lit « mar. 5 janv. ». Un todo y commence
+ * par sa case, après son numéro s'il en a un.
+ */
 export function inWords(text: string): string {
-  return text.replace(/^\s*[-*+] \[[ xX]\].*$/gm, (line) =>
+  return text.replace(/^[ \t]*(?:[-*+]|\d+[.)]) +\[[ xX]\](?=\s|$).*$/gm, (line) =>
     findTokens(line)
       .reverse()
-      .reduce((line, token) => line.slice(0, token.from) + tokenLabel(token) + line.slice(token.to), line),
+      .reduce((line, token) => line.slice(0, token.from) + tokenLabel(token) + line.slice(token.to), line)
+      .replace(/(?:[-*+] +)?\[([ xX])\]/, (_, mark: string) => (mark === " " ? UNDONE : DONE)),
   );
 }
 
