@@ -13,6 +13,7 @@
   import Palette from "./components/Palette.svelte";
   import Past from "./components/Past.svelte";
   import Settings from "./components/Settings.svelte";
+  import Shortcuts from "./components/Shortcuts.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Toasts from "./components/Toasts.svelte";
   import Todos from "./components/Todos.svelte";
@@ -112,6 +113,7 @@
   <Palette />
   <Joplin />
   <Settings />
+  <Shortcuts />
   <Guide />
   {#if ui.question}<Confirm question={ui.question} />{/if}
 {/if}

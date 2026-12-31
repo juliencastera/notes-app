@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getVersion } from "@tauri-apps/api/app";
 
+  import { keymap } from "../lib/keymap.svelte";
   import { checkVersion, server } from "../lib/server.svelte";
   import { DEFAULT_PROFILE, store } from "../lib/store.svelte";
   import type { Opening } from "../lib/opening";
@@ -30,6 +31,12 @@
     if (!live && binned) return `${tally(0, binned)} à la corbeille`;
     return tally(0, live) || (slug === DEFAULT_PROFILE ? "Aucune note" : "");
   };
+
+  const keys = $derived.by(() => {
+    const changed = [...keymap.keys.values()].filter(({ origin }) => origin !== "default").length;
+    const count = changed ? `${changed} ${changed > 1 ? "raccourcis changés" : "raccourci changé"}. ` : "";
+    return count + (keymap.mode === "local" ? "Ce PC garde les siens, sans les synchroniser." : "Synchronisés avec tes autres PC.");
+  });
 
   const link = $derived(
     server.link.state === "connected"
@@ -121,6 +128,15 @@
         <h2 id="settings-look">Apparence</h2>
         <p>Réglage propre à ce PC.</p>
         <Themes />
+      </section>
+
+      <section aria-labelledby="settings-keys">
+        <h2 id="settings-keys">Raccourcis</h2>
+        <p>{keys}</p>
+        <div class="line keys">
+          <button class="button strong" onclick={() => (ui.shortcuts = true)}>Personnaliser les raccourcis</button>
+          <button class="button" onclick={() => (ui.guide = true)}>Voir le guide</button>
+        </div>
       </section>
 
       <section aria-labelledby="settings-profiles">
@@ -359,6 +375,10 @@
     & .field {
       flex: 1;
     }
+  }
+
+  .keys {
+    margin-left: -0.6rem;
   }
 
   .server {
