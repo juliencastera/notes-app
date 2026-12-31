@@ -12,7 +12,7 @@ use crate::vault::DEFAULT_PROFILE;
 use crate::{Note, Vault, todo};
 
 /// À incrémenter à chaque changement de schéma ou d'extraction : l'index est alors reconstruit.
-const VERSION: i64 = 8;
+const VERSION: i64 = 9;
 
 const NOTE: &str = "n.id, n.title, n.profile, n.notebook, n.updated, n.conflict_of, n.tags, n.excerpt, n.deleted, n.pinned, n.checklist";
 

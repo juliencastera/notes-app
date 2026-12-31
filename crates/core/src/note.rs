@@ -128,6 +128,8 @@ impl Note {
                     hidden.push(' ');
                     hidden.push_str(&dest_url);
                 }
+                // Une sous-liste commence avant la fin de l'élément qui la contient.
+                Event::Start(tag) if !is_inline(tag.to_end()) => text.push(' '),
                 _ => {}
             }
             if text.len() > limit {
@@ -274,6 +276,12 @@ mod tests {
     fn l_extrait_se_lit_comme_une_phrase() {
         let body = "Voir **[le devis](x.md)**.\n\n- [ ] Appeler p:1 due:2027-01-05T09:30 remind:-1h #maison\n";
         assert_eq!(Note::new("Essai", body).excerpt(), "Voir le devis. Appeler #maison");
+    }
+
+    #[test]
+    fn une_sous_liste_ne_colle_pas_a_la_ligne_du_dessus() {
+        let body = "- [ ] payer #maison\n  - [ ] sous-todo\n    1. détail\n- a**b**c\n";
+        assert_eq!(Note::new("Essai", body).excerpt(), "payer #maison sous-todo détail abc");
     }
 
     #[test]
