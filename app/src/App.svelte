@@ -5,6 +5,7 @@
   import Carried from "./components/Carried.svelte";
   import Compare from "./components/Compare.svelte";
   import Confirm from "./components/Confirm.svelte";
+  import Guide from "./components/Guide.svelte";
   import Joplin from "./components/Joplin.svelte";
   import Menu from "./components/Menu.svelte";
   import NoteList from "./components/NoteList.svelte";
@@ -111,6 +112,7 @@
   <Palette />
   <Joplin />
   <Settings />
+  <Guide />
   {#if ui.question}<Confirm question={ui.question} />{/if}
 {/if}
 {#if menu.current}{#key menu.current}<Menu opened={menu.current} />{/key}{/if}
