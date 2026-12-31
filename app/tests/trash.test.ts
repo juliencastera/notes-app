@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { binned, daysLeft, nextOf, tally } from "../src/lib/trash";
-import type { Library, Meta, Note, Notebook, NoteRow } from "../src/lib/types";
+import type { Library, Meta, Note, Notebook, NoteRow, TodoRow } from "../src/lib/types";
 
 const T0 = "2027-01-10T08:00:00Z";
 const row = (id: string, notebook: string | null = null, deleted: string | null = null): NoteRow => ({
@@ -12,6 +12,7 @@ const row = (id: string, notebook: string | null = null, deleted: string | null 
   updated: "2027-01-01T08:00:00Z",
   conflict_of: null,
   pinned: false,
+  checklist: false,
   tags: [],
   excerpt: "",
   deleted,
@@ -62,7 +63,7 @@ test("le temps qui reste", () => {
   expect([tally(1, 3), tally(0, 1), tally(2, 0)]).toEqual(["1 carnet et 3 notes", "1 note", "2 carnets"]);
 });
 
-const disk = { notes: [] as NoteRow[], notebooks: [] as Notebook[], days: 30, broken: false };
+const disk = { notes: [] as NoteRow[], notebooks: [] as Notebook[], todos: [] as TodoRow[], days: 30, broken: false };
 const saved: string[] = [];
 const live = ({ deleted }: { deleted?: string | null }) => !deleted;
 const gone = ({ deleted }: { deleted?: string | null }) => !!deleted;
@@ -86,15 +87,15 @@ vi.mock("../src/lib/api", () => ({
       problems: [],
       trash: { notes: disk.notes.filter(gone), notebooks: disk.notebooks.filter(gone), days: disk.days },
     }),
-    todos: async () => [],
+    todos: async () => disk.todos,
     readNote: async (id: string): Promise<Note> => {
       const { excerpt: _, profile: __, ...meta } = disk.notes.find((note) => note.id === id)!;
       return { meta: { ...meta, created: meta.updated } as Meta, body: id };
     },
     saveNote: async (_: Note | null, note: Note) => {
-      const { id, title, notebook = null, tags = [], pinned = false } = note.meta;
+      const { id, title, notebook = null, tags = [], pinned = false, checklist = false } = note.meta;
       saved.push(id);
-      change([id], { title, notebook, tags, pinned });
+      change([id], { title, notebook, tags, pinned, checklist });
       return { note, conflict: false };
     },
     trashNote: async (id: string) => (await slow(), change([id], { deleted: T0 })),
@@ -343,6 +344,8 @@ test("les épinglées passent en tête, dans leur carnet comme partout", async (
   await both(() => expect([order(), store.rows!.at(-1)!.updated]).toEqual(["a d c b", "2027-01-01T08:00:00Z"]));
   store.show({ kind: "notebook", value: "travaux" });
   expect(order()).toBe("a c");
+  // Une seule : pas de message, l'épingle le montre.
+  expect(store.toasts).toEqual([]);
   store.show({ kind: "all" });
   // Plusieurs épinglées restent rangées par date.
   await store.pinNotes(["a", "b"], true);
@@ -354,6 +357,41 @@ test("les épinglées passent en tête, dans leur carnet comme partout", async (
   expect(store.visible!.filter(({ pinned }) => pinned).map(({ id }) => id)).toEqual(["a"]);
   await store.pinNotes(["a"], false);
   await both(() => expect(store.visible!.some(({ pinned }) => pinned)).toBe(false));
+});
+
+test("une liste à part ne se mêle pas aux todos", async () => {
+  const todo = (note_id: string, line: number, due: string | null = null, remind_at: string | null = null): TodoRow => ({
+    ...{ note_id, note_title: note_id, line, done: false, text: `${note_id}${line}`, priority: null, due, remind_at },
+    ...{ every: null, done_at: null, tags: [], notebook: null },
+  });
+  disk.notebooks = [];
+  disk.notes = [row("envies"), row("taches"), row("texte"), { ...row("tri"), title: "À trier" }];
+  disk.todos = [
+    todo("envies", 1),
+    todo("envies", 2, "2027-02-01"),
+    todo("envies", 3, null, "2027-02-01T09:00"),
+    { ...todo("envies", 4), done: true },
+    todo("taches", 1),
+    todo("tri", 1),
+  ];
+  const { store, both } = await opened();
+  const shown = () => store.todos!.map(({ text }) => text).join(" ");
+  const all = disk.todos.map(({ text }) => text).join(" ");
+  expect([shown(), store.openTodos]).toEqual([all, 5]);
+  // Rien à proposer sans case, ni pour la note où Todos écrit.
+  expect(ids(store.listable(["envies", "texte", "tri"]))).toBe("envies");
+  await store.setAside(["envies"], true);
+  await both(() => expect([shown(), store.openTodos]).toEqual(["envies2 envies3 taches1 tri1", 4]));
+  expect(store.toasts.at(-1)!.text).toBe("« envies » n'est plus dans Todos, sauf les cases avec une échéance");
+  expect(store.rows!.find(({ id }) => id === "envies")!.updated).toBe("2027-01-01T08:00:00Z");
+  store.toasts.at(-1)!.action!.run();
+  await vi.waitFor(() => expect(shown()).toBe(all));
+  await store.setAside(["envies", "taches"], true);
+  expect([shown(), store.toasts.at(-1)!.text]).toEqual([
+    "envies2 envies3 tri1",
+    "2 notes ne sont plus dans Todos, sauf les cases avec une échéance",
+  ]);
+  disk.todos = [];
 });
 
 test("à l'ouverture, la dernière note écrite, pas l'épinglée", async () => {

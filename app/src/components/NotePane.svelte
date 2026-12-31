@@ -301,6 +301,16 @@
             {#each store.profiles as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
           </select>
         {/if}
+        {#if session ? session.draft.meta.checklist : row?.checklist}
+          <span class="tag" title="Ses cases n'apparaissent dans Todos qu'avec une échéance ou un rappel">
+            Hors de Todos<button
+              aria-label="Montrer de nouveau dans Todos"
+              title="Montrer de nouveau dans Todos"
+              disabled={!session}
+              onclick={() => session && store.setAside([session.id], false)}><X size={12} /></button
+            >
+          </span>
+        {/if}
         {#each (session ? session.draft.meta.tags : row?.tags) ?? [] as tag (tag)}
           <span class="tag">
             #{tag}<button aria-label="Retirer le tag {tag}" onclick={() => removeTag(tag)}><X size={12} /></button>

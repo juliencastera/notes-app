@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CopyPlus, FileText, Hash, History, NotebookPen, Pin, PinOff, Trash2 } from "@lucide/svelte";
+  import { CopyPlus, FileText, Hash, History, ListTodo, ListX, NotebookPen, Pin, PinOff, Trash2 } from "@lucide/svelte";
 
   import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
@@ -116,6 +116,17 @@
         icon: pinned ? PinOff : Pin,
         run: () => void store.pinNotes(ids, !pinned),
       });
+      const boxed = store.listable(ids);
+      if (boxed.length) {
+        const aside = boxed.every((note) => note.checklist);
+        onNote.push({
+          key: "aside",
+          label: `${aside ? "Montrer" : "Ne pas montrer"} ${which} dans Todos`,
+          hint,
+          icon: aside ? ListTodo : ListX,
+          run: () => void store.setAside(boxed.map(({ id }) => id), !aside),
+        });
+      }
       if (!many)
         onNote.push({ key: "copy", label: "Dupliquer la note ouverte", hint, icon: CopyPlus, run: () => void store.duplicate(first.id) });
       if (!many)

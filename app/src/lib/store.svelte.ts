@@ -139,8 +139,11 @@ class Store {
 
   todos = $derived.by((): TodoRow[] | null => {
     if (!this.everyTodo || !this.notes) return null;
-    const mine = new Set(this.notes.map((note) => note.id));
-    return this.everyTodo.filter((todo) => mine.has(todo.note_id));
+    const mine = new Map(this.notes.map((note) => [note.id, note]));
+    return this.everyTodo.filter((todo) => {
+      const note = mine.get(todo.note_id);
+      return note && (!note.checklist || dated(todo));
+    });
   });
 
   tags = $derived.by(() => {
@@ -947,7 +950,24 @@ class Store {
     const before = await this.editAll(ids, (meta) => ((meta.pinned ?? false) === on ? null : { pinned: on }));
     const s = before.length > 1 ? "s" : "";
     const where = on ? `épinglée${s} en tête` : s ? "ne sont plus épinglées" : "n'est plus épinglée";
-    this.filed(before, where, () => ({ pinned: !on }));
+    // Une seule : l'épingle le montre, et un clic l'enlève.
+    if (ids.length > 1) this.filed(before, where, () => ({ pinned: !on }));
+  }
+
+  /** Celles de ces notes dont les cases peuvent quitter Todos, ou y revenir. « À trier » y reste : on y ajoute depuis Todos. */
+  listable(ids: string[]): NoteRow[] {
+    const boxed = new Set(this.everyTodo?.map((todo) => todo.note_id));
+    return this.rows?.filter((row) => ids.includes(row.id) && (row.checklist || (boxed.has(row.id) && row.title !== INBOX))) ?? [];
+  }
+
+  /** Garde les cases de ces notes hors de Todos, ou les y remet. Celles qui ont une échéance ou un rappel y restent. */
+  async setAside(ids: string[], on: boolean): Promise<void> {
+    const before = await this.editAll(ids, (meta) => ((meta.checklist ?? false) === on ? null : { checklist: on }));
+    const changed = new Set(before.map(({ id }) => id));
+    const kept = on && this.everyTodo?.some((todo) => changed.has(todo.note_id) && !todo.done && dated(todo));
+    const verb = before.length > 1 ? "sont" : "est";
+    const where = on ? `${before.length > 1 ? "ne sont" : "n'est"} plus dans Todos` : `${verb} de nouveau dans Todos`;
+    this.filed(before, kept ? `${where}, sauf les cases avec une échéance` : where, () => ({ checklist: !on }));
   }
 
   async toggleTag(id: string, tag: string): Promise<void> {
@@ -1262,6 +1282,7 @@ class Store {
       updated: session.written || !known ? new Date().toISOString() : known.updated,
       excerpt: known?.excerpt ?? "",
       pinned: meta.pinned ?? false,
+      checklist: meta.checklist ?? false,
     };
   }
 
@@ -1310,6 +1331,8 @@ function inOrder(profiles: Profile[]): Profile[] {
   const late = ({ slug }: Profile) => Number(slug !== DEFAULT_PROFILE);
   return profiles.sort((a, b) => late(a) - late(b) || a.title.localeCompare(b.title, "fr"));
 }
+
+const dated = (todo: TodoRow) => todo.due !== null || todo.remind_at !== null;
 
 /** Les épinglées en tête, chaque groupe gardant son ordre. */
 function pinnedFirst(rows: NoteRow[]): NoteRow[] {

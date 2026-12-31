@@ -21,6 +21,7 @@ import {
   Link2,
   Link2Off,
   ListTodo,
+  ListX,
   Notebook,
   Palette,
   Pencil,
@@ -64,6 +65,17 @@ const pinning = (ids: string[], pinned: boolean): Item => ({
   run: () => void store.pinNotes(ids, !pinned),
 });
 
+/** Seulement pour des notes qui ont des cases. */
+function asideFor(ids: string[]): Entry[] {
+  const rows = store.listable(ids);
+  const aside = rows.every(({ checklist }) => checklist);
+  return when(rows.length, {
+    label: aside ? "Montrer dans Todos" : "Ne pas montrer dans Todos",
+    icon: aside ? ListTodo : ListX,
+    run: () => void store.setAside(rows.map(({ id }) => id), !aside),
+  });
+}
+
 export function noteMenu(id: string): Entry[] {
   const note = store.rows?.find((row) => row.id === id);
   if (!note) return [];
@@ -106,6 +118,7 @@ export function noteMenu(id: string): Entry[] {
     { label: "Ranger dans un carnet", icon: Notebook, items: notebooks },
     ...when(store.tags.length, { label: "Tags", icon: Hash, items: tags }),
     ...when(store.profiles.length > 1, { label: "Changer de profil", icon: ArrowRightLeft, items: profiles }),
+    ...asideFor([id]),
     "line",
     { label: "Supprimer", icon: Trash2, hint: "Suppr", run: () => void store.remove(id) },
   ];
@@ -140,6 +153,7 @@ export function notesMenu(ids: string[]): Entry[] {
           return { label: `#${tag}`, checked: all, run: () => void store.tagNotes(ids, tag, !all) };
         }),
     }),
+    ...asideFor(ids),
     "line",
     { label: `Supprimer les ${ids.length} notes`, icon: Trash2, hint: "Suppr", run: () => void store.remove(...ids) },
   ];

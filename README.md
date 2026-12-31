@@ -45,6 +45,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   ou avec Alt+↑ et Alt+↓. Tout est synchronisé avec les notes.
 - **Notes épinglées** : l'épingle au survol d'une note, le clic droit ou Ctrl+K la gardent en tête de son carnet et de
   « Toutes les notes », sur tous les PC.
+- **Listes à part** : une liste d'envies ou de courses encombre les todos ? Clic droit sur la note, « Ne pas montrer dans
+  Todos ». Ses cases se cochent toujours dans la note ; seules celles qui ont une échéance ou un rappel restent dans Todos.
 - **Échéance et rappel** : dans le texte, une pastille qui se clique pour la régler et s'efface d'un bloc. Copier un todo
   copie aussi son rappel. Le mode Markdown montre l'écriture d'origine (`due:`, `remind:`).
 - **Todos** : ce qui est fini aujourd'hui reste sous la liste, et l'onglet « Terminés » garde l'historique par jour. Le

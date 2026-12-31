@@ -5,6 +5,7 @@ export interface Meta {
   notebook?: string | null;
   tags?: string[];
   pinned?: boolean;
+  checklist?: boolean;
   created: string;
   updated: string;
   conflict_of?: string | null;
@@ -28,6 +29,8 @@ export interface NoteRow {
   excerpt: string;
   /** En tête de son carnet et de toutes les notes. */
   pinned: boolean;
+  /** Liste à part : ses cases sans échéance ni rappel ne se mêlent pas aux todos. */
+  checklist: boolean;
   /** Dans la corbeille depuis cette date. */
   deleted?: string | null;
 }
