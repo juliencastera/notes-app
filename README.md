@@ -52,6 +52,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 - **Todos** : ce qui est fini aujourd'hui reste sous la liste, et l'onglet « Terminés » garde l'historique par jour. Le
   champ du haut ajoute à la note « À trier » du profil, et comprend les échéances en français : « Appeler Paul demain
   9h ». Cocher un todo répété écrit le suivant ; coché en retard, il saute les jours manqués.
+- **Todos d'une note** : son en-tête dit combien il en reste. Un clic les montre tous, à cocher sur place, même ceux que
+  l'éditeur laisse en texte (liste numérotée, HTML). La liste des notes affiche le même compte.
 - **Corbeille** : notes et carnets supprimés y attendent, sur tous les PC. Un carnet part avec ses notes, ou sans elles. Le
   ménage se fait après 30 jours ; la durée se change dans la corbeille ou les réglages, et vaut pour tous les PC.
   Un clic ou Entrée montre une note supprimée en lecture seule, avec de quoi la restaurer ou l'effacer.
