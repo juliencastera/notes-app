@@ -18,7 +18,7 @@ use crate::edit::conflict_copy;
 use crate::git::{raced, reason, stderr};
 use crate::note::{self, Note};
 use crate::vault::{Vault, hostname};
-use crate::{tags, trash};
+use crate::{choices, keymap, tags, trash};
 
 const MAX_ROUNDS: u32 = 8;
 const STALE: Duration = Duration::from_secs(5 * 60);
@@ -231,9 +231,9 @@ fn resolve(vault: &Vault, path: &str, has_base: bool, report: &mut SyncReport) -
         if path == trash::SETTING {
             return vault.write_atomic(path, &theirs);
         }
-        if path == tags::SETTING {
+        if [tags::SETTING, keymap::SETTING].contains(&path) {
             let base = if has_base { Some(blob(vault, 1, path)?) } else { None };
-            if let Some(merged) = tags::merge(base.as_deref(), &ours, &theirs) {
+            if let Some(merged) = choices::merge(base.as_deref(), &ours, &theirs) {
                 return vault.write_atomic(path, merged.as_bytes());
             }
         }

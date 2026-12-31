@@ -46,6 +46,8 @@ pub struct Library {
     trash: Trash,
     /// Couleurs choisies, par tag.
     colors: BTreeMap<String, String>,
+    /// Raccourcis changés pour tous les PC, par identifiant.
+    keymap: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -104,6 +106,7 @@ pub fn library(state: State<'_, AppState>) -> Answer<Library> {
             days: open.vault.trash_days()?,
         },
         colors: open.vault.tag_colors()?,
+        keymap: open.vault.keymap()?,
     })
 }
 
@@ -168,6 +171,12 @@ pub fn set_trash_days(state: State<'_, AppState>, days: u32) -> Answer<()> {
 #[tauri::command(async)]
 pub fn set_tag_color(state: State<'_, AppState>, tag: String, color: Option<String>) -> Answer<()> {
     Ok(state.get()?.vault.set_tag_color(&tag, color.as_deref())?)
+}
+
+/// Raccourcis de tous les PC. Une valeur à `None` : la touche d'office.
+#[tauri::command(async)]
+pub fn set_keymap(state: State<'_, AppState>, changes: BTreeMap<String, Option<String>>) -> Answer<()> {
+    Ok(state.get()?.vault.set_keymap(&changes)?)
 }
 
 #[tauri::command(async)]

@@ -54,6 +54,7 @@ fn main() {
             commands::erase,
             commands::set_trash_days,
             commands::set_tag_color,
+            commands::set_keymap,
             commands::edit_todo,
             commands::add_todo,
             commands::backlinks,

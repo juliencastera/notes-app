@@ -92,7 +92,7 @@ impl Vault {
         let _guard = self.write_lock()?;
         ensure!(
             !self.root().join(".git/MERGE_HEAD").exists(),
-            "une synchronisation est à terminer d'abord : Ctrl+S"
+            "une synchronisation est à terminer d'abord"
         );
         self.commit_all(&format!("notes: {}", hostname()))?;
         Ok(())

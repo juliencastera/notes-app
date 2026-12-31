@@ -337,6 +337,31 @@ fn les_couleurs_de_tags_choisies_des_deux_cotes_se_rejoignent() {
 }
 
 #[test]
+fn les_raccourcis_changes_des_deux_cotes_se_rejoignent() {
+    let lab = lab();
+    let set = |vault: &Vault, id: &str, key: Option<&str>| {
+        let changes = [(id.to_string(), key.map(str::to_string))].into();
+        vault.set_keymap(&changes).unwrap();
+    };
+    // Premier réglage sur deux PC à la fois : aucun ancêtre commun.
+    set(&lab.a, "note.new", Some("Mod+J"));
+    set(&lab.b, "sync", Some("none"));
+    sync(&lab.a).unwrap();
+    assert!(sync(&lab.b).unwrap().set_aside.is_empty());
+    sync(&lab.a).unwrap();
+    set(&lab.a, "note.new", None);
+    set(&lab.b, "sync", Some("F5"));
+    set(&lab.b, "theme", Some("F8"));
+    sync(&lab.a).unwrap();
+    assert!(sync(&lab.b).unwrap().set_aside.is_empty());
+    assert_eq!(
+        lab.b.keymap().unwrap().into_iter().collect::<Vec<_>>(),
+        [("sync".into(), "F5".into()), ("theme".into(), "F8".into())]
+    );
+    converge(&lab);
+}
+
+#[test]
 fn les_versions_d_avant_se_relisent_et_se_reprennent() {
     let lab = lab();
     let id = shared_note(&lab, "un\ndeux\ntrois");

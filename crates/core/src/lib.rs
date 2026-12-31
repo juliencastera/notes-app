@@ -2,11 +2,13 @@
 //!
 //! Les fichiers Markdown du dépôt Git font foi ; l'index SQLite n'est qu'un cache jetable.
 
+mod choices;
 mod edit;
 mod git;
 mod history;
 pub mod index;
 pub mod joplin;
+mod keymap;
 pub mod mirror;
 pub mod note;
 pub mod sync;
