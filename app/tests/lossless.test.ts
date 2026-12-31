@@ -13,6 +13,9 @@ const corpus: Record<string, [string, boolean]> = {
   "autres marqueurs": ["__gras__ et _italique_", true],
   "gras italique": ["***les deux***", true],
   todos: ["- [ ] payer due:2027-01-05T09:00 remind:-1h p:1 #maison\n- [x] fait", true],
+  "todos séparés par des lignes vides": ["- [ ] a\n\n- [ ] b\n\n\n- [x] c", true],
+  "todo suivi d'un paragraphe, puis d'un autre": ["- [ ] a\n\n  suite\n\n- [ ] b", true],
+  "case cochée d'un X majuscule": ["- [X] a", true],
   "todos imbriqués": ["- [ ] a\n    - [x] b\n- [ ] c", true],
   "liste à étoiles": ["* a\n* b\n    * c", true],
   "liste numérotée": ["3. trois\n4. quatre", true],
@@ -124,6 +127,13 @@ test("une liste mixte modifiée garde son autre moitié", () => {
   const { editor, markdown } = open("- un\n- [ ] deux\n- [x] trois\n- quatre\n");
   editor.commands.insertContentAt(after(editor, "deux"), " bis");
   expect(markdown()).toBe("- un\n- [ ] deux bis\n- [x] trois\n- quatre\n");
+});
+
+test("des todos espacés le restent quand on en modifie un", () => {
+  const { editor, markdown } = open("- [ ] un\n\n- [ ] deux\n\n- [X] trois\n");
+  expect(editor.view.dom.querySelectorAll("input[type=checkbox]")).toHaveLength(3);
+  editor.commands.insertContentAt(after(editor, "deux"), " bis");
+  expect(markdown()).toBe("- [ ] un\n\n- [ ] deux bis\n\n- [X] trois\n");
 });
 
 test("bloc protégé modifié sur place", () => {

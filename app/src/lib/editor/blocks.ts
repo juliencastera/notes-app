@@ -23,7 +23,7 @@ const marked = new Marked({ gfm: true });
 export function splitBlocks(source: string): Blocks | null {
   let lead = "";
   const blocks: Block[] = [];
-  for (const token of marked.lexer(source).flatMap(splitMixedList)) {
+  for (const token of marked.lexer(source).flatMap(splitList)) {
     const previous = blocks.at(-1);
     if (token.type === "space") {
       if (previous) previous.gap += token.raw;
@@ -38,10 +38,10 @@ export function splitBlocks(source: string): Blocks | null {
 }
 
 /**
- * Des puces suivies de todos forment une seule liste en Markdown, mais deux dans l'éditeur riche. On la coupe à chaque
- * changement de nature.
+ * Des puces suivies de todos, ou des todos séparés par des lignes vides, forment une seule liste en Markdown mais
+ * plusieurs dans l'éditeur riche. On la coupe aux mêmes endroits que lui.
  */
-function splitMixedList(token: Token): Token[] {
+function splitList(token: Token): Token[] {
   if (token.type !== "list" || token.ordered) return [token];
   const list = token as Tokens.List;
   const items = list.items.map((item) => item.raw).join("");
@@ -49,7 +49,8 @@ function splitMixedList(token: Token): Token[] {
   const parts: Tokens.List[] = [];
   for (const item of list.items) {
     const part = parts.at(-1);
-    if (part && part.items[0]!.task === item.task) {
+    const spaced = item.task && /\n[ \t]*\n$/.test(part?.items.at(-1)!.raw ?? "");
+    if (part && part.items[0]!.task === item.task && !spaced) {
       part.items.push(item);
       part.raw += item.raw;
     } else parts.push({ ...list, items: [item], raw: item.raw });

@@ -164,6 +164,7 @@ function skeleton(markdown: string): string {
     .replace(/^(.+)\n-+$/gm, "## $1")
     .replace(/^[\s|:-]*\|[\s|:-]*$/gm, (row) => row.replace(/-+/g, "-"))
     .replace(/^(\s*)\d+[.)]/gm, "$1#.")
+    .replace(/^(\s*[-*+]\s+)\[X\]/gm, "$1[x]")
     .replace(/\s+/g, "")
     .replace(/[*_+]/g, "-")
     .replace(/-{3,}/g, "---")
