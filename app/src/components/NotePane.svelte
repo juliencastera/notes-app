@@ -13,11 +13,12 @@
 </script>
 
 <script lang="ts">
-  import { Maximize2, Minimize2, Trash2, X } from "@lucide/svelte";
+  import { ChevronDown, ListX, Maximize2, Minimize2, Plus, Trash2, X } from "@lucide/svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { tick, untrack } from "svelte";
 
   import { attachImage, resolveImage } from "../lib/assets";
+  import { colorOf, tagColors } from "../lib/colors.svelte";
   import { carry } from "../lib/diff";
   import { createRichEditor } from "../lib/editor/rich";
   import { createSourceEditor } from "../lib/editor/source";
@@ -25,7 +26,7 @@
   import { noteIdOf } from "../lib/links";
   import { menu } from "../lib/menu.svelte";
   import { nameOf, UNTITLED } from "../lib/names";
-  import { editorMenu } from "../lib/menus";
+  import { editorMenu, tagMenu } from "../lib/menus";
   import type { NoteSession } from "../lib/session.svelte";
   import { store } from "../lib/store.svelte";
   import { type Mode, ui } from "../lib/ui.svelte";
@@ -34,6 +35,7 @@
   import Mentions from "./Mentions.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import Prose from "./Prose.svelte";
+  import Tag from "./Tag.svelte";
   import TableTools from "./TableTools.svelte";
   import Toolbar from "./Toolbar.svelte";
 
@@ -177,6 +179,11 @@
     };
   }
 
+  $effect(() => {
+    void tagColors.chosen;
+    untrack(() => ui.editor?.repaint());
+  });
+
   function oncontextmenu(event: MouseEvent) {
     const { editor } = ui;
     const target = event.target as Element;
@@ -278,32 +285,47 @@
         {:else}
           {const slug = $derived((session ? session.draft.meta.notebook : row?.notebook) ?? "")}
           {const notebook = $derived(store.notebooks.find((other) => other.slug === slug))}
-          {#if notebook}<NotebookMark {notebook} />{/if}
-          <select
-            aria-label="Carnet"
-            disabled={!session}
-            value={slug}
-            onchange={(event) => chooseNotebook(event.currentTarget.value)}
-          >
-            <option value="">Aucun carnet</option>
-            {#each store.notebooks as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
-            <option value="+">Nouveau carnet…</option>
-          </select>
+          <label>
+            <span class="name">Carnet</span>
+            <span class="pick" data-profile={notebook && colorOf(notebook)}>
+              {#if notebook}<NotebookMark {notebook} />{/if}
+              <select
+                aria-label="Carnet"
+                title="Ranger dans un autre carnet"
+                disabled={!session}
+                value={slug}
+                onchange={(event) => chooseNotebook(event.currentTarget.value)}
+              >
+                <option value="">Aucun carnet</option>
+                {#each store.notebooks as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
+                <option value="+">Nouveau carnet…</option>
+              </select>
+              <ChevronDown size={13} />
+            </span>
+          </label>
         {/if}
         {#if store.profiles.length > 1}
-          <select
-            aria-label="Profil"
-            title="Ranger dans un autre profil"
-            disabled={!session}
-            value={store.profile.slug}
-            onchange={(event) => session && store.moveTo(session.id, event.currentTarget.value)}
-          >
-            {#each store.profiles as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
-          </select>
+          <label>
+            <span class="name">Profil</span>
+            <span class="pick" data-profile={store.profile.color}>
+              <i class="dot"></i>
+              <select
+                aria-label="Profil"
+                title="Ranger dans un autre profil"
+                disabled={!session}
+                value={store.profile.slug}
+                onchange={(event) => session && store.moveTo(session.id, event.currentTarget.value)}
+              >
+                {#each store.profiles as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
+              </select>
+              <ChevronDown size={13} />
+            </span>
+          </label>
         {/if}
         {#if session ? session.draft.meta.checklist : row?.checklist}
-          <span class="tag" title="Ses cases n'apparaissent dans Todos qu'avec une échéance ou un rappel">
-            Hors de Todos<button
+          <span class="aside" title="Ses cases n'apparaissent dans Todos qu'avec une échéance ou un rappel">
+            <ListX size={14} />Hors de Todos<button
+              class="off"
               aria-label="Montrer de nouveau dans Todos"
               title="Montrer de nouveau dans Todos"
               disabled={!session}
@@ -311,29 +333,42 @@
             >
           </span>
         {/if}
-        {#each (session ? session.draft.meta.tags : row?.tags) ?? [] as tag (tag)}
-          <span class="tag">
-            #{tag}<button aria-label="Retirer le tag {tag}" onclick={() => removeTag(tag)}><X size={12} /></button>
-          </span>
-        {/each}
-        <input
-          class="new-tag"
-          list="known-tags"
-          placeholder="Ajouter un tag"
-          aria-label="Ajouter un tag"
-          disabled={!session}
-          onchange={(event) => addTag(event.currentTarget)}
-          onkeydown={(event) => {
-            const input = event.currentTarget;
-            if (event.key === "Enter" || event.key === ",") {
-              event.preventDefault();
-              addTag(input);
-            } else if (event.key === "Backspace" && !input.value) {
-              const last = session?.draft.meta.tags?.at(-1);
-              if (last) removeTag(last);
-            }
-          }}
-        />
+        <div class="tags" role="group" aria-label="Tags">
+          <span class="name" aria-hidden="true">Tags</span>
+          {#each (session ? session.draft.meta.tags : row?.tags) ?? [] as tag (tag)}
+            <Tag name={tag}>
+              <button
+                class="open"
+                title="Couleur et notes de ce tag"
+                aria-haspopup="menu"
+                onclick={(event) => menu.under(event.currentTarget, `#${tag}`, () => tagMenu(tag))}
+                oncontextmenu={(event) => menu.show(event, `#${tag}`, () => tagMenu(tag))}>#{tag}</button
+              ><button class="off" aria-label="Retirer le tag {tag}" title="Retirer" disabled={!session} onclick={() => removeTag(tag)}>
+                <X size={12} />
+              </button>
+            </Tag>
+          {/each}
+          <label class="new-tag">
+            <Plus size={13} />
+            <input
+              list="known-tags"
+              placeholder="Ajouter un tag"
+              aria-label="Ajouter un tag"
+              disabled={!session}
+              onchange={(event) => addTag(event.currentTarget)}
+              onkeydown={(event) => {
+                const input = event.currentTarget;
+                if (event.key === "Enter" || event.key === ",") {
+                  event.preventDefault();
+                  addTag(input);
+                } else if (event.key === "Backspace" && !input.value) {
+                  const last = session?.draft.meta.tags?.at(-1);
+                  if (last) removeTag(last);
+                }
+              }}
+            />
+          </label>
+        </div>
         <datalist id="known-tags">{#each store.tags as [tag] (tag)}<option value={tag}></option>{/each}</datalist>
       </div>
       <Toolbar disabled={!session} pickImages={events.images} />
@@ -439,67 +474,157 @@
 
   .meta {
     flex-wrap: wrap;
-    padding: 0.15rem 0.25rem 0.4rem;
+    gap: 0.35rem 1rem;
+    padding: 0.2rem 0.25rem 0.5rem;
     font-size: 0.8125rem;
+
+    & > label,
+    & .tags {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    & .tags {
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+  }
+
+  .name {
     color: var(--muted);
   }
 
-  select {
-    max-width: 14rem;
+  /* Le menu du système, dans une pastille à la couleur de ce qu'on a choisi. */
+  .pick {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
     height: 1.6rem;
-    padding: 0 0.25rem;
-    border: 0;
     border-radius: 6px;
-    background: none;
+    background: var(--wash, var(--hover));
+    color: var(--ink, var(--text));
 
     &:hover {
-      background: var(--hover);
+      background: color-mix(in oklch, var(--wash, var(--hover)) 85%, var(--profile, var(--muted)));
+    }
+    & > :global(*) {
+      position: absolute;
+      pointer-events: none;
+    }
+    & > :global(:first-child:not(select)) {
+      left: 0.45rem;
+    }
+    & > :global(svg) {
+      right: 0.4rem;
+    }
+    & select {
+      position: static;
+      pointer-events: auto;
+      appearance: none;
+      field-sizing: content;
+      max-width: 14rem;
+      height: 100%;
+      padding: 0 1.4rem 0 0.5rem;
+      border: 0;
+      border-radius: inherit;
+      background: none;
+      font-weight: 500;
+      text-overflow: ellipsis;
+
+      &:not(:first-child) {
+        padding-left: 1.85rem;
+      }
     }
     & option {
       color: var(--text);
       background: var(--raised);
+      font-weight: 400;
     }
+  }
+
+  .dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-inline: 0.2rem;
+    border-radius: 50%;
+    background: var(--profile);
   }
 
   .field {
     height: 1.6rem;
   }
 
-  .tag {
+  .aside {
     display: inline-flex;
     align-items: center;
-    gap: 0.15rem;
-    height: 1.4rem;
-    padding: 0 0.2rem 0 0.5rem;
-    border-radius: 5px;
+    gap: 0.3rem;
+    height: 1.6rem;
+    padding-left: 0.45rem;
+    border-radius: 6px;
     background: var(--hover);
-    color: var(--text);
+  }
 
-    & button {
-      display: grid;
-      place-items: center;
-      width: 1.1rem;
-      height: 1.1rem;
-      padding: 0;
-      border: 0;
-      border-radius: 4px;
-      background: none;
-      color: var(--muted);
+  .open,
+  .off {
+    height: 1.6rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .open {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+
+    &:hover {
+      text-decoration: underline;
     }
-    & button:hover {
-      color: var(--text);
+  }
+
+  .off {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.35rem;
+    margin-right: -0.25rem;
+    border-radius: 5px;
+    opacity: 0.75;
+
+    .aside & {
+      margin: 0;
+    }
+    &:hover,
+    &:focus-visible {
+      opacity: 1;
       background: var(--hover);
     }
   }
 
   .new-tag {
-    width: 8rem;
+    display: inline-flex;
+    align-items: center;
     height: 1.6rem;
-    padding: 0 0.25rem;
-    border: 0;
+    padding-left: 0.4rem;
+    border: 1px dashed color-mix(in oklch, var(--muted) 55%, transparent);
     border-radius: 6px;
-    background: none;
-    user-select: text;
+    color: var(--muted);
+
+    &:hover,
+    &:focus-within {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    & input {
+      width: 7.5rem;
+      height: 100%;
+      padding: 0 0.35rem;
+      border: 0;
+      outline: none;
+      background: none;
+      user-select: text;
+    }
   }
 
   .conflict {
@@ -537,7 +662,8 @@
   }
 
   @container (width < 34rem) {
-    .focus:not(.on) {
+    .focus:not(.on),
+    .name {
       display: none;
     }
   }
@@ -552,7 +678,7 @@
       font-size: 1.1rem;
     }
     .meta {
-      padding-block: 0 0.1rem;
+      padding-block: 0 0.25rem;
     }
   }
 
