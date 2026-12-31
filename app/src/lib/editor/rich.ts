@@ -25,6 +25,9 @@ const ACTIVE: [Action, string, object?][] = [
   ["quote", "blockquote"],
 ];
 
+/** Une ligne qui commence un élément de liste. */
+const ITEM = /^[\s>]*([-*+]|\d+[.)])\s/;
+
 function stayHere(_: unknown, event: MouseEvent): void {
   if ((event.target as Element).closest("a")) event.preventDefault();
 }
@@ -129,16 +132,32 @@ export function createRichEditor(
     return { start: $from.start(), text: parent.textBetween(0, parent.content.size, FILLER, FILLER) };
   };
 
-  /** Début, dans le document, du bloc qui contient cette position du Markdown. */
+  /** Le bloc qui contient cette position du Markdown : où il commence dans le document, et son texte. */
   const blockAt = (offset: number) => {
-    const { offsets } = lossless.serialize(editor.state.doc);
+    const { markdown, offsets } = lossless.serialize(editor.state.doc);
     const block = Math.max(
       offsets.findLastIndex((start) => start <= offset),
       0,
     );
     let position = 0;
     for (let i = 0; i < block; i++) position += editor.state.doc.child(i).nodeSize;
-    return position;
+    const start = offsets[block] ?? 0;
+    return { position, source: markdown.slice(start, offsets[block + 1]), inner: Math.max(offset - start, 0) };
+  };
+
+  /** Dans une liste, plus précis que le bloc : l'élément écrit à cette ligne. */
+  const itemAt = ({ position, source, inner }: ReturnType<typeof blockAt>) => {
+    const above = source.slice(0, inner).split("\n").length;
+    let left = source.split("\n", above).filter((line) => ITEM.test(line)).length;
+    let found = position;
+    editor.state.doc.nodeAt(position)?.descendants((node, at) => {
+      if (left > 0 && /^(list|task)Item$/.test(node.type.name)) {
+        found = position + 1 + at;
+        left--;
+      }
+      return left > 0;
+    });
+    return found;
   };
 
   return {
@@ -225,9 +244,19 @@ export function createRichEditor(
       return lossless.serialize(editor.state.doc).offsets[editor.state.selection.$from.index(0)] ?? 0;
     },
     reveal(offset) {
-      const selection = TextSelection.near(editor.state.doc.resolve(blockAt(offset) + 1));
-      editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
+      const target = blockAt(offset);
+      const raw = editor.view.nodeDOM(target.position);
+      const area = raw instanceof HTMLElement && raw.matches(".raw-block") ? raw.querySelector("textarea") : null;
+      if (area) {
+        area.focus();
+        area.setSelectionRange(target.inner, target.inner);
+        area.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      const selection = TextSelection.near(editor.state.doc.resolve(itemAt(target) + 1));
+      // Le focus d'abord : sans lui, ProseMirror ne fait pas défiler.
       editor.view.focus();
+      editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
     },
     inner() {
       const { $from } = editor.state.selection;
@@ -235,7 +264,7 @@ export function createRichEditor(
     },
     place(offset, inner, focus) {
       const { doc, tr } = editor.state;
-      const start = blockAt(offset);
+      const { position: start } = blockAt(offset);
       const size = doc.nodeAt(start)?.nodeSize ?? 2;
       const selection = TextSelection.near(doc.resolve(start + 1 + Math.min(inner, Math.max(size - 2, 0))));
       editor.view.dispatch(tr.setSelection(selection).setMeta("addToHistory", false));
