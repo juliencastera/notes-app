@@ -557,7 +557,7 @@ class Store {
     const before = session.draft;
     session.replace({ meta: { ...before.meta, title: version.meta.title }, body: version.body });
     if (this.rewinding === id) this.rewinding = null;
-    this.say(`Version du ${when} remise`, "info", {
+    this.say(`Version remise : ${when}`, "info", {
       label: "Annuler",
       run: () => {
         const current = this.sessions.get(id) ?? session;
