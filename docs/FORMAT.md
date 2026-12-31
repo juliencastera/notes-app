@@ -5,6 +5,7 @@
 meta/vault.yml                    marqueur du coffre et version du format
 meta/trash.yml                    durée de garde de la corbeille
 meta/tags.yml                     couleurs choisies pour les tags
+meta/keymap.yml                    raccourcis changés, pour tous les PC
 meta/conflicts/                   versions locales mises de côté (carnets, configuration)
 profiles/<slug>.yml               un profil : `title` et `color`
 notebooks/<slug>.yml              un carnet = un fichier ; le renommer ne change que `title`
@@ -64,6 +65,16 @@ carnet du même nom. Couleurs : `teal`, `blue`, `violet`, `pink`, `red`,
 Un tag n'existe que par les notes qui le portent. Sa couleur est tirée de son nom, la même sur tous les PC, sans rien
 enregistrer. `meta/tags.yml` ne garde que celles choisies à la main : une ligne `tag: couleur` par tag, avec les couleurs
 des profils. Deux PC qui changent des tags différents se fusionnent ; pour le même tag, la version distante l'emporte.
+
+## Raccourcis
+
+`meta/keymap.yml` ne garde que les raccourcis changés pour tous les PC : une ligne `identifiant: combinaison`, par exemple
+`note.new: Mod+Shift+J`. `Mod` vaut Ctrl, ou ⌘ sur Mac ; `none` désactive. Les identifiants et les touches d'origine sont
+dans `app/src/lib/shortcuts.ts`. Une ligne inconnue ou illisible est ignorée, et conservée. La fusion se fait ligne par
+ligne, comme pour les tags.
+
+Ceux propres à un PC et son mode, synchronisé ou local, restent dans sa fenêtre (`localStorage`), jamais dans le dépôt. Un
+raccourci suit d'abord ce PC, puis `meta/keymap.yml`, puis sa touche d'origine.
 
 ## Corbeille
 

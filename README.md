@@ -64,6 +64,11 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   sombre, One Dark, Terracotta, Forêt. « Système » suit le réglage de l'ordinateur, avec un thème préféré de chaque
   côté. Le choix reste sur ce PC (`localStorage` de la fenêtre) : il n'entre ni dans les notes, ni sur GitHub. Pour
   ajouter un thème, ajouter une entrée à `THEMES` dans `app/src/lib/themes.ts` ; `pnpm test` en vérifie les contrastes.
+- **Raccourcis** : F1 ouvre le guide, avec les plus utiles et la liste complète. Dans les réglages, « Personnaliser les
+  raccourcis » les change en direct : cherche par nom ou en appuyant sur les touches, puis frappe la nouvelle combinaison.
+  Ils sont synchronisés avec tes autres PC. Un raccourci « pour ce PC seulement » passe devant et n'est jamais envoyé ; le
+  mode « Locaux » coupe toute synchro des raccourcis sur ce PC. Changer de mode n'efface rien. Pour en ajouter un au
+  programme, ajouter une entrée à `SHORTCUTS` dans `app/src/lib/shortcuts.ts`.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
@@ -73,6 +78,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 - **Joplin** : Ctrl+K puis « Importer depuis Joplin ». Tu choisis les carnets à ranger dans le profil affiché. Joplin
   n'est pas modifié, et relancer l'import n'ajoute que les nouvelles notes.
 - **Mises à jour** : l'app signale une nouvelle version et ouvre le téléchargement de l'installeur.
+
+Les touches d'origine, avant tes changements :
 
 | Raccourci | Action |
 |---|---|
@@ -89,7 +96,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Ctrl+Maj+T | Insérer un tableau |
 | Ctrl+B, Ctrl+I | Gras, italique |
 | Ctrl+S | Synchroniser |
-| Ctrl+Maj+P | Profil suivant |
+| Ctrl+Maj+P | Profil suivant, en boucle |
+| F1 | Guide des raccourcis |
 | F11 | Mode concentration : ne garder que la page |
 | Ctrl+Maj+B, Ctrl+Maj+L | Carnets, thème clair ou sombre |
 | Ctrl+, | Réglages : profils, corbeille, serveur, version |
