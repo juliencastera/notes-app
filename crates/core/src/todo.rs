@@ -1,5 +1,6 @@
 //! Todos : cases à cocher GFM, enrichies de jetons `due:`, `remind:`, `every:`, `done:`, `p:` et `#tag` en texte simple.
 
+use crate::tr;
 use anyhow::{Result, bail, ensure};
 use chrono::{Days, Duration, Months, NaiveDate, NaiveDateTime, NaiveTime};
 use pulldown_cmark::{Event, Options, Parser};
@@ -183,7 +184,7 @@ pub(crate) fn reopen(source: &str, above: Option<&str>) -> (String, bool) {
 pub(crate) fn postpone(source: &str, to: NaiveDate, now: NaiveDateTime) -> Result<String> {
     let todo = parse_line(0, false, source);
     let Some(due) = todo.due.as_deref().and_then(parse_moment) else {
-        bail!("ce todo n'a pas d'échéance");
+        bail!(tr!("ce todo n'a pas d'échéance", "this todo has no due date"));
     };
     let shift = Moment(to, due.1).at() - due.at();
     // Aujourd'hui, à une heure déjà passée : il reste la journée.
@@ -271,7 +272,10 @@ fn rewrite(source: &str, change: impl Fn(&str) -> Option<String>) -> String {
 pub(crate) fn retoken(source: &str, names: &[&str], tokens: &[Option<String>]) -> Result<String> {
     let mut line = rewrite(source, |word| is_named(word, names).then(String::new));
     for token in tokens.iter().flatten() {
-        ensure!(is_token(token), "valeur non reconnue : {token}");
+        ensure!(
+            is_token(token),
+            tr!("valeur non reconnue : {token}", "unknown value: {token}")
+        );
         line.push(' ');
         line.push_str(token);
     }

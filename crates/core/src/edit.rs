@@ -8,6 +8,7 @@ use ulid::Ulid;
 
 use crate::note::{self, Note, now};
 use crate::sync::merge_text;
+use crate::tr;
 use crate::vault::{DEFAULT_PROFILE, Vault, hostname};
 use crate::{todo, todo::Todo};
 
@@ -101,10 +102,14 @@ impl Vault {
             let todo = match todos.iter().find(|t| t.line == line) {
                 Some(todo) => todo,
                 None if todos.len() == 1 => &todos[0],
-                None => bail!("ce todo a changé entre-temps"),
+                None => bail!(tr!("ce todo a changé entre-temps", "this todo changed in the meantime")),
             };
             let start: usize = note.body.split_inclusive('\n').take(todo.line - 1).map(str::len).sum();
-            let mark = start + note.body[start..].find('[').context("case introuvable")? + 1;
+            let mark = start
+                + note.body[start..]
+                    .find('[')
+                    .with_context(|| tr!("case introuvable", "checkbox not found"))?
+                + 1;
             let content = mark + 2;
             let end = note.body[content..]
                 .find('\n')
@@ -157,7 +162,7 @@ impl Vault {
     /// Ajoute un todo au bout de la note `id`, ou d'une nouvelle note `title` de ce profil. Rend son identifiant.
     pub fn add_todo(&self, id: Option<&str>, title: &str, profile: &str, text: &str) -> Result<String> {
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-        ensure!(!text.is_empty(), "le todo est vide");
+        ensure!(!text.is_empty(), tr!("le todo est vide", "the todo is empty"));
         let line = format!("- [ ] {text}\n");
         let Some(id) = id else {
             let mut note = Note::new(title, &line);
@@ -189,11 +194,14 @@ impl Vault {
     pub fn add_asset(&self, content: &[u8], extension: &str) -> Result<String> {
         const MAX: usize = 100 * 1024 * 1024;
         if content.len() >= MAX {
-            bail!("fichier trop gros : GitHub refuse au-delà de 100 Mo");
+            bail!(tr!(
+                "fichier trop gros : GitHub refuse au-delà de 100 Mo",
+                "file too large: GitHub refuses anything over 100 MB"
+            ));
         }
         let extension = extension.to_ascii_lowercase();
         if extension.is_empty() || extension.len() > 8 || !extension.bytes().all(|b| b.is_ascii_alphanumeric()) {
-            bail!("type de fichier non reconnu");
+            bail!(tr!("type de fichier non reconnu", "unknown file type"));
         }
         let hash: String = Sha256::digest(content)
             .iter()

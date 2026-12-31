@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 use ulid::Ulid;
 
 use crate::note::{Meta, Note};
+use crate::tr;
 use crate::vault::{DEFAULT_PROFILE, Vault};
 
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -89,7 +90,7 @@ impl Joplin {
                         source_url, encryption_applied
                  FROM notes WHERE deleted_time = 0 AND is_conflict = 0 ORDER BY id",
             )
-            .context("version de Joplin non reconnue")?
+            .with_context(|| tr!("version de Joplin non reconnue", "unknown Joplin version"))?
             .query_map([], |row| {
                 Ok(Item {
                     id: row.get(0)?,
@@ -260,7 +261,12 @@ impl Joplin {
                     format!("{id}.{extension}")
                 });
                 let stored = std::fs::read(&file)
-                    .context("fichier absent du profil Joplin")
+                    .with_context(|| {
+                        tr!(
+                            "fichier absent du profil Joplin",
+                            "file missing from the Joplin profile"
+                        )
+                    })
                     .and_then(|content| {
                         vault.add_asset(&content, if extension.is_empty() { "bin" } else { extension })
                     });
@@ -270,9 +276,11 @@ impl Joplin {
                         (path, end)
                     }
                     Err(error) => {
-                        report
-                            .problems
-                            .push(format!("pièce jointe de « {} » : {error:#}", title(item)));
+                        report.problems.push(tr!(
+                            "pièce jointe de « {} » : {error:#}",
+                            "attachment of “{}”: {error:#}",
+                            title(item)
+                        ));
                         continue;
                     }
                 }
@@ -340,8 +348,9 @@ fn date(millis: i64) -> DateTime<Utc> {
 }
 
 fn encrypted(item: &Item) -> String {
-    format!(
+    tr!(
         "note {} encore chiffrée : déverrouille-la d'abord dans Joplin",
+        "note {} still encrypted: unlock it in Joplin first",
         &item.id[..8.min(item.id.len())]
     )
 }

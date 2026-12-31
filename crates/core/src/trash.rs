@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Index;
 use crate::note::now;
+use crate::tr;
 use crate::vault::{Notebook, Vault};
 
 pub(crate) const SETTING: &str = "meta/trash.yml";
@@ -103,7 +104,12 @@ impl Vault {
         let _guard = self.write_lock()?;
         let mut notebooks = self.every_notebook()?.into_iter();
         let notebook = notebooks.find(|notebook| notebook.slug == slug);
-        self.revive(notebook.ok_or_else(|| anyhow::anyhow!("ce carnet n'est plus dans la corbeille"))?)?;
+        self.revive(notebook.ok_or_else(|| {
+            anyhow::anyhow!(tr!(
+                "ce carnet n'est plus dans la corbeille",
+                "this notebook is no longer in the trash"
+            ))
+        })?)?;
         for id in notes {
             if !self.has_note(id)? {
                 continue;
@@ -146,7 +152,7 @@ impl Vault {
     }
 
     pub fn set_trash_days(&self, days: u32) -> Result<()> {
-        ensure!(days <= 3650, "durée trop longue");
+        ensure!(days <= 3650, tr!("durée trop longue", "time too long"));
         let _guard = self.write_lock()?;
         self.write_atomic(SETTING, serde_yaml_ng::to_string(&Setting { days })?.as_bytes())
     }

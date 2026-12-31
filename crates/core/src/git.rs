@@ -6,17 +6,32 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
+use crate::tr;
 use anyhow::{Context, Result, bail};
 
-const ABSENT: &str = "impossible de lancer git : est-il installé et dans le PATH ?";
+fn absent() -> String {
+    tr!(
+        "impossible de lancer git : est-il installé et dans le PATH ?",
+        "couldn't run git: is it installed and in the PATH?"
+    )
+}
 
 /// Sous Windows, Git Credential Manager ouvre une fenêtre de connexion ; sous Linux, git n'a rien de tel d'office.
-const UNKNOWN: &str = if cfg!(target_os = "linux") {
-    "Ce PC n'est pas connecté à GitHub. Dans un terminal, lance « sudo apt install gh », puis « gh auth login » \
-     en choisissant HTTPS, puis « gh auth setup-git », et réessaie"
-} else {
-    "Ce PC n'est pas connecté à GitHub"
-};
+fn unknown() -> String {
+    if cfg!(target_os = "linux") {
+        tr!(
+            "Ce PC n'est pas connecté à GitHub. Dans un terminal, lance « sudo apt install gh », puis « gh auth login » \
+             en choisissant HTTPS, puis « gh auth setup-git », et réessaie",
+            "This computer isn't connected to GitHub. In a terminal, run “sudo apt install gh”, then “gh auth login” \
+             choosing HTTPS, then “gh auth setup-git”, and try again"
+        )
+    } else {
+        tr!(
+            "Ce PC n'est pas connecté à GitHub",
+            "This computer isn't connected to GitHub"
+        )
+    }
+}
 
 pub struct Git<'a>(pub &'a Path);
 
@@ -30,7 +45,10 @@ impl Git<'_> {
         args: impl IntoIterator<Item = S>,
         env: &[(&str, &str)],
     ) -> Result<Output> {
-        self.command(args).envs(env.iter().copied()).output().context(ABSENT)
+        self.command(args)
+            .envs(env.iter().copied())
+            .output()
+            .with_context(absent)
     }
 
     fn command<S: AsRef<OsStr>>(&self, args: impl IntoIterator<Item = S>) -> Command {
@@ -57,7 +75,7 @@ impl Git<'_> {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .context(ABSENT)?;
+            .with_context(absent)?;
         // Écrire à part : git répond avant d'avoir tout lu, et attendrait qu'on vide sa sortie.
         let mut stdin = child.stdin.take().context("entrée de git")?;
         let writing = std::thread::spawn(move || stdin.write_all(&input));
@@ -99,15 +117,21 @@ pub fn raced(error: &str) -> bool {
 pub fn reason(error: &str) -> String {
     let says = |signs: &[&str]| signs.iter().any(|sign| error.contains(sign));
     if says(&["could not read Username"]) {
-        UNKNOWN.to_owned()
+        unknown()
     } else if says(&["Authentication failed", "Permission denied", "error: 403"]) {
-        "GitHub refuse l'accès à ce dépôt".to_owned()
+        tr!(
+            "GitHub refuse l'accès à ce dépôt",
+            "GitHub refuses access to this repository"
+        )
     } else if says(&[
         "epository not found",
         "' not found",
         "does not appear to be a git repository",
     ]) {
-        "aucun dépôt à cette adresse, ou pas le droit de le voir".to_owned()
+        tr!(
+            "aucun dépôt à cette adresse, ou pas le droit de le voir",
+            "no repository at this address, or no permission to see it"
+        )
     } else if says(&[
         "Could not resolve host",
         "Failed to connect",
@@ -116,7 +140,10 @@ pub fn reason(error: &str) -> String {
         "Connection was reset",
         "Operation too slow",
     ]) {
-        "GitHub ne répond pas, vérifie ta connexion".to_owned()
+        tr!(
+            "GitHub ne répond pas, vérifie ta connexion",
+            "GitHub isn't responding, check your connection"
+        )
     } else {
         let line = error.lines().find_map(|line| line.strip_prefix("fatal: "));
         line.unwrap_or(error).to_owned()
@@ -129,14 +156,14 @@ pub fn stderr(output: &Output) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{UNKNOWN, reason};
+    use super::{reason, unknown};
 
     #[test]
     fn errors_are_told_in_plain_words() {
         let offline = "fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com";
         assert_eq!(reason(offline), "GitHub ne répond pas, vérifie ta connexion");
-        let unknown = "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
-        assert_eq!(reason(unknown), UNKNOWN);
+        let stranger = "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
+        assert_eq!(reason(stranger), unknown());
         let refused = "remote: Invalid username or token.\nfatal: Authentication failed for 'https://github.com/a/b/'";
         assert_eq!(reason(refused), "GitHub refuse l'accès à ce dépôt");
         let absent = "remote: Repository not found.\nfatal: repository 'https://github.com/a/b/' not found";

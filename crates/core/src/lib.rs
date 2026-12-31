@@ -9,6 +9,7 @@ mod history;
 pub mod index;
 pub mod joplin;
 mod keymap;
+pub mod lang;
 pub mod mirror;
 pub mod note;
 pub mod sync;

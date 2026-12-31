@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::tr;
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, SubsecRound, Utc};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
@@ -74,18 +75,22 @@ impl Note {
 
     pub fn parse(source: &str) -> Result<Self> {
         let source = source.strip_prefix('\u{feff}').unwrap_or(source).replace("\r\n", "\n");
-        let rest = source
-            .strip_prefix("---\n")
-            .context("frontmatter absent (la note doit commencer par ---)")?;
+        let rest = source.strip_prefix("---\n").with_context(|| {
+            tr!(
+                "frontmatter absent (la note doit commencer par ---)",
+                "missing frontmatter (the note must start with ---)"
+            )
+        })?;
         let (yaml, body) = rest
             .split_once("\n---\n")
             .or_else(|| rest.strip_suffix("\n---").map(|yaml| (yaml, "")))
-            .context("frontmatter non fermé")?;
-        let meta: Meta = serde_yaml_ng::from_str(yaml).context("frontmatter invalide")?;
+            .with_context(|| tr!("frontmatter non fermé", "unclosed frontmatter"))?;
+        let meta: Meta =
+            serde_yaml_ng::from_str(yaml).with_context(|| tr!("frontmatter invalide", "invalid frontmatter"))?;
         // L'identifiant sert à construire un chemin : rien d'autre qu'un ULID canonique n'est accepté.
         match Ulid::from_string(&meta.id) {
             Ok(id) if id.to_string() == meta.id => {}
-            _ => bail!("identifiant invalide : {:?}", meta.id),
+            _ => bail!(tr!("identifiant invalide : {:?}", "invalid identifier: {:?}", meta.id)),
         }
         Ok(Note {
             meta,

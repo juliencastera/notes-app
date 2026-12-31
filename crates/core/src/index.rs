@@ -8,6 +8,7 @@ use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, Row, Transaction, params};
 use serde::Serialize;
 
+use crate::tr;
 use crate::vault::DEFAULT_PROFILE;
 use crate::{Note, Vault, todo};
 
@@ -278,11 +279,15 @@ impl Index {
             params![needle],
         )?;
         match found.len() {
-            0 => bail!("aucune note « {needle} »"),
+            0 => bail!(tr!("aucune note « {needle} »", "no note “{needle}”")),
             1 => Ok(found.remove(0)),
             _ => {
                 let ids: Vec<_> = found.iter().map(|n| n.id.as_str()).collect();
-                bail!("« {needle} » est ambigu : {}", ids.join(", "))
+                bail!(tr!(
+                    "« {needle} » est ambigu : {}",
+                    "“{needle}” is ambiguous: {}",
+                    ids.join(", ")
+                ))
             }
         }
     }
@@ -315,7 +320,7 @@ fn match_expression(query: &str) -> Result<String> {
         .split_whitespace()
         .map(|word| format!("\"{}\"*", word.replace('"', "\"\"")))
         .collect();
-    ensure!(!terms.is_empty(), "recherche vide");
+    ensure!(!terms.is_empty(), tr!("recherche vide", "empty search"));
     Ok(terms.join(" "))
 }
 
@@ -325,7 +330,12 @@ fn json_list(row: &Row<'_>, column: usize) -> rusqlite::Result<Vec<String>> {
 }
 
 fn read_note(path: &std::path::Path, id: &str) -> Result<Note> {
-    let source = fs::read_to_string(path).context("lecture impossible (UTF-8 attendu)")?;
+    let source = fs::read_to_string(path).with_context(|| {
+        tr!(
+            "lecture impossible (UTF-8 attendu)",
+            "couldn't read it (UTF-8 expected)"
+        )
+    })?;
     let note = Note::parse(&source)?;
     ensure!(
         note.meta.id == id,

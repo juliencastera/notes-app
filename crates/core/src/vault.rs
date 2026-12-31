@@ -14,6 +14,7 @@ use ulid::Ulid;
 
 use crate::git::{Git, reason, stderr};
 use crate::note::{Note, now};
+use crate::tr;
 
 const MARKER: &str = "meta/vault.yml";
 const LAYOUT: &[(&str, &str)] = &[
@@ -74,7 +75,11 @@ impl Vault {
     /// Crée un coffre dans `root`, ou clone `remote` et le complète s'il est vide.
     pub fn init(root: &Path, remote: Option<&str>) -> Result<Self> {
         if root.exists() && fs::read_dir(root)?.next().is_some() {
-            bail!("{} existe déjà et n'est pas vide", root.display());
+            bail!(tr!(
+                "{} existe déjà et n'est pas vide",
+                "{} already exists and isn't empty",
+                root.display()
+            ));
         }
         fs::create_dir_all(root)?;
         let git = Git(root);
@@ -82,8 +87,12 @@ impl Vault {
             Some(url) => {
                 ensure!(
                     !(url.starts_with("http") && url.contains('@')),
-                    "l'URL contient un identifiant, qui serait stocké en clair dans .git/config ; \
-                     utilise une URL sans jeton : la connexion à GitHub se fait à part"
+                    tr!(
+                        "l'URL contient un identifiant, qui serait stocké en clair dans .git/config ; \
+                         utilise une URL sans jeton : la connexion à GitHub se fait à part",
+                        "the URL contains a credential, which would be stored in plain text in .git/config; \
+                         use a URL without a token: the connection to GitHub is made separately"
+                    )
                 );
                 let clone = git.output(["clone", "--quiet", "--", url, "."])?;
                 ensure!(clone.status.success(), "{}", reason(&stderr(&clone)));
@@ -125,7 +134,12 @@ impl Vault {
         start
             .ancestors()
             .find(|dir| dir.join(MARKER).is_file())
-            .context("aucun coffre ici : utilise --vault, NOTES_VAULT, ou `notes init`")
+            .with_context(|| {
+                tr!(
+                    "aucun coffre ici : utilise --vault, NOTES_VAULT, ou `notes init`",
+                    "no vault here: use --vault, NOTES_VAULT, or `notes init`"
+                )
+            })
             .and_then(Self::open)
     }
 
@@ -164,7 +178,7 @@ impl Vault {
         let ulid = Ulid::from_string(id)
             .ok()
             .filter(|ulid| ulid.to_string() == id)
-            .context("identifiant invalide")?;
+            .with_context(|| tr!("identifiant invalide", "invalid identifier"))?;
         let created = DateTime::<Utc>::from(ulid.datetime());
         Ok(format!("notes/{}/{id}.md", created.year()))
     }
@@ -200,11 +214,16 @@ impl Vault {
     /// Écrit à côté puis renomme : une coupure ne laisse jamais un fichier tronqué.
     pub(crate) fn write_atomic(&self, path: &str, content: &[u8]) -> Result<()> {
         let target = self.root.join(path);
-        fs::create_dir_all(target.parent().context("chemin sans dossier")?)?;
+        fs::create_dir_all(
+            target
+                .parent()
+                .with_context(|| tr!("chemin sans dossier", "path without a folder"))?,
+        )?;
         let mut file = tempfile::NamedTempFile::new_in(self.local(""))?;
         file.write_all(content)?;
         file.as_file().sync_all()?;
-        file.persist(&target).with_context(|| format!("écriture de {path}"))?;
+        file.persist(&target)
+            .with_context(|| tr!("écriture de {path}", "writing {path}"))?;
         Ok(())
     }
 
@@ -248,7 +267,10 @@ impl Vault {
     pub(crate) fn write_notebook(&self, notebook: &Notebook) -> Result<()> {
         let slug = &notebook.slug;
         // Il sert à construire un chemin.
-        ensure!(slugify(slug) == *slug, "carnet inconnu : {slug}");
+        ensure!(
+            slugify(slug) == *slug,
+            tr!("carnet inconnu : {slug}", "unknown notebook: {slug}")
+        );
         let mut card = BTreeMap::from([("title", Value::from(notebook.title.as_str()))]);
         if notebook.profile != DEFAULT_PROFILE {
             card.insert("profile", notebook.profile.as_str().into());
@@ -278,21 +300,30 @@ impl Vault {
         let mut notebooks = self.notebooks()?.into_iter();
         notebooks
             .find(|notebook| notebook.slug == slug)
-            .with_context(|| format!("carnet inconnu : {slug}"))
+            .with_context(|| tr!("carnet inconnu : {slug}", "unknown notebook: {slug}"))
     }
 
     /// Ne touche à aucune note : elles citent le carnet par son identifiant, qui ne change pas.
     pub fn rename_notebook(&self, slug: &str, title: &str) -> Result<()> {
         let _guard = self.write_lock()?;
         let title = title.trim();
-        ensure!(!title.is_empty(), "le nom du carnet est vide");
+        ensure!(
+            !title.is_empty(),
+            tr!("le nom du carnet est vide", "the notebook name is empty")
+        );
         let notebook = self.known_notebook(slug)?;
         let taken = self.notebooks()?.into_iter().any(|other| {
             other.slug != slug
                 && other.profile == notebook.profile
                 && other.title.to_lowercase() == title.to_lowercase()
         });
-        ensure!(!taken, "un carnet s'appelle déjà « {title} »");
+        ensure!(
+            !taken,
+            tr!(
+                "un carnet s'appelle déjà « {title} »",
+                "a notebook is already called “{title}”"
+            )
+        );
         self.write_notebook(&Notebook {
             title: title.to_owned(),
             ..notebook
@@ -377,7 +408,7 @@ impl Vault {
         }
         let mut cards = self.cards::<Card>("profiles")?;
         cards.entry(DEFAULT_PROFILE.into()).or_insert_with(|| Card {
-            title: Some("Perso".into()),
+            title: Some(tr!("Perso", "Personal")),
             color: None,
         });
         let mut profiles: Vec<_> = cards
@@ -396,17 +427,26 @@ impl Vault {
     pub fn save_profile(&self, slug: Option<&str>, title: &str, color: &str) -> Result<Profile> {
         let _guard = self.write_lock()?;
         let title = title.trim();
-        ensure!(!title.is_empty(), "le nom du profil est vide");
+        ensure!(
+            !title.is_empty(),
+            tr!("le nom du profil est vide", "the profile name is empty")
+        );
         let profiles = self.profiles()?;
         let mut others = profiles.iter().filter(|other| Some(other.slug.as_str()) != slug);
         ensure!(
             others.all(|other| other.title.to_lowercase() != title.to_lowercase()),
-            "un profil s'appelle déjà « {title} »"
+            tr!(
+                "un profil s'appelle déjà « {title} »",
+                "a profile is already called “{title}”"
+            )
         );
         let slug = match slug {
             Some(slug) => {
                 // Il sert à construire un chemin.
-                ensure!(slugify(slug) == slug, "profil inconnu : {slug}");
+                ensure!(
+                    slugify(slug) == slug,
+                    tr!("profil inconnu : {slug}", "unknown profile: {slug}")
+                );
                 slug.to_owned()
             }
             None => free_slug(title, |slug| profiles.iter().any(|profile| profile.slug == slug))?,
@@ -426,10 +466,16 @@ impl Vault {
     /// Retire un profil et ses carnets. À l'appelant de vérifier qu'aucune note n'y est rangée.
     pub fn remove_profile(&self, slug: &str) -> Result<()> {
         let _guard = self.write_lock()?;
-        ensure!(slug != DEFAULT_PROFILE, "ce profil accueille les notes sans profil");
+        ensure!(
+            slug != DEFAULT_PROFILE,
+            tr!(
+                "ce profil accueille les notes sans profil",
+                "this profile holds the notes that have no profile"
+            )
+        );
         ensure!(
             self.cards::<Value>("profiles")?.contains_key(slug),
-            "profil inconnu : {slug}"
+            tr!("profil inconnu : {slug}", "unknown profile: {slug}")
         );
         for notebook in self
             .every_notebook()?
@@ -494,7 +540,7 @@ fn free_slug(title: &str, taken: impl Fn(&str) -> bool) -> Result<String> {
     (1..)
         .map(|n| if n == 1 { slug.clone() } else { format!("{slug}-{n}") })
         .find(|slug| !taken(slug))
-        .context("aucun nom libre")
+        .with_context(|| tr!("aucun nom libre", "no free name"))
 }
 
 pub fn slugify(title: &str) -> String {

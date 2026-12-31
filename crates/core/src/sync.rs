@@ -17,6 +17,7 @@ use ulid::Ulid;
 use crate::edit::conflict_copy;
 use crate::git::{raced, reason, stderr};
 use crate::note::{self, Note};
+use crate::tr;
 use crate::vault::{Vault, hostname};
 use crate::{choices, keymap, tags, trash};
 
@@ -63,7 +64,10 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
     let guard = File::create(vault.local("sync.lock"))?;
     match guard.try_lock() {
         Ok(()) => {}
-        Err(TryLockError::WouldBlock) => bail!("une synchronisation est déjà en cours sur ce PC"),
+        Err(TryLockError::WouldBlock) => bail!(tr!(
+            "une synchronisation est déjà en cours sur ce PC",
+            "a sync is already running on this computer"
+        )),
         Err(TryLockError::Error(error)) => return Err(error.into()),
     }
 
@@ -104,8 +108,11 @@ fn exchange(vault: &Vault, env: &[(&str, &str)], report: &mut SyncReport) -> Res
         let fetch = git.output_with(args, env)?;
         ensure!(
             fetch.status.success(),
-            "{}. Tes modifications sont gardées sur ce PC et partiront plus tard",
-            reason(&stderr(&fetch))
+            tr!(
+                "{}. Tes modifications sont gardées sur ce PC et partiront plus tard",
+                "{}. Your changes are kept on this computer and will be sent later",
+                reason(&stderr(&fetch))
+            )
         );
 
         if git.ok(["rev-parse", "--verify", "--quiet", &upstream])? {
@@ -131,13 +138,16 @@ fn exchange(vault: &Vault, env: &[(&str, &str)], report: &mut SyncReport) -> Res
         // Toute autre erreur est définitive.
         let error = stderr(&push);
         if !raced(&error) {
-            bail!("envoi refusé : {}", reason(&error));
+            bail!(tr!("envoi refusé : {}", "sending refused: {}", reason(&error)));
         }
         // Attente croissante et décalée d'un PC à l'autre pour ne pas se heurter en boucle.
         let jitter = Ulid::generate().random() as u64 % 150;
         std::thread::sleep(Duration::from_millis(u64::from(round) * 100 + jitter));
     }
-    bail!("trop de synchronisations simultanées, réessaie dans un instant")
+    bail!(tr!(
+        "trop de synchronisations simultanées, réessaie dans un instant",
+        "too many syncs at once, try again in a moment"
+    ))
 }
 
 /// Une coupure de courant pendant une commande git laisse un verrou qui bloquerait toutes les synchros suivantes.
@@ -176,7 +186,7 @@ fn merge(vault: &Vault, upstream: &str, report: &mut SyncReport) -> Result<()> {
         return Ok(());
     }
     if !vault.root().join(".git/MERGE_HEAD").exists() {
-        bail!("fusion impossible : {}", stderr(&output));
+        bail!(tr!("fusion impossible : {}", "couldn't merge: {}", stderr(&output)));
     }
     finish_merge(vault, report)
 }
@@ -188,7 +198,9 @@ fn finish_merge(vault: &Vault, report: &mut SyncReport) -> Result<()> {
     // Une entrée : « mode sha étape\tchemin ». Étapes : 1 = ancêtre, 2 = local, 3 = distant.
     let mut unmerged: BTreeMap<&str, [bool; 4]> = BTreeMap::new();
     for entry in listing.split_terminator('\0') {
-        let (info, path) = entry.split_once('\t').context("sortie git inattendue")?;
+        let (info, path) = entry
+            .split_once('\t')
+            .with_context(|| tr!("sortie git inattendue", "unexpected output from git"))?;
         let stage: usize = info.rsplit(' ').next().unwrap_or("").parse()?;
         unmerged.entry(path).or_default()[stage] = true;
     }

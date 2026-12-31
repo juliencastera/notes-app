@@ -5,6 +5,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use serde::Serialize;
 
 use crate::note::Note;
+use crate::tr;
 use crate::vault::{Vault, hostname};
 
 /// Au-delà, les plus anciennes ne sont pas proposées.
@@ -41,7 +42,11 @@ impl Vault {
             .lines()
             .map(|line| {
                 let mut parts = line.splitn(3, '\t');
-                let mut next = || parts.next().context("historique illisible");
+                let mut next = || {
+                    parts
+                        .next()
+                        .with_context(|| tr!("historique illisible", "unreadable history"))
+                };
                 let commit = next()?.to_owned();
                 let at = DateTime::parse_from_rfc3339(next()?)?.to_utc();
                 let subject = next()?;
@@ -92,7 +97,10 @@ impl Vault {
         let _guard = self.write_lock()?;
         ensure!(
             !self.root().join(".git/MERGE_HEAD").exists(),
-            "une synchronisation est à terminer d'abord"
+            tr!(
+                "une synchronisation est à terminer d'abord",
+                "a sync has to finish first"
+            )
         );
         self.commit_all(&format!("notes: {}", hostname()))?;
         Ok(())
@@ -112,12 +120,14 @@ impl Vault {
                 let end = rest
                     .iter()
                     .position(|&byte| byte == b'\n')
-                    .context("réponse de git incomplète")?;
+                    .with_context(|| tr!("réponse de git incomplète", "incomplete answer from git"))?;
                 let header = std::str::from_utf8(&rest[..end])?;
                 let size = header.rsplit(' ').next().and_then(|size| size.parse::<usize>().ok());
                 rest = &rest[end + 1..];
                 let Some(size) = size else { return Ok(None) };
-                let content = rest.get(..size).context("réponse de git incomplète")?;
+                let content = rest
+                    .get(..size)
+                    .with_context(|| tr!("réponse de git incomplète", "incomplete answer from git"))?;
                 let note = std::str::from_utf8(content)
                     .ok()
                     .and_then(|source| Note::parse(source).ok());

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use anyhow::{Result, ensure};
 
 use crate::choices::Choices;
+use crate::tr;
 use crate::vault::Vault;
 
 pub(crate) const SETTING: &str = "meta/tags.yml";
@@ -17,7 +18,7 @@ impl Vault {
 
     /// `None` : la couleur d'office.
     pub fn set_tag_color(&self, tag: &str, color: Option<&str>) -> Result<()> {
-        ensure!(!tag.trim().is_empty(), "tag sans nom");
+        ensure!(!tag.trim().is_empty(), tr!("tag sans nom", "tag without a name"));
         self.choose(SETTING, &BTreeMap::from([(tag.into(), color.map(str::to_string))]))
     }
 }
