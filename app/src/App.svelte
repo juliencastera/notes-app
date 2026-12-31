@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
 
   import Carried from "./components/Carried.svelte";
+  import Arrival from "./components/Arrival.svelte";
   import Compare from "./components/Compare.svelte";
   import Confirm from "./components/Confirm.svelte";
   import Guide from "./components/Guide.svelte";
@@ -115,6 +116,7 @@
   <Settings />
   <Shortcuts />
   <Guide />
+  {#if ui.arrival}<Arrival />{/if}
   {#if ui.question}<Confirm question={ui.question} />{/if}
 {/if}
 {#if menu.current}{#key menu.current}<Menu opened={menu.current} />{/key}{/if}
