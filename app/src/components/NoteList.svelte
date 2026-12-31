@@ -11,6 +11,7 @@
   import { store } from "../lib/store.svelte";
   import { leftOf } from "../lib/todos";
   import { ui } from "../lib/ui.svelte";
+  import Hint from "./Hint.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import Tag from "./Tag.svelte";
 
@@ -236,7 +237,9 @@
       }}
     />
     {#if store.query}
-      <button class="button icon" aria-label="Effacer la recherche" onclick={clear}><X size={14} /></button>
+      <button class="button icon" title={keymap.tip("Effacer la recherche", "close")} aria-label="Effacer la recherche" onclick={clear}><X size={14} /></button>
+    {:else}
+      <span class="hint"><Hint id="search.all" /></span>
     {/if}
   </div>
 
@@ -267,7 +270,7 @@
         <button class="button" onclick={() => store.show({ kind: "all" })}>Voir toutes les notes</button>
       {:else}
         <p>Aucune note ici.</p>
-        <button class="button primary" onclick={() => store.create()}>Écrire une note</button>
+        <button class="button primary" onclick={() => store.create()}>Écrire une note<Hint id="note.new" /></button>
         {#if store.notes?.length === 0}
           <button class="button" onclick={() => (ui.joplin = true)}>Importer depuis Joplin</button>
         {/if}
@@ -386,6 +389,11 @@
       position: absolute;
       left: 1.15rem;
       color: var(--muted);
+      pointer-events: none;
+    }
+    & .hint {
+      position: absolute;
+      right: 1.2rem;
       pointer-events: none;
     }
     & input {

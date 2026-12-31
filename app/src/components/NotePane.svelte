@@ -33,6 +33,7 @@
   import { type Mode, ui } from "../lib/ui.svelte";
   import Backlinks from "./Backlinks.svelte";
   import FindBar from "./FindBar.svelte";
+  import Hint from "./Hint.svelte";
   import Mentions from "./Mentions.svelte";
   import Keys from "./Keys.svelte";
   import NoteTodos from "./NoteTodos.svelte";
@@ -416,8 +417,13 @@
     </div>
   {:else}
     <div class="nothing">
-      <p>Choisis une note dans la liste, ou commence-en une.</p>
-      <button class="button primary" onclick={() => store.create()}>Écrire une note</button>
+      {#if store.visible?.length}
+        <p>Choisis une note dans la liste, ou commence-en une.</p>
+        <button class="button primary" onclick={() => store.create()}>Écrire une note<Hint id="note.new" /></button>
+      {:else}
+        <!-- La liste, à côté, dit déjà qu'elle est vide et propose d'écrire. -->
+        <p>La note que tu choisiras s'ouvrira ici.</p>
+      {/if}
       {#if keymap.keys.get("palette")?.key}
         <p><Keys combo={keymap.keys.get("palette")!.key!} /> pour aller partout au clavier</p>
       {/if}
