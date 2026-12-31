@@ -28,6 +28,13 @@ function focusSearch(): void {
   requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.select());
 }
 
+/** Cherche dans le texte des notes, depuis la palette qui ne connaît que leurs titres. */
+export function searchNotes(query: string): void {
+  showNotes();
+  store.search(query);
+  requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.focus());
+}
+
 function findHere(): void {
   const { editor, find } = ui;
   if (!editor || !store.selectedId) return focusSearch();

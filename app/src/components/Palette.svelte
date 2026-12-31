@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { CopyPlus, FileText, Hash, History, ListTodo, ListX, NotebookPen, Pin, PinOff, Trash2 } from "@lucide/svelte";
+  import { CopyPlus, FileText, Hash, History, ListTodo, ListX, NotebookPen, Pin, PinOff, Search, Trash2 } from "@lucide/svelte";
 
   import { tagColors } from "../lib/colors.svelte";
-  import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
+  import { type Command, commands, profileCommands, searchNotes, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
   import { keymap } from "../lib/keymap.svelte";
   import { hrefTo } from "../lib/links";
@@ -136,12 +136,19 @@
         onNote.push({ key: "past", label: "Versions précédentes de la note ouverte", hint, icon: History, run: () => void store.rewind(first.id) });
       onNote.push({ key: "bin", label: `Supprimer ${which}`, hint, icon: Trash2, run: () => void store.remove(...ids) });
     }
+    const inText: Item[] = text
+      ? [{ key: "?", label: `Rechercher « ${query.trim()} » dans les notes`, hint: "", icon: Search, run: () => searchNotes(query.trim()) }]
+      : [];
+    // Une commande reste à portée d'Entrée : la recherche ne passe devant elle que derrière un titre ou un lieu.
+    const placed = found.length + places.length > 0;
     // Les titres d'abord, sans repousser trop loin les carnets, les tags et les commandes.
     return [
       ...found.slice(0, 7),
       ...places,
+      ...(placed ? inText : []),
       ...onNote.filter(({ label }) => answers(label)),
       ...actions.map(fromCommand),
+      ...(placed ? [] : inText),
       ...found.slice(7),
     ];
   });
