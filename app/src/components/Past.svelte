@@ -336,7 +336,7 @@
     border-radius: 8px;
 
     &.then {
-      background: color-mix(in oklch, var(--selected) 45%, transparent);
+      background: color-mix(in oklab, var(--selected) 45%, transparent);
     }
   }
 
@@ -346,7 +346,7 @@
     justify-content: space-between;
     min-height: 1.6rem;
     margin: 0;
-    color: color-mix(in oklch, var(--muted) 75%, var(--text));
+    color: color-mix(in oklab, var(--muted) 75%, var(--text));
     font-size: 0.8125rem;
     font-weight: 600;
 
@@ -359,8 +359,8 @@
 
   mark {
     border-radius: 3px;
-    color: inherit;
-    background: light-dark(oklch(0.9 0.09 85), oklch(0.42 0.07 75));
+    color: var(--text);
+    background: var(--mark);
   }
 
   .timeline {
@@ -373,7 +373,7 @@
     }
     & .day {
       padding: 0.6rem 0.5rem 0.25rem;
-      color: color-mix(in oklch, var(--muted) 75%, var(--text));
+      color: color-mix(in oklab, var(--muted) 75%, var(--text));
       font-size: 0.8125rem;
       font-weight: 600;
     }
@@ -402,7 +402,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: color-mix(in oklch, var(--muted) 60%, var(--text));
+      color: color-mix(in oklab, var(--muted) 60%, var(--text));
       font-size: 0.8125rem;
       line-height: 1.6;
     }

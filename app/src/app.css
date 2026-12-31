@@ -1,30 +1,9 @@
+/* Aucune couleur ici : elles viennent toutes de `lib/themes.ts`. */
 :root {
-  color-scheme: light dark;
-
-  &:has(> head > meta[name="color-scheme"][content="dark"]) {
-    color-scheme: dark;
-  }
-  &:has(> head > meta[name="color-scheme"][content="light"]) {
-    color-scheme: light;
-  }
-
-  /* Teinte du profil affiché ; les gris, eux, ne changent pas. */
+  /* Teinte du profil affiché, que certains thèmes reprennent. */
   --hue: 212;
 
-  --page: light-dark(oklch(0.995 0.002 210), oklch(0.21 0.008 225));
-  --panel: light-dark(oklch(0.977 0.005 210), oklch(0.188 0.008 225));
-  --side: light-dark(oklch(0.95 0.014 var(--hue)), oklch(0.168 0.014 var(--hue)));
-  --raised: light-dark(oklch(1 0 0), oklch(0.255 0.01 225));
-  --hover: light-dark(oklch(0.25 0.03 220 / 0.06), oklch(0.95 0.02 210 / 0.07));
-  --selected: light-dark(oklch(0.905 0.035 var(--hue)), oklch(0.315 0.038 var(--hue)));
-  --line: light-dark(oklch(0.9 0.008 215), oklch(0.295 0.01 225));
-  --text: light-dark(oklch(0.25 0.015 225), oklch(0.92 0.006 210));
-  --muted: light-dark(oklch(0.47 0.018 225), oklch(0.73 0.014 215));
-  --accent: light-dark(oklch(0.45 0.085 var(--hue)), oklch(0.8 0.085 var(--hue)));
-  --on-accent: light-dark(oklch(0.99 0.005 var(--hue)), oklch(0.2 0.03 var(--hue)));
-  --danger: light-dark(oklch(0.5 0.17 27), oklch(0.77 0.125 25));
-  --warm: light-dark(oklch(0.47 0.1 65), oklch(0.83 0.1 80));
-  --shadow: 0 1px 2px oklch(0.2 0.02 225 / 0.08), 0 10px 30px oklch(0.2 0.02 225 / 0.16);
+  --shadow: 0 1px 2px var(--contact), 0 10px 30px var(--shade);
 
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
@@ -34,7 +13,7 @@
   color: var(--text);
   background: var(--page);
   accent-color: var(--accent);
-  scrollbar-color: color-mix(in oklch, var(--muted) 45%, transparent) transparent;
+  scrollbar-color: var(--scroll) transparent;
 }
 
 [data-profile="teal"] {
@@ -68,10 +47,10 @@
 /* Un élément dans sa propre teinte, quelle que soit celle du profil affiché. */
 [data-profile]:not(:root) {
   /* Pastille ou icône. */
-  --profile: light-dark(oklch(0.57 0.14 var(--hue)), oklch(0.76 0.12 var(--hue)));
+  --profile: oklch(var(--dot-tone) var(--hue));
   /* Texte, et le fond qui va avec. */
-  --ink: light-dark(oklch(0.42 0.11 var(--hue)), oklch(0.87 0.08 var(--hue)));
-  --wash: light-dark(oklch(0.925 0.05 var(--hue)), oklch(0.33 0.06 var(--hue)));
+  --ink: oklch(var(--ink-tone) var(--hue));
+  --wash: oklch(var(--wash-tone) var(--hue));
 }
 
 /* `stroke` et non `color` : la couleur des icônes d'un menu ou d'une liste ne s'applique plus. */
@@ -100,7 +79,7 @@ body {
 }
 
 ::selection {
-  background: light-dark(oklch(0.86 0.06 var(--hue)), oklch(0.42 0.06 var(--hue)));
+  background: var(--selection);
 }
 
 h1,
@@ -177,7 +156,7 @@ textarea {
     font-weight: 600;
   }
   &.primary:hover {
-    background: color-mix(in oklch, var(--accent) 88%, var(--text));
+    background: color-mix(in oklab, var(--accent) 88%, var(--text));
   }
 }
 
@@ -193,15 +172,15 @@ textarea {
     font-size: 0.8125rem;
   }
   & .button[aria-pressed="true"] {
-    background: light-dark(var(--raised), var(--selected));
-    box-shadow: 0 1px 2px oklch(0.2 0.02 225 / 0.18);
+    background: var(--pressed);
+    box-shadow: 0 1px 2px var(--shade);
   }
 }
 
 .field {
   height: 1.875rem;
   padding: 0 0.6rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
   border-radius: 6px;
   background: var(--page);
   -webkit-user-select: text;
@@ -224,7 +203,7 @@ textarea {
   background: linear-gradient(
       100deg,
       transparent 35%,
-      light-dark(oklch(1 0 0 / 0.7), oklch(1 0 0 / 0.07)) 50%,
+      var(--shine) 50%,
       transparent 65%
     )
     150% 0 / 220% 100% no-repeat

@@ -7,6 +7,7 @@
   import { tally } from "../lib/trash";
   import { ui } from "../lib/ui.svelte";
   import Colors from "./Colors.svelte";
+  import Themes from "./Themes.svelte";
   import TrashDays from "./TrashDays.svelte";
 
   let dialog = $state<HTMLDialogElement>();
@@ -116,6 +117,12 @@
     <div class="box">
       <h1 id="settings-title" tabindex="-1">Réglages</h1>
 
+      <section aria-labelledby="settings-look">
+        <h2 id="settings-look">Apparence</h2>
+        <p>Réglage propre à ce PC.</p>
+        <Themes />
+      </section>
+
       <section aria-labelledby="settings-profiles">
         <h2 id="settings-profiles">Profils</h2>
         <p>Chaque profil montre ses notes, ses todos et ses carnets à part. Ils partagent le même dépôt GitHub.</p>
@@ -214,7 +221,7 @@
 
       <section aria-labelledby="settings-server">
         <h2 id="settings-server">Serveur</h2>
-        <p class={{ failed: server.link.state === "failed" }} role="status">{link}</p>
+        <p class={{ failed: server.link.state === "failed", linked: server.link.state === "connected" }} role="status">{link}</p>
         <form
           class="server"
           onsubmit={(event) => {
@@ -292,7 +299,7 @@
     overscroll-behavior: contain;
 
     &::backdrop {
-      background: oklch(0.2 0.02 225 / 0.28);
+      background: var(--scrim);
     }
   }
 
@@ -321,7 +328,7 @@
   p,
   small,
   label {
-    color: color-mix(in oklch, var(--muted) 85%, var(--text));
+    color: color-mix(in oklab, var(--muted) 85%, var(--text));
   }
 
   ul {
@@ -371,6 +378,10 @@
   .strong {
     color: var(--accent);
     font-weight: 600;
+  }
+
+  .linked {
+    color: var(--success);
   }
 
   .failed {

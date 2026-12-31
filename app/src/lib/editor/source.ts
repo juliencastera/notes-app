@@ -12,12 +12,13 @@ import { tickedByHand } from "./ticking";
 import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 
 const highlight = HighlightStyle.define([
-  { tag: tags.heading, fontWeight: "650" },
-  { tag: tags.strong, fontWeight: "650" },
+  { tag: tags.heading, color: "var(--heading)", fontWeight: "650" },
+  { tag: tags.strong, color: "var(--strong)", fontWeight: "650" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: tags.strikethrough, textDecoration: "line-through" },
-  { tag: [tags.link, tags.url], color: "var(--accent)" },
-  { tag: [tags.processingInstruction, tags.contentSeparator, tags.quote], color: "var(--muted)" },
+  { tag: [tags.link, tags.url], color: "var(--link)" },
+  { tag: tags.monospace, color: "var(--code)" },
+  { tag: [tags.processingInstruction, tags.contentSeparator, tags.quote], color: "var(--syntax)" },
 ]);
 
 const WRAPS: Partial<Record<Action, string>> = { bold: "**", italic: "*", strike: "~~", code: "`" };

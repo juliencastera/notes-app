@@ -31,11 +31,11 @@
 
     & .found {
       border-radius: 2px;
-      color: inherit;
-      background: light-dark(oklch(0.9 0.09 85), oklch(0.42 0.07 75));
+      color: var(--text);
+      background: var(--mark);
 
       &.current {
-        outline: 2px solid light-dark(oklch(0.62 0.13 70), oklch(0.78 0.12 80));
+        outline: 2px solid var(--ring);
       }
     }
 
@@ -70,6 +70,7 @@
       & h5,
       & h6 {
         margin-top: 1.4em;
+        color: var(--heading);
         line-height: 1.3;
         font-weight: 650;
         text-wrap: balance;
@@ -97,8 +98,11 @@
         color: var(--muted);
         font-variant-numeric: tabular-nums;
       }
+      & strong {
+        color: var(--strong);
+      }
       & a {
-        color: var(--accent);
+        color: var(--link);
         text-decoration-thickness: 1px;
         text-underline-offset: 0.2em;
         cursor: pointer;
@@ -106,17 +110,21 @@
       & a[href^="../"] {
         padding: 0.05em 0.3em;
         border-radius: 4px;
-        background: color-mix(in oklch, var(--accent) 11%, transparent);
+        background: color-mix(in oklab, var(--accent) 11%, transparent);
         text-decoration: none;
       }
       & a[href^="../"]:hover {
-        background: color-mix(in oklch, var(--accent) 20%, transparent);
+        background: color-mix(in oklab, var(--accent) 20%, transparent);
       }
       & code {
         padding: 0.1em 0.3em;
         border-radius: 4px;
+        color: var(--code);
         background: var(--hover);
         font: 0.875em var(--mono);
+      }
+      & :is(h1, h2, h3, h4, h5, h6, a) :is(strong, code) {
+        color: inherit;
       }
       & pre {
         overflow-x: auto;
@@ -135,7 +143,7 @@
         margin-inline: 0;
         padding-left: 1rem;
         border-left: 1px solid var(--muted);
-        color: color-mix(in oklch, var(--text) 80%, var(--muted));
+        color: var(--quote);
       }
       & hr {
         border: 0;
@@ -171,7 +179,7 @@
         text-align: right;
       }
       & .selectedCell {
-        background: color-mix(in oklch, var(--accent) 16%, transparent);
+        background: color-mix(in oklab, var(--accent) 16%, transparent);
       }
       & th {
         background: var(--panel);
@@ -244,22 +252,26 @@
       user-select: none;
 
       &:is(button):hover {
-        background: color-mix(in oklch, var(--wash) 82%, var(--profile));
+        background: color-mix(in oklab, var(--wash) 82%, var(--profile));
       }
       /* Le navigateur ne colore pas un bouton pris dans une sélection. */
       &.chosen {
-        background: light-dark(oklch(0.86 0.06 var(--hue)), oklch(0.42 0.06 var(--hue)));
+        background: var(--selection);
       }
     }
     & .chip-done {
       color: var(--muted);
       background: none;
       font-weight: 400;
+
+      &.chosen {
+        color: var(--text);
+      }
     }
 
     & .raw-block {
       padding: 0.6rem 0.8rem;
-      border: 1px dashed color-mix(in oklch, var(--muted) 50%, transparent);
+      border: 1px dashed var(--control);
       border-radius: 8px;
 
       & textarea {
@@ -297,7 +309,7 @@
       color: var(--muted);
     }
     & .cm-editor .cm-selectionLayer .cm-selectionBackground {
-      background: light-dark(oklch(0.86 0.06 205), oklch(0.42 0.06 215)) !important;
+      background: var(--selection) !important;
     }
   }
 </style>

@@ -65,4 +65,5 @@ export const api = {
   listenServer: () => invoke<Server | null>("listen_server"),
   setServer: (server: Server | null) => invoke<void>("set_server", { server }),
   newerVersion: () => invoke<Update | null>("newer_version"),
+  dressWindow: (color: number[], scheme: "light" | "dark" | null) => invoke<void>("dress_window", { color, scheme }),
 };

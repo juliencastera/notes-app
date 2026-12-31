@@ -38,7 +38,7 @@
     overscroll-behavior: contain;
 
     &::backdrop {
-      background: oklch(0.2 0.02 225 / 0.28);
+      background: var(--scrim);
     }
   }
 
@@ -50,7 +50,7 @@
 
   p {
     margin: 0.5rem 0 1.1rem;
-    color: color-mix(in oklch, var(--muted) 85%, var(--text));
+    color: color-mix(in oklab, var(--muted) 85%, var(--text));
   }
 
   form {
@@ -62,7 +62,7 @@
   .danger,
   .danger:hover {
     background: var(--danger);
-    color: var(--page);
+    color: var(--on-danger);
     font-weight: 600;
   }
 </style>

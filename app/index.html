@@ -5,7 +5,15 @@
     <meta name="viewport" content="width=device-width" />
     <meta name="color-scheme" content="light dark" />
     <script>
-      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark";
+      {
+        // Avant le premier affichage : le thème de ce PC. `lib/theme.svelte.ts` prend la suite.
+        const { dataset } = document.documentElement;
+        const chosen = localStorage.getItem("color-scheme");
+        const system = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        dataset.scheme = chosen === "light" || chosen === "dark" ? chosen : system;
+        dataset.theme = localStorage.getItem(`theme-${dataset.scheme}`) ?? "";
+        document.querySelector('meta[name="color-scheme"]').content = dataset.scheme;
+      }
     </script>
     <title>Notes</title>
   </head>

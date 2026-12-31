@@ -290,7 +290,7 @@
     }
     &:has(:checked) {
       border-color: var(--accent);
-      background: color-mix(in oklch, var(--selected) 45%, transparent);
+      background: color-mix(in oklab, var(--selected) 45%, transparent);
     }
     &:has(:focus-visible) {
       outline: 2px solid var(--accent);
@@ -299,7 +299,7 @@
     &.dropped .text {
       color: var(--muted);
       text-decoration: line-through;
-      text-decoration-color: color-mix(in oklch, var(--muted) 60%, transparent);
+      text-decoration-color: color-mix(in oklab, var(--muted) 60%, transparent);
     }
   }
 
@@ -337,11 +337,12 @@
 
   mark {
     border-radius: 3px;
-    color: inherit;
-    background: light-dark(oklch(0.9 0.09 85), oklch(0.42 0.07 75));
+    color: var(--text);
+    background: var(--mark);
   }
 
   .dropped mark {
+    color: inherit;
     background: none;
   }
 

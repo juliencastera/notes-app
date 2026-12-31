@@ -42,6 +42,6 @@
   }
 
   label {
-    color: color-mix(in oklch, var(--muted) 85%, var(--text));
+    color: color-mix(in oklab, var(--muted) 85%, var(--text));
   }
 </style>

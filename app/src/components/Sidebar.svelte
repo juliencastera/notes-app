@@ -11,7 +11,7 @@
   import { notebookMenu, tagMenu } from "../lib/menus";
   import { LOST, peersOf } from "../lib/notebooks";
   import { type Scope, store } from "../lib/store.svelte";
-  import { toggleTheme } from "../lib/theme.svelte";
+  import { theme } from "../lib/theme.svelte";
   import { ui } from "../lib/ui.svelte";
   import NotebookLook from "./NotebookLook.svelte";
   import NotebookMark from "./NotebookMark.svelte";
@@ -199,7 +199,7 @@
       </button>
     </div>
     <p class="sr-only" aria-live="polite">{said}</p>
-    <ul class="notebooks" bind:this={list} style:--mark={drag?.mark == null ? undefined : `${drag.mark}px`}>
+    <ul class="notebooks" bind:this={list} style:--landing={drag?.mark == null ? undefined : `${drag.mark}px`}>
       {#if adding}
         <li>
           <input
@@ -321,8 +321,8 @@
       </span>
       <span class="label">{sync.label}</span>
     </button>
-    <button class="button icon" title="Thème clair ou sombre (Ctrl+Maj+L)" aria-label="Changer de thème" onclick={toggleTheme}>
-      <span class="sun"><Sun size={16} /></span><span class="moon"><Moon size={16} /></span>
+    <button class="button icon" title="Thème clair ou sombre (Ctrl+Maj+L)" aria-label="Changer de thème" onclick={() => theme.toggle()}>
+      {#if theme.scheme === "dark"}<Moon size={16} />{:else}<Sun size={16} />{/if}
     </button>
   </footer>
 </nav>
@@ -361,10 +361,10 @@
     position: relative;
 
     /* Où le carnet tenu se posera. */
-    &[style*="--mark"]::after {
+    &[style*="--landing"]::after {
       content: "";
       position: absolute;
-      inset: calc(var(--mark) - 1px) 0.25rem auto;
+      inset: calc(var(--landing) - 1px) 0.25rem auto;
       height: 2px;
       border-radius: 1px;
       background: var(--accent);
@@ -503,30 +503,6 @@
   @keyframes spin {
     to {
       rotate: 1turn;
-    }
-  }
-
-  .moon {
-    display: none !important;
-  }
-
-  :global(:root:has(> head > meta[name="color-scheme"][content="dark"])) {
-    & .sun {
-      display: none !important;
-    }
-    & .moon {
-      display: grid !important;
-    }
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not(:has(> head > meta[name="color-scheme"][content="light"]))) {
-      & .sun {
-        display: none !important;
-      }
-      & .moon {
-        display: grid !important;
-      }
     }
   }
 </style>

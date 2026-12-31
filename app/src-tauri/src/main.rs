@@ -58,6 +58,7 @@ fn main() {
             commands::listen_server,
             commands::set_server,
             commands::newer_version,
+            commands::dress_window,
         ])
         .run(tauri::generate_context!())
         .expect("démarrage de l'application");

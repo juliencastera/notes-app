@@ -114,15 +114,15 @@
       content: "";
       display: block;
       height: 100%;
-      border: 1px solid color-mix(in oklch, var(--muted) 55%, transparent);
+      border: 1px solid var(--control);
       border-radius: 3px;
     }
     &.chosen::before {
       border-color: var(--accent);
-      background: color-mix(in oklch, var(--accent) 22%, transparent);
+      background: color-mix(in oklab, var(--accent) 22%, transparent);
     }
     &.chosen.head::before {
-      background: color-mix(in oklch, var(--accent) 60%, transparent);
+      background: color-mix(in oklab, var(--accent) 60%, transparent);
     }
   }
 

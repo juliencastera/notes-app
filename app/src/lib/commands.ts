@@ -1,6 +1,6 @@
 import type { TableAction } from "./editor/types";
 import { store } from "./store.svelte";
-import { toggleTheme } from "./theme.svelte";
+import { theme } from "./theme.svelte";
 import { ui } from "./ui.svelte";
 
 export interface Command {
@@ -88,7 +88,7 @@ export const commands: Command[] = [
   },
   { label: "Afficher ou masquer les carnets", keys: "Ctrl+Maj+B", key: "b", shift: true, run: () => (ui.focus ? (ui.focus = false) : (ui.sidebar = !ui.sidebar)) },
   { label: "Mode concentration : plus que la page", keys: "F11", key: "f11", bare: true, run: () => ui.toggleFocus() },
-  { label: "Thème clair ou sombre", keys: "Ctrl+Maj+L", key: "l", shift: true, run: toggleTheme },
+  { label: "Thème clair ou sombre", keys: "Ctrl+Maj+L", key: "l", shift: true, run: () => theme.toggle() },
 ];
 
 const TABLE_ACTIONS: [TableAction, string][] = [

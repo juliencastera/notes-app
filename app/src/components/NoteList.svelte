@@ -429,7 +429,7 @@
     }
     & p {
       font-size: 0.8125rem;
-      color: color-mix(in oklch, var(--text) 82%, var(--muted));
+      color: color-mix(in oklab, var(--text) 82%, var(--muted));
     }
     & small {
       display: flex;
@@ -454,7 +454,7 @@
   }
 
   .row[aria-selected="true"] small {
-    color: color-mix(in oklch, var(--muted) 60%, var(--text));
+    color: color-mix(in oklab, var(--muted) 60%, var(--text));
   }
 
   .pin {
@@ -515,14 +515,14 @@
   }
 
   .conflict {
-    color: var(--warm);
+    color: var(--warning);
   }
 
   mark {
     border-radius: 3px;
-    color: inherit;
+    color: var(--text);
     font-weight: 600;
-    background: light-dark(oklch(0.9 0.09 90), oklch(0.45 0.07 85));
+    background: var(--mark);
   }
 
   .waiting {
@@ -552,7 +552,7 @@
   .problems {
     margin: 0 0.6rem 0.6rem;
     font-size: 0.8125rem;
-    color: var(--warm);
+    color: var(--warning);
 
     & summary {
       display: flex;

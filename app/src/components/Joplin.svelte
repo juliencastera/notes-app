@@ -109,7 +109,7 @@
     overscroll-behavior: contain;
 
     &::backdrop {
-      background: oklch(0.2 0.02 225 / 0.28);
+      background: var(--scrim);
     }
   }
 

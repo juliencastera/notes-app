@@ -1,3 +1,4 @@
+import "virtual:themes.css";
 import "./app.css";
 
 import { mount } from "svelte";

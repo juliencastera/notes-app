@@ -505,7 +505,7 @@
     color: var(--ink, var(--text));
 
     &:hover {
-      background: color-mix(in oklch, var(--wash, var(--hover)) 85%, var(--profile, var(--muted)));
+      background: color-mix(in oklab, var(--wash, var(--hover)) 85%, var(--profile, var(--muted)));
     }
     & > :global(*) {
       position: absolute;
@@ -607,7 +607,7 @@
     align-items: center;
     height: 1.6rem;
     padding-left: 0.4rem;
-    border: 1px dashed color-mix(in oklch, var(--muted) 55%, transparent);
+    border: 1px dashed var(--control);
     border-radius: 6px;
     color: var(--muted);
 

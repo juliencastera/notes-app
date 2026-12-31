@@ -9,7 +9,7 @@ use notes_core::vault::{Notebook, NotebookEdit, Profile};
 use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, TodoEdit, Vault, Version, joplin};
 use serde::{Serialize, Serializer};
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, Theme, WebviewWindow};
 
 use crate::net::{self, Update};
 use crate::state::{self, AppState, Server, remember_vault, remembered_vault};
@@ -303,4 +303,12 @@ pub fn sync_now(state: State<'_, AppState>, quiet: bool) -> Answer<SyncReport> {
         notes_core::sync
     };
     Ok(sync(&open.vault)?)
+}
+
+/// La fenêtre aux couleurs du thème : ce qu'on voit d'elle avant la page, et sa barre de titre. Sans `scheme`, le système décide.
+#[tauri::command]
+pub async fn dress_window(window: WebviewWindow, color: (u8, u8, u8), scheme: Option<Theme>) -> Answer<()> {
+    window.set_background_color(Some(color.into()))?;
+    window.set_theme(scheme)?;
+    Ok(())
 }

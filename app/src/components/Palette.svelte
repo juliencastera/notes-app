@@ -235,7 +235,7 @@
     box-shadow: var(--shadow);
 
     &::backdrop {
-      background: oklch(0.2 0.02 225 / 0.28);
+      background: var(--scrim);
     }
   }
 
@@ -295,7 +295,7 @@
       flex: 0 0 auto;
       max-width: 45%;
       margin-left: auto;
-      color: color-mix(in oklch, var(--muted) 75%, var(--text));
+      color: color-mix(in oklab, var(--muted) 75%, var(--text));
       font-size: 0.75rem;
     }
   }

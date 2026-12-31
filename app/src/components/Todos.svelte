@@ -487,7 +487,7 @@
     height: 2.5rem;
     margin: 0.75rem 1.25rem 0;
     padding: 0 0.3rem 0 0.75rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--control);
     border-radius: 8px;
 
     &:focus-within {
@@ -524,7 +524,7 @@
     white-space: nowrap;
 
     &:hover {
-      background: color-mix(in oklch, var(--selected) 80%, var(--accent));
+      background: color-mix(in oklab, var(--selected) 80%, var(--accent));
     }
     & :global(svg) {
       flex: none;
