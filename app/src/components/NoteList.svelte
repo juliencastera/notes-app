@@ -4,6 +4,7 @@
   import { shortDate } from "../lib/dates";
   import { dropOn, movedBy } from "../lib/drop";
   import { keymap } from "../lib/keymap.svelte";
+  import { listing, ROW, windowOf } from "../lib/listing";
   import { menu } from "../lib/menu.svelte";
   import { listMenu, noteMenu, notesMenu } from "../lib/menus";
   import { nameOf, restOf } from "../lib/names";
@@ -16,10 +17,6 @@
   import Splitter from "./Splitter.svelte";
   import Tag from "./Tag.svelte";
 
-  /** Hauteur fixe : seules les lignes visibles existent, la liste reste fluide avec des milliers de notes. */
-  const ROW = 76;
-  const MARGIN = 6;
-
   let list = $state<HTMLElement>();
   let top = $state(0);
   let height = $state(800);
@@ -27,10 +24,8 @@
   const rows = $derived(store.visible);
   const chosen = $derived(new Set(store.chosen.map(({ id }) => id)));
   const held = $derived(new Set(ui.carry?.ids));
-  const first = $derived(Math.max(Math.floor(top / ROW) - MARGIN, 0));
-  const shown = $derived(rows?.slice(first, first + Math.ceil(height / ROW) + 2 * MARGIN) ?? []);
-  /** Rang de la dernière épinglée : un filet la sépare des autres. Une recherche, elle, range par pertinence. */
-  const lastPinned = $derived(store.query ? -1 : (rows?.findLastIndex(({ pinned }) => pinned) ?? -1));
+  const whole = $derived(listing(rows ?? [], !store.query));
+  const shown = $derived(windowOf(whole, top, height));
   const names = $derived(new Map(store.notebooks.map((notebook) => [notebook.slug, notebook])));
   const title = $derived(
     store.scope.kind === "all"
@@ -125,8 +120,9 @@
       if (event.shiftKey) store.pickTo(rows[next]!.id);
       else open(rows[next]!.id);
       if (!list) return;
-      if (next * ROW < list.scrollTop) list.scrollTop = next * ROW;
-      if ((next + 1) * ROW > list.scrollTop + height) list.scrollTop = (next + 1) * ROW - height;
+      const bottom = whole.lines.find((line) => "note" in line && line.index === next)!.top + ROW;
+      if (whole.tops[next]! < list.scrollTop) list.scrollTop = whole.tops[next]!;
+      if (bottom > list.scrollTop + height) list.scrollTop = bottom - height;
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (ui.find) ui.editor?.focusFound();
@@ -296,59 +292,65 @@
       {onkeydown}
       {oncontextmenu}
     >
-      <div style:height="{rows.length * ROW}px" style:padding-top="{first * ROW}px">
-        {#each shown as note, index (note.id)}
-          {const snippet = $derived(store.hits?.get(note.id))}
-          <!-- Le clavier passe par la liste, qui garde le focus. -->
-          <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <div
-            id="note-{note.id}"
-            class={["row", { aimed: menu.current && aimed === note.id, held: held.has(note.id), pinned: note.pinned, last: first + index === lastPinned && index + first + 1 < rows.length }]}
-            role="option"
-            tabindex="-1"
-            aria-selected={chosen.size ? chosen.has(note.id) : note.id === store.selectedId}
-            aria-setsize={rows.length}
-            aria-posinset={first + index + 1}
-            onpointerenter={() => store.prefetch(note.id)}
-            onclick={(event) => onclick(event, note.id)}
-          >
-            <strong>{@render marked(pieces(nameOf(note), match))}</strong>
-            <!-- Au clavier : menu de la note, ou la palette. -->
-            <button
-              class="button icon pin"
+      <div style:height="{whole.height}px" style:padding-top="{shown[0]?.top ?? 0}px">
+        {#each shown as line ("note" in line ? line.note.id : `${line.head} ${line.top}`)}
+          {#if "note" in line}
+            {const note = $derived(line.note)}
+            {const snippet = $derived(store.hits?.get(note.id))}
+            <!-- Le clavier passe par la liste, qui garde le focus. -->
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <div
+              id="note-{note.id}"
+              class={["row", { aimed: menu.current && aimed === note.id, held: held.has(note.id), pinned: note.pinned }]}
+              role="option"
               tabindex="-1"
-              title={note.pinned ? "Détacher" : "Épingler en tête"}
-              aria-label="{note.pinned ? 'Détacher' : 'Épingler en tête'} « {nameOf(note)} »"
-              onclick={(event) => {
-                event.stopPropagation();
-                void store.pinNotes([note.id], !note.pinned);
-              }}
+              aria-selected={chosen.size ? chosen.has(note.id) : note.id === store.selectedId}
+              aria-setsize={rows.length}
+              aria-posinset={line.index + 1}
+              onpointerenter={() => store.prefetch(note.id)}
+              onclick={(event) => onclick(event, note.id)}
             >
-              <Pin size={14} />
-            </button>
-            <p>
-              <!-- Sans marque : la note répond par son titre, un tag ou l'adresse d'un lien. -->
-              {#if snippet?.includes("\u0001")}{@render marked(parts(snippet))}
-              {:else}{@render marked(pieces(restOf(note) || (note.excerpt ? "" : "Note vide"), match))}{/if}
-            </p>
-            <small>
-              <time datetime={note.updated}>{shortDate(note.updated)}</time>
-              {const todos = $derived(store.todosIn.get(note.id))}
-              {#if todos}
-                {const left = $derived(leftOf(todos))}
-                <span class="todos" title={left ? `${left} todo${left > 1 ? "s" : ""} à faire` : "Tous les todos sont faits"}>
-                  {#if left}<i class="tint" data-profile="green"><ListTodo size={13} /></i>{left}
-                  {:else}<ListChecks size={13} />{/if}
-                </span>
-              {/if}
-              {#if note.notebook && (store.query || store.scope.kind !== "notebook")}{const notebook = $derived(names.get(note.notebook))}
-                <span class="in"><NotebookMark notebook={notebook ?? {}} /><span>{notebook?.title ?? note.notebook}</span></span>{/if}
-              {#if note.conflict_of}<span class="conflict">Copie de conflit</span>{/if}
-              <!-- Le tag affiché est sur toutes les lignes : inutile de le répéter. -->
-              {const tags = $derived(note.tags.filter((tag) => store.query || store.scope.kind !== "tag" || tag !== store.scope.value))}
-              {#if tags.length}<span class="tags">{#each tags as tag (tag)}<Tag name={tag} />{/each}</span>{/if}
-            </small>
-          </div>
+              <strong>{@render marked(pieces(nameOf(note), match))}</strong>
+              <!-- Au clavier : menu de la note, ou la palette. -->
+              <button
+                class="button icon pin"
+                tabindex="-1"
+                title={note.pinned ? "Détacher" : "Épingler en tête"}
+                aria-label="{note.pinned ? 'Détacher' : 'Épingler en tête'} « {nameOf(note)} »"
+                onclick={(event) => {
+                  event.stopPropagation();
+                  void store.pinNotes([note.id], !note.pinned);
+                }}
+              >
+                <Pin size={14} />
+              </button>
+              <p>
+                <!-- Sans marque : la note répond par son titre, un tag ou l'adresse d'un lien. -->
+                {#if snippet?.includes("\u0001")}{@render marked(parts(snippet))}
+                {:else}{@render marked(pieces(restOf(note) || (note.excerpt ? "" : "Note vide"), match))}{/if}
+              </p>
+              <small>
+                <time datetime={note.updated}>{shortDate(note.updated)}</time>
+                {const todos = $derived(store.todosIn.get(note.id))}
+                {#if todos}
+                  {const left = $derived(leftOf(todos))}
+                  <span class="todos" title={left ? `${left} todo${left > 1 ? "s" : ""} à faire` : "Tous les todos sont faits"}>
+                    {#if left}<i class="tint" data-profile="green"><ListTodo size={13} /></i>{left}
+                    {:else}<ListChecks size={13} />{/if}
+                  </span>
+                {/if}
+                {#if note.notebook && (store.query || store.scope.kind !== "notebook")}{const notebook = $derived(names.get(note.notebook))}
+                  <span class="in"><NotebookMark notebook={notebook ?? {}} /><span>{notebook?.title ?? note.notebook}</span></span>{/if}
+                {#if note.conflict_of}<span class="conflict">Copie de conflit</span>{/if}
+                <!-- Le tag affiché est sur toutes les lignes : inutile de le répéter. -->
+                {const tags = $derived(note.tags.filter((tag) => store.query || store.scope.kind !== "tag" || tag !== store.scope.value))}
+                {#if tags.length}<span class="tags">{#each tags as tag (tag)}<Tag name={tag} />{/each}</span>{/if}
+              </small>
+            </div>
+          {:else}
+            <!-- Chaque ligne donne déjà sa date aux lecteurs d'écran. -->
+            <p class="span" aria-hidden="true">{line.head}</p>
+          {/if}
         {/each}
       </div>
     </div>
@@ -504,12 +506,13 @@
     padding-right: 1.5rem;
   }
 
-  /* Sans hauteur : toutes les lignes gardent la même. */
-  .last::after {
-    content: "";
-    position: absolute;
-    inset: auto 0.6rem -0.5px;
-    border-bottom: 1px solid var(--line);
+  .span {
+    height: 28px;
+    padding: 0 1rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 30px;
   }
 
   .todos {

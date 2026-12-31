@@ -46,6 +46,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 - **Carnets** : clic droit pour épingler, changer l'icône (ou mettre un emoji) et sa couleur. L'ordre se règle en glissant,
   ou avec Alt+↑ et Alt+↓. Tout est synchronisé avec les notes. Un clic sur « Carnets » ou « Tags » replie la section, sur
   ce PC.
+- **Liste des notes** : la plus récente d'abord, sous « Aujourd'hui », « Hier », « Cette semaine », puis le mois.
 - **Notes épinglées** : l'épingle au survol d'une note, le clic droit ou Ctrl+K la gardent en tête de son carnet et de
   « Toutes les notes », sur tous les PC.
 - **Listes à part** : une liste d'envies ou de courses encombre les todos ? Clic droit sur la note, « Ne pas montrer dans
