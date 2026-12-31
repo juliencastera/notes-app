@@ -13,6 +13,7 @@
   import { store } from "../lib/store.svelte";
   import { inWords } from "../lib/tokens";
   import type { Note, Version } from "../lib/types";
+  import Hint from "./Hint.svelte";
   import Prose from "./Prose.svelte";
 
   let { id }: { id: string } = $props();
@@ -136,8 +137,8 @@
         <button class="button" aria-pressed={!reading} onclick={() => (reading = false)}>Différences</button>
         <button class="button" aria-pressed={reading} onclick={() => (reading = true)}>Texte</button>
       </div>
-      <button class="button primary" title={keymap.hint("past.restore")} disabled={!past || busy} onclick={rewind}>
-        <Undo2 size={15} />Revenir à cette version
+      <button class="button primary" disabled={!past || busy} onclick={rewind}>
+        <Undo2 size={15} />Revenir à cette version<Hint id="past.restore" />
       </button>
     {/if}
   </header>

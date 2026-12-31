@@ -12,6 +12,7 @@
   import { store } from "../lib/store.svelte";
   import { alone, daysLeft } from "../lib/trash";
   import type { Note, NoteRow } from "../lib/types";
+  import Hint from "./Hint.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import Prose from "./Prose.svelte";
   import Tag from "./Tag.svelte";
@@ -109,10 +110,10 @@
       {#if gone}Son carnet « {gone.title} » reviendra avec elle.{/if}
     </p>
     <div>
-      <button class="button" title={keymap.hint("trash.erase")} onclick={() => askErase([alone(row)])}>
-        <Trash2 size={15} />Supprimer définitivement
+      <button class="button" onclick={() => askErase([alone(row)])}>
+        <Trash2 size={15} />Supprimer définitivement<Hint id="trash.erase" />
       </button>
-      <button class="button primary" title={keymap.hint("trash.restore")} onclick={() => restore(alone(row))}><Undo2 size={15} />Restaurer</button>
+      <button class="button primary" onclick={() => restore(alone(row))}><Undo2 size={15} />Restaurer<Hint id="trash.restore" /></button>
     </div>
   </div>
   <!-- Le texte défile au clavier : c'est lui qui prend le focus. -->
