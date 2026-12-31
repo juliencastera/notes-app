@@ -6,7 +6,9 @@
   import { assemble, type Choice, compare, compareWords, type Piece } from "../lib/diff";
   import { keymap } from "../lib/keymap.svelte";
   import { originOf, store, titleOf } from "../lib/store.svelte";
+  import { inWords } from "../lib/tokens";
   import type { Note } from "../lib/types";
+  import Hint from "./Hint.svelte";
 
   let { id }: { id: string } = $props();
 
@@ -88,7 +90,7 @@
   }
 
   const words = (row: { theirs: string; ours: string }): Piece[] =>
-    row.theirs && row.ours ? compareWords(row.theirs, row.ours) : [];
+    row.theirs && row.ours ? compareWords(inWords(row.theirs), inWords(row.ours)) : [];
 </script>
 
 <svelte:window {onkeydown} />
@@ -101,7 +103,7 @@
     {#if row[side]}
       <span class="text">
         {#each words(row) as piece, i (i)}{#if "same" in piece}{piece.same}{:else if piece[side]}<mark>{piece[side]}</mark
-            >{/if}{:else}{row[side]}{/each}
+            >{/if}{:else}{inWords(row[side])}{/each}
       </span>
     {:else}
       <span class="text absent">Rien à cet endroit</span>
@@ -120,7 +122,7 @@
         {pair.original ? "Garder deux notes" : "En faire une note normale"}
       </button>
       {#if pair.original}
-        <button class="button primary" title={keymap.hint("compare.finish")} disabled={left > 0} onclick={finish}>Réunir</button>
+        <button class="button primary" disabled={left > 0} onclick={finish}>Réunir<Hint id="compare.finish" /></button>
       {/if}
     {/if}
   </header>
@@ -159,10 +161,10 @@
           {#if row.lines.length > 5}
             <details>
               <summary>{row.lines.length} lignes identiques</summary>
-              <p class="same">{row.lines.join("\n")}</p>
+              <p class="same">{inWords(row.lines.join("\n"))}</p>
             </details>
           {:else if row.lines.some(Boolean)}
-            <p class="same">{row.lines.join("\n")}</p>
+            <p class="same">{inWords(row.lines.join("\n"))}</p>
           {/if}
         {:else}
           <fieldset>
