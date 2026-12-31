@@ -8,6 +8,7 @@ import { ticking } from "./ticking";
 import { richExtensions } from "./extensions";
 import { askRich, finding, richFinding } from "./finding";
 import { LosslessDocument } from "./lossless";
+import { dropBoxes, isTodo, toggleBoxes, toggleNumbers } from "./numbered";
 import { editTable, insertTable, tableState } from "./table";
 import { type Action, type EditorEvents, imagesIn, INLINE, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 
@@ -21,7 +22,6 @@ const ACTIVE: [Action, string, object?][] = [
   ["code", "code"],
   ["bullets", "bulletList"],
   ["numbers", "orderedList"],
-  ["todo", "taskList"],
   ["quote", "blockquote"],
 ];
 
@@ -101,9 +101,17 @@ export function createRichEditor(
     });
   };
 
+  /** Dans un todo, numéroté ou non. */
+  const inTodo = () => {
+    const { $from } = editor.state.selection;
+    return Array.from({ length: $from.depth }, (_, depth) => $from.node(depth + 1)).some(isTodo);
+  };
+
   const report = () => {
     const active = ACTIVE.filter(([, name, attributes]) => editor.isActive(name, attributes));
-    events.active(new Set(active.map(([action]) => action)));
+    const actions = new Set<Action>(active.map(([action]) => action));
+    if (inTodo()) actions.add("todo");
+    events.active(actions);
     const { ranges, current } = richFinding(editor.state);
     events.found({ total: ranges.length, current });
     if (editor.isFocused) events.table(tableState(editor));
@@ -165,6 +173,8 @@ export function createRichEditor(
     body: () => lossless.serialize(editor.state.doc).markdown,
     run(action) {
       if (editor.isActive("table") && !INLINE.has(action)) return;
+      if (action === "todo" && toggleBoxes(editor)) return void editor.commands.focus();
+      if (action === "numbers" && toggleNumbers(editor)) return void editor.commands.focus();
       const chain = editor.chain().focus();
       const steps: Record<Action, () => typeof chain> = {
         paragraph: () => chain.clearNodes(),
@@ -175,7 +185,7 @@ export function createRichEditor(
         italic: () => chain.toggleItalic(),
         strike: () => chain.toggleStrike(),
         code: () => chain.toggleCode(),
-        bullets: () => chain.toggleBulletList(),
+        bullets: () => chain.command(({ tr }) => dropBoxes(editor, tr)).toggleBulletList(),
         numbers: () => chain.toggleOrderedList(),
         todo: () => chain.toggleTaskList(),
         quote: () => chain.toggleBlockquote(),
@@ -221,7 +231,7 @@ export function createRichEditor(
     tokens: () => readTokens(line().text),
     setTokens(tokens) {
       if (editor.isActive("table")) return;
-      if (!editor.isActive("taskItem")) editor.chain().focus().clearNodes().toggleTaskList().run();
+      if (!inTodo() && !toggleBoxes(editor)) editor.chain().focus().clearNodes().toggleTaskList().run();
       const { start, text } = line();
       const written = writeTokens(tokens);
       editor

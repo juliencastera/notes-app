@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { bestOf, matcher, type Range, type Search } from "../passages";
 import { findTokens } from "../tokens";
 import { FILLER } from "./chips";
+import { isTodo } from "./numbered";
 import { RAW_BLOCK } from "./lossless";
 
 interface Asked {
@@ -41,7 +42,7 @@ function rangesIn(doc: Node, search: Search): Range[] {
     if (!node.isTextblock) return true;
     const text = node.textBetween(0, node.content.size, FILLER, FILLER);
     // Le texte d'une pastille ne se voit pas.
-    const hidden = parent?.type.name === "taskItem" ? findTokens(text).filter(({ kind }) => kind !== "tag") : [];
+    const hidden = isTodo(parent) ? findTokens(text).filter(({ kind }) => kind !== "tag") : [];
     for (const { from, to } of match(text))
       if (!hidden.some((token) => from < token.to && to > token.from)) ranges.push({ from: at + 1 + from, to: at + 1 + to });
     return false;

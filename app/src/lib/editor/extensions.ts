@@ -5,8 +5,8 @@ import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 
 import { RAW_BLOCK } from "./lossless";
+import { checkboxLabel, NumberedItem, NumberedList } from "./numbered";
 import { tableExtensions } from "./table";
-import { withoutTokens } from "../tokens";
 
 /** Rattache chaque bloc à sa source d'origine ; n'apparaît ni dans le HTML ni dans le Markdown. */
 const Origin = Extension.create({
@@ -74,13 +74,14 @@ export function richExtensions({ resolveImage = (src) => src }: RichOptions = {}
     // Une adresse tapée devient un lien ; `notes.md` ou `exemple.fr`, non.
     StarterKit.configure({
       underline: false,
+      orderedList: false,
+      listItem: false,
       link: { openOnClick: false, autolink: true, shouldAutoLink: (url) => /^(https?:\/\/|www\.)/i.test(url) },
     }),
+    NumberedList,
+    NumberedItem,
     TaskList,
-    TaskItem.configure({
-      nested: true,
-      a11y: { checkboxLabel: ({ firstChild }) => `Terminé : ${withoutTokens(firstChild?.textContent ?? "", ["tag"])}` },
-    }),
+    TaskItem.configure({ nested: true, a11y: { checkboxLabel } }),
     ...tableExtensions,
     Image.extend({
       renderHTML({ HTMLAttributes }) {

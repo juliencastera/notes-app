@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { PRIORITY_COLORS, tagColors } from "../colors.svelte";
 import { findTokens, type Token, tokenLabel } from "../tokens";
+import { isTodo } from "./numbered";
 
 /** Un caractère par position : les images et sauts de ligne en occupent une aussi. */
 export const FILLER = "\ufffc";
@@ -45,7 +46,7 @@ function runsOf(node: Node, base: number, typed: number | null): Run[] {
 
 /** Les pastilles du todo où se trouve cette position. */
 function around($pos: ResolvedPos, typed: number | null) {
-  const inTodo = $pos.parent.isTextblock && $pos.node(-1)?.type.name === "taskItem";
+  const inTodo = $pos.parent.isTextblock && isTodo($pos.node(-1));
   const base = $pos.start();
   return { base, runs: inTodo ? runsOf($pos.parent, base, typed) : [] };
 }
@@ -178,7 +179,7 @@ export function tokenChips(editTokens: (() => void) | null): Extension {
               const decorations: Decoration[] = [];
               doc.descendants((node, position, parent) => {
                 if (!node.isTextblock) return true;
-                if (parent?.type.name !== "taskItem") return false;
+                if (!isTodo(parent)) return false;
                 const base = position + 1;
                 for (const { kind, value, from, to } of findTokens(textOf(node))) {
                   if (kind !== "tag") continue;

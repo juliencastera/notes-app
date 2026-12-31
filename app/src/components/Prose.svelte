@@ -224,6 +224,22 @@
       }
     }
 
+    & li:not([data-type])[data-checked] {
+      position: relative;
+      padding-left: 1.85rem;
+
+      & > label {
+        position: absolute;
+        left: 0.25rem;
+        padding-top: 0.27em;
+        line-height: 1;
+      }
+      &[data-checked="true"] > div > p {
+        color: var(--muted);
+        text-decoration: line-through;
+      }
+    }
+
     & input[type="checkbox"] {
       width: 1rem;
       height: 1rem;

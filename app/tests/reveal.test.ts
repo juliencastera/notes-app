@@ -50,8 +50,8 @@ test("aller à un todo mène à son élément, pas au début de sa liste", () =>
     "un bis",
     "un bis",
     "deux",
-    "[ ] trois",
-    "[ ] quatre",
+    "trois",
+    "quatre",
     "- [ ] <b>cinq</b>",
     "- [ ] six",
   ]);

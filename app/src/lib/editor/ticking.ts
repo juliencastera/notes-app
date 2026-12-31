@@ -8,6 +8,7 @@ import { ReplaceStep } from "@tiptap/pm/transform";
 
 import { apply, complete, type Edit, reopen } from "../ticking";
 import { FILLER } from "./chips";
+import { isTodo } from "./numbered";
 
 const textOf = (item: Node) => item.firstChild!.textBetween(0, item.firstChild!.content.size, FILLER, FILLER);
 
@@ -33,7 +34,7 @@ function tick(tr: Transaction, position: number): void {
     write(tr, position + 2, next);
     return;
   }
-  const above = before?.type === item.type && !before.attrs.checked && before.childCount === 1 ? before : null;
+  const above = before?.type === item.type && before.attrs.checked === false && before.childCount === 1 ? before : null;
   const { edits, born } = reopen(textOf(item), above && textOf(above));
   write(tr, position + 2, edits);
   if (born) tr.delete(position - above!.nodeSize, position);
@@ -52,11 +53,11 @@ export const ticking = Extension.create({
           if (changed.some(isHistoryTransaction)) return null;
           const ticked: number[] = [];
           before.doc.descendants((node, at) => {
-            if (node.type.name !== "taskItem") return !node.isTextblock;
+            if (!isTodo(node)) return !node.isTextblock;
             let position = at;
             for (const { mapping } of changed) position = mapping.map(position);
             const now = after.doc.nodeAt(position);
-            if (now?.type === node.type && now.attrs.checked !== node.attrs.checked) ticked.push(position);
+            if (now?.type === node.type && isTodo(now) && now.attrs.checked !== node.attrs.checked) ticked.push(position);
             return true;
           });
           if (!ticked.length) return null;
