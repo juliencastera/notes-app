@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CloudOff, Compass, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Sun, Trash2 } from "@lucide/svelte";
+  import { ChevronDown, CloudOff, Compass, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Sun, Trash2 } from "@lucide/svelte";
 
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
@@ -37,6 +37,9 @@
     !store.query &&
     scope.kind === store.scope.kind &&
     ("value" in scope ? scope.value : "") === ("value" in store.scope ? store.scope.value : "");
+
+  /** Une note tenue à la souris doit pouvoir se poser partout : les sections s'ouvrent le temps du geste. */
+  const open = (section: "notebooks" | "tags") => !ui.folded.has(section) || ui.carry !== null;
 
   const looked = $derived(store.notebooks.find((notebook) => notebook.slug === looking));
 
@@ -169,6 +172,14 @@
   }}
 />
 
+{#snippet fold(section: "notebooks" | "tags", title: string)}
+  <h2>
+    <button aria-expanded={open(section)} title={open(section) ? "Replier" : "Déplier"} onclick={() => ui.fold(section)}>
+      {title}<ChevronDown size={14} />
+    </button>
+  </h2>
+{/snippet}
+
 <nav class="sidebar" aria-label="Navigation">
   <div class="who"><ProfileMenu /></div>
   <ul class="go">
@@ -215,97 +226,109 @@
     </ul>
 
     <div class="heading">
-      <h2>Carnets</h2>
-      <button class="button icon" title="Nouveau carnet" aria-label="Nouveau carnet" onclick={() => (adding = true)}>
+      {@render fold("notebooks", "Carnets")}
+      <button
+        class="button icon"
+        title="Nouveau carnet"
+        aria-label="Nouveau carnet"
+        onclick={() => {
+          ui.fold("notebooks", false);
+          adding = true;
+        }}
+      >
         <Plus size={15} />
       </button>
     </div>
     <p class="sr-only" aria-live="polite">{said}</p>
-    <ul class="notebooks" bind:this={list} style:--landing={drag?.mark == null ? undefined : `${drag.mark}px`}>
-      {#if adding}
-        <li>
-          <input
-            class="field"
-            aria-label="Nom du carnet"
-            placeholder="Nom du carnet"
-            {@attach (input) => input.focus()}
-            bind:value={name}
-            onblur={add}
-            onkeydown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-              if (event.key === "Escape") {
-                name = "";
-                event.currentTarget.blur();
-              }
-            }}
-          />
-        </li>
-      {/if}
-      {#each store.notebooks as notebook (notebook.slug)}
-        {const { slug, title } = $derived(notebook)}
-        {const scope = $derived({ kind: "notebook", value: slug } as const)}
-        <li
-          data-slug={slug}
-          {...drop(`notebook:${slug}`)}
-          class={{ held: drag?.slug === slug }}
-          style:translate={drag?.slug === slug ? `0 ${drag.shift}px` : undefined}
-          animate:flip={{ duration: still ? 0 : 160 }}
-        >
-          {#if renaming === slug}
+    {#if open("notebooks")}
+      <ul class="notebooks" bind:this={list} style:--landing={drag?.mark == null ? undefined : `${drag.mark}px`}>
+        {#if adding}
+          <li>
             <input
               class="field"
               aria-label="Nom du carnet"
-              value={title}
-              {@attach (input) => input.select()}
-              onblur={(event) => rename(slug, event.currentTarget)}
+              placeholder="Nom du carnet"
+              {@attach (input) => input.focus()}
+              bind:value={name}
+              onblur={add}
               onkeydown={(event) => {
-                if (event.key === "Escape") event.currentTarget.value = title;
-                if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") {
+                  name = "";
+                  event.currentTarget.blur();
+                }
               }}
             />
-          {:else}
-            <button
-              aria-current={current(scope) || undefined}
-              onclick={() => dragged || store.show(scope)}
-              ondblclick={() => (renaming = slug)}
-              onpointerdown={(event) => grab(event, slug, notebook.order)}
-              onpointermove={follow}
-              onpointerup={release}
-              onlostpointercapture={cancel}
-              onpointercancel={cancel}
-              onkeydown={(event) => {
-                const step = keymap.is(event, "notebook.up") ? -1 : keymap.is(event, "notebook.down") ? 1 : 0;
-                if (!step) return;
-                event.preventDefault();
-                move(slug, step);
-              }}
-              oncontextmenu={(event) =>
-                menu.show(event, title, () =>
-                  notebookMenu(slug, {
-                    rename: () => (renaming = slug),
-                    look: () => (looking = slug),
-                    move: (step) => move(slug, step),
-                  }),
-                )}
-            >
-              <NotebookMark {notebook} /><span>{title}</span>
-              {#if notebook.pinned}<Pin size={13} aria-label="épinglé" />{/if}
-            </button>
-          {/if}
-        </li>
-      {:else}
-        {#if store.notes === null}
-          {#each [70, 55, 62] as width (width)}
-            <li class="waiting"><div class="skeleton" style:width="{width}%"></div></li>
-          {/each}
-        {:else if !adding}
-          <li class="hint">Range tes notes par sujet avec le bouton +</li>
+          </li>
         {/if}
-      {/each}
-    </ul>
+        {#each store.notebooks as notebook (notebook.slug)}
+          {const { slug, title } = $derived(notebook)}
+          {const scope = $derived({ kind: "notebook", value: slug } as const)}
+          <li
+            data-slug={slug}
+            {...drop(`notebook:${slug}`)}
+            class={{ held: drag?.slug === slug }}
+            style:translate={drag?.slug === slug ? `0 ${drag.shift}px` : undefined}
+            animate:flip={{ duration: still ? 0 : 160 }}
+          >
+            {#if renaming === slug}
+              <input
+                class="field"
+                aria-label="Nom du carnet"
+                value={title}
+                {@attach (input) => input.select()}
+                onblur={(event) => rename(slug, event.currentTarget)}
+                onkeydown={(event) => {
+                  if (event.key === "Escape") event.currentTarget.value = title;
+                  if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+                }}
+              />
+            {:else}
+              <button
+                aria-current={current(scope) || undefined}
+                onclick={() => dragged || store.show(scope)}
+                ondblclick={() => (renaming = slug)}
+                onpointerdown={(event) => grab(event, slug, notebook.order)}
+                onpointermove={follow}
+                onpointerup={release}
+                onlostpointercapture={cancel}
+                onpointercancel={cancel}
+                onkeydown={(event) => {
+                  const step = keymap.is(event, "notebook.up") ? -1 : keymap.is(event, "notebook.down") ? 1 : 0;
+                  if (!step) return;
+                  event.preventDefault();
+                  move(slug, step);
+                }}
+                oncontextmenu={(event) =>
+                  menu.show(event, title, () =>
+                    notebookMenu(slug, {
+                      rename: () => (renaming = slug),
+                      look: () => (looking = slug),
+                      move: (step) => move(slug, step),
+                    }),
+                  )}
+              >
+                <NotebookMark {notebook} /><span>{title}</span>
+                {#if notebook.pinned}<Pin size={13} aria-label="épinglé" />{/if}
+              </button>
+            {/if}
+          </li>
+        {:else}
+          {#if store.notes === null}
+            {#each [70, 55, 62] as width (width)}
+              <li class="waiting"><div class="skeleton" style:width="{width}%"></div></li>
+            {/each}
+          {:else if !adding}
+            <li class="hint">Range tes notes par sujet avec le bouton +</li>
+          {/if}
+        {/each}
+      </ul>
+    {/if}
 
     {#if store.tags.length}
-      <div class="heading"><h2>Tags</h2></div>
+      <div class="heading">{@render fold("tags", "Tags")}</div>
+    {/if}
+    {#if store.tags.length && open("tags")}
       <ul>
         {#each store.tags as [tag, count] (tag)}
           {const scope = $derived({ kind: "tag", value: tag } as const)}
@@ -476,9 +499,35 @@
   }
 
   h2 {
+    flex: 1;
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--muted);
+
+    & button {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      width: 100%;
+      height: 1.875rem;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: default;
+
+      &:hover {
+        color: var(--text);
+      }
+      & :global(svg) {
+        transition: rotate 0.12s;
+      }
+      &[aria-expanded="false"] :global(svg) {
+        rotate: -90deg;
+      }
+    }
   }
 
   .hint {

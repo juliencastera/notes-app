@@ -18,6 +18,8 @@ class Ui {
   sidebar = $state(true);
   /** Largeurs choisies sur ce PC ; sans choix, celle d'office. */
   panes = $state.raw(readPanes(localStorage.getItem("panes")));
+  /** Sections repliées de la barre latérale, sur ce PC. */
+  folded = $state.raw(new Set((localStorage.getItem("folded") ?? "").split(" ").filter(Boolean)));
   /** Mode concentration : plus que la page. */
   focus = $state(false);
   mode = $state<Mode>(localStorage.getItem("mode") === "source" ? "source" : "rich");
@@ -71,6 +73,12 @@ class Ui {
     const { [pane]: _, ...others } = this.panes;
     this.panes = width === null ? others : { ...others, [pane]: width };
     localStorage.setItem("panes", JSON.stringify(this.panes));
+  }
+
+  fold(section: "notebooks" | "tags", closed = !this.folded.has(section)): void {
+    const { folded } = this;
+    this.folded = new Set(closed ? [...folded, section] : [...folded].filter((other) => other !== section));
+    localStorage.setItem("folded", [...this.folded].join(" "));
   }
 
   toggleDoneToday(): void {
