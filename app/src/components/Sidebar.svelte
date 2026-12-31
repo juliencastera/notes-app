@@ -177,7 +177,11 @@
         </button>
       </li>
       <li>
-        <button aria-current={store.view === "todos" || undefined} onclick={() => (store.view = "todos")}>
+        <button
+          title={keymap.tip("Voir les todos", "view.todos")}
+          aria-current={store.view === "todos" || undefined}
+          onclick={() => (store.view = "todos")}
+        >
           <i class="tint" data-profile="green"><ListTodo size={16} /></i><span>Todos</span>
           <small>{store.openTodos || ""}</small>
         </button>
@@ -306,7 +310,11 @@
 
   <ul class="bin">
     <li {...drop("trash")}>
-      <button aria-current={store.view === "trash" || undefined} onclick={() => (store.view = "trash")}>
+      <button
+        title={keymap.tip("Voir la corbeille", "view.trash")}
+        aria-current={store.view === "trash" || undefined}
+        onclick={() => (store.view = "trash")}
+      >
         <Trash2 size={16} /><span>Corbeille</span>
         <small>{store.bins.length || ""}</small>
       </button>

@@ -20,7 +20,7 @@
           }}>{toast.action.label}</button
         >
       {/if}
-      <button class="button icon" aria-label="Fermer" onclick={() => store.dismiss(toast.id)}><X size={14} /></button>
+      <button class="button icon" title="Fermer" aria-label="Fermer" onclick={() => store.dismiss(toast.id)}><X size={14} /></button>
     </div>
   {/each}
 </div>
