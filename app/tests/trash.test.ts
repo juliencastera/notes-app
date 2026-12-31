@@ -11,6 +11,7 @@ const row = (id: string, notebook: string | null = null, deleted: string | null 
   notebook,
   updated: "2027-01-01T08:00:00Z",
   conflict_of: null,
+  pinned: false,
   tags: [],
   excerpt: "",
   deleted,
@@ -91,9 +92,9 @@ vi.mock("../src/lib/api", () => ({
       return { meta: { ...meta, created: meta.updated } as Meta, body: id };
     },
     saveNote: async (_: Note | null, note: Note) => {
-      const { id, title, notebook = null, tags = [] } = note.meta;
+      const { id, title, notebook = null, tags = [], pinned = false } = note.meta;
       saved.push(id);
-      change([id], { title, notebook, tags });
+      change([id], { title, notebook, tags, pinned });
       return { note, conflict: false };
     },
     trashNote: async (id: string) => (await slow(), change([id], { deleted: T0 })),
@@ -327,6 +328,39 @@ test("choisir plusieurs notes et les ranger ensemble", async () => {
   expect([ids(store.notes), store.selectedId, chosen()]).toEqual(["a", "a", ""]);
   store.toasts.at(-1)!.action!.run();
   await both(() => expect([ids(store.notes), store.selectedId]).toEqual(["a b c d", "c"]));
+});
+
+test("les épinglées passent en tête, dans leur carnet comme partout", async () => {
+  disk.notebooks = [book("travaux")];
+  disk.notes = ["d", "c", "b", "a"].map((id, day) => ({
+    ...row(id, day % 2 ? "travaux" : null),
+    updated: `2027-01-0${4 - day}T08:00:00Z`,
+  }));
+  const { store, both } = await opened();
+  const order = () => store.visible!.map(({ id }) => id).join(" ");
+  expect(order()).toBe("d c b a");
+  await store.pinNotes(["a"], true);
+  await both(() => expect([order(), store.rows!.at(-1)!.updated]).toEqual(["a d c b", "2027-01-01T08:00:00Z"]));
+  store.show({ kind: "notebook", value: "travaux" });
+  expect(order()).toBe("a c");
+  store.show({ kind: "all" });
+  // Plusieurs épinglées restent rangées par date.
+  await store.pinNotes(["a", "b"], true);
+  await both(() => expect(order()).toBe("b a d c"));
+  store.toasts.at(-1)!.action!.run();
+  // « a » l'était déjà : annuler la laisse épinglée.
+  await vi.waitFor(() => expect(order()).toBe("a d c b"));
+  await store.duplicate("a");
+  expect(store.visible!.filter(({ pinned }) => pinned).map(({ id }) => id)).toEqual(["a"]);
+  await store.pinNotes(["a"], false);
+  await both(() => expect(store.visible!.some(({ pinned }) => pinned)).toBe(false));
+});
+
+test("à l'ouverture, la dernière note écrite, pas l'épinglée", async () => {
+  disk.notebooks = [];
+  disk.notes = [{ ...row("vieille"), pinned: true }, { ...row("neuve"), updated: "2027-01-09T08:00:00Z" }];
+  const { store } = await opened();
+  expect([store.visible![0]!.id, store.selectedId]).toEqual(["vieille", "neuve"]);
 });
 
 test("un carnet sans ses notes, et retour", async () => {

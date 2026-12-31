@@ -43,6 +43,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   et les poignées ajoutent, déplacent, alignent ou suppriment lignes et colonnes.
 - **Carnets** : clic droit pour épingler, changer l'icône (ou mettre un emoji) et sa couleur. L'ordre se règle en glissant,
   ou avec Alt+↑ et Alt+↓. Tout est synchronisé avec les notes.
+- **Notes épinglées** : l'épingle au survol d'une note, le clic droit ou Ctrl+K la gardent en tête de son carnet et de
+  « Toutes les notes », sur tous les PC.
 - **Échéance et rappel** : dans le texte, une pastille qui se clique pour la régler et s'efface d'un bloc. Copier un todo
   copie aussi son rappel. Le mode Markdown montre l'écriture d'origine (`due:`, `remind:`).
 - **Todos** : ce qui est fini aujourd'hui reste sous la liste, et l'onglet « Terminés » garde l'historique par jour. Le
@@ -50,10 +52,10 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   9h ». Cocher un todo répété écrit le suivant ; coché en retard, il saute les jours manqués.
 - **Corbeille** : notes et carnets supprimés y attendent, sur tous les PC. Un carnet part avec ses notes, ou sans elles. Le
   ménage se fait après 30 jours ; la durée se change dans la corbeille ou les réglages, et vaut pour tous les PC.
+  Un clic ou Entrée montre une note supprimée en lecture seule, avec de quoi la restaurer ou l'effacer.
 - **Versions précédentes** : au clic droit sur une note ou par Ctrl+K, jour par jour, avec le PC qui les a écrites et ce
   qui a changé depuis. On copie un passage perdu, ou on revient à une version ; le texte d'aujourd'hui en devient une à
   son tour, rien ne s'efface de l'historique.
-  Un clic ou Entrée montre une note supprimée en lecture seule, avec de quoi la restaurer ou l'effacer.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
@@ -67,7 +69,7 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 | Raccourci | Action |
 |---|---|
 | Ctrl+N | Nouvelle note |
-| Ctrl+K | Aller à une note, un carnet, un tag ou une commande ; ranger, dupliquer ou supprimer la note ouverte |
+| Ctrl+K | Aller à une note, un carnet, un tag ou une commande ; épingler, ranger, dupliquer ou supprimer la note ouverte |
 | Ctrl+F | Rechercher dans la note ouverte, ou dans toutes depuis la liste |
 | Alt+← / Alt+→ | Revenir à la note d'avant, ou repartir (aussi avec les boutons latéraux de la souris) |
 | Ctrl+Maj+F | Rechercher dans toutes les notes |

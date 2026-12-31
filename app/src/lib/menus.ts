@@ -58,6 +58,12 @@ export function listMenu(): Entry[] {
   return [newNote(), { label: "Synchroniser", icon: RefreshCw, hint: "Ctrl+S", run: () => void store.syncNow() }];
 }
 
+const pinning = (ids: string[], pinned: boolean): Item => ({
+  label: pinned ? "Détacher" : "Épingler en tête",
+  icon: pinned ? PinOff : Pin,
+  run: () => void store.pinNotes(ids, !pinned),
+});
+
 export function noteMenu(id: string): Entry[] {
   const note = store.rows?.find((row) => row.id === id);
   if (!note) return [];
@@ -86,6 +92,7 @@ export function noteMenu(id: string): Entry[] {
     }));
   return [
     ...when(note.conflict_of, { label: "Comparer avec l'original", icon: GitCompareArrows, run: () => store.compare(id) }, "line"),
+    pinning([id], note.pinned),
     { label: "Renommer", icon: Pencil, run: () => void store.rename(id) },
     { label: "Dupliquer", icon: CopyPlus, run: () => void store.duplicate(id) },
     { label: "Copier le texte", icon: Copy, run: () => void store.copyText(id) },
@@ -110,6 +117,7 @@ export function notesMenu(ids: string[]): Entry[] {
   const inAll = (slug: string | null) => rows().every((row) => row.notebook === slug);
   return [
     { note: `${ids.length} notes` },
+    pinning(ids, rows().every(({ pinned }) => pinned)),
     {
       label: "Ranger dans un carnet",
       icon: Notebook,

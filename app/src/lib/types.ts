@@ -4,6 +4,7 @@ export interface Meta {
   profile?: string | null;
   notebook?: string | null;
   tags?: string[];
+  pinned?: boolean;
   created: string;
   updated: string;
   conflict_of?: string | null;
@@ -25,6 +26,8 @@ export interface NoteRow {
   conflict_of: string | null;
   tags: string[];
   excerpt: string;
+  /** En tête de son carnet et de toutes les notes. */
+  pinned: boolean;
   /** Dans la corbeille depuis cette date. */
   deleted?: string | null;
 }

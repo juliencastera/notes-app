@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CopyPlus, FileText, Hash, History, NotebookPen, Trash2 } from "@lucide/svelte";
+  import { CopyPlus, FileText, Hash, History, NotebookPen, Pin, PinOff, Trash2 } from "@lucide/svelte";
 
   import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
@@ -108,6 +108,14 @@
       const hint = many ? "" : named;
       const ids = targets.map(({ id }) => id);
       onNote.push({ key: "file", label: `Ranger ${which}…`, hint, icon: NotebookPen, run: () => (ui.palette = "file") });
+      const pinned = targets.every((note) => note.pinned);
+      onNote.push({
+        key: "pin",
+        label: `${pinned ? "Détacher" : "Épingler"} ${which}`,
+        hint,
+        icon: pinned ? PinOff : Pin,
+        run: () => void store.pinNotes(ids, !pinned),
+      });
       if (!many)
         onNote.push({ key: "copy", label: "Dupliquer la note ouverte", hint, icon: CopyPlus, run: () => void store.duplicate(first.id) });
       if (!many)

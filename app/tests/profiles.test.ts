@@ -9,6 +9,7 @@ const row = (id: string, profile: string, notebook: string | null = null): NoteR
   notebook,
   updated: `2027-01-0${id.length}T08:00:00Z`,
   conflict_of: null,
+  pinned: false,
   tags: [`tag-${profile}`],
   excerpt: "",
 });

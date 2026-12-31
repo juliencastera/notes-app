@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { NotebookPen, PanelLeft, Search, SquarePen, Trash2, TriangleAlert, X } from "@lucide/svelte";
+  import { NotebookPen, PanelLeft, Pin, Search, SquarePen, Trash2, TriangleAlert, X } from "@lucide/svelte";
 
   import { shortDate } from "../lib/dates";
   import { dropOn, movedBy } from "../lib/drop";
@@ -24,6 +24,8 @@
   const held = $derived(new Set(ui.carry?.ids));
   const first = $derived(Math.max(Math.floor(top / ROW) - MARGIN, 0));
   const shown = $derived(rows?.slice(first, first + Math.ceil(height / ROW) + 2 * MARGIN) ?? []);
+  /** Rang de la dernière épinglée : un filet la sépare des autres. Une recherche, elle, range par pertinence. */
+  const lastPinned = $derived(store.query ? -1 : (rows?.findLastIndex(({ pinned }) => pinned) ?? -1));
   const names = $derived(new Map(store.notebooks.map((notebook) => [notebook.slug, notebook])));
   const title = $derived(
     store.scope.kind === "all"
@@ -65,7 +67,7 @@
   function grab(event: PointerEvent) {
     dragged = false;
     const row = (event.target as Element).closest<HTMLElement>("[id^=note-]");
-    if (!row || event.button !== 0 || event.pointerType === "touch") return;
+    if (!row || (event.target as Element).closest(".pin") || event.button !== 0 || event.pointerType === "touch") return;
     press = { id: row.id.slice("note-".length), pointer: event.pointerId, x: event.clientX, y: event.clientY };
   }
 
@@ -294,7 +296,7 @@
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
             id="note-{note.id}"
-            class={["row", { aimed: menu.current && aimed === note.id, held: held.has(note.id) }]}
+            class={["row", { aimed: menu.current && aimed === note.id, held: held.has(note.id), pinned: note.pinned, last: first + index === lastPinned && index + first + 1 < rows.length }]}
             role="option"
             tabindex="-1"
             aria-selected={chosen.size ? chosen.has(note.id) : note.id === store.selectedId}
@@ -304,6 +306,19 @@
             onclick={(event) => onclick(event, note.id)}
           >
             <strong>{@render marked(pieces(nameOf(note), match))}</strong>
+            <!-- Au clavier : menu de la note, ou Ctrl+K. -->
+            <button
+              class="button icon pin"
+              tabindex="-1"
+              title={note.pinned ? "Détacher" : "Épingler en tête"}
+              aria-label="{note.pinned ? 'Détacher' : 'Épingler en tête'} « {nameOf(note)} »"
+              onclick={(event) => {
+                event.stopPropagation();
+                void store.pinNotes([note.id], !note.pinned);
+              }}
+            >
+              <Pin size={14} />
+            </button>
             <p>
               <!-- Sans marque : la note répond par son titre, un tag ou l'adresse d'un lien. -->
               {#if snippet?.includes("\u0001")}{@render marked(parts(snippet))}
@@ -381,6 +396,7 @@
   }
 
   .row {
+    position: relative;
     height: 76px;
     margin: 0 0.4rem;
     padding: 0.5rem 0.6rem;
@@ -424,6 +440,40 @@
 
   .row[aria-selected="true"] small {
     color: color-mix(in oklch, var(--muted) 60%, var(--text));
+  }
+
+  .pin {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    color: var(--muted);
+    opacity: 0;
+
+    .row:hover &,
+    .pinned & {
+      opacity: 1;
+    }
+    .pinned & {
+      color: var(--accent);
+
+      & :global(svg) {
+        fill: currentColor;
+      }
+    }
+  }
+
+  .row:is(:hover, .pinned) strong {
+    padding-right: 1.5rem;
+  }
+
+  /* Sans hauteur : toutes les lignes gardent la même. */
+  .last::after {
+    content: "";
+    position: absolute;
+    inset: auto 0.6rem -0.5px;
+    border-bottom: 1px solid var(--line);
   }
 
   .in {

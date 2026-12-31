@@ -187,10 +187,10 @@ class Store {
       const rows = new Map(this.notes.map((note) => [note.id, note]));
       return [...hits.keys()].flatMap((id) => rows.get(id) ?? []);
     }
-    if (scope.kind === "notebook") return this.notes.filter((note) => note.notebook === scope.value);
-    if (scope.kind === "tag") return this.notes.filter((note) => note.tags.includes(scope.value));
     if (scope.kind === "conflicts") return this.conflicts;
-    return this.notes;
+    if (scope.kind === "notebook") return pinnedFirst(this.notes.filter((note) => note.notebook === scope.value));
+    if (scope.kind === "tag") return pinnedFirst(this.notes.filter((note) => note.tags.includes(scope.value)));
+    return pinnedFirst(this.notes);
   });
 
   async start(): Promise<void> {
@@ -235,7 +235,11 @@ class Store {
       this.rows = sortRows([...rows.values()]);
       this.keepProfile();
       // Un carnet vide reste vide : on n'y montre pas une note d'ailleurs.
-      if (!this.selectedId && this.visible?.[0]) this.open(this.visible[0].id);
+      if (!this.selectedId && this.visible?.length) {
+        // La dernière écrite, même quand des épinglées passent devant dans la liste.
+        const shown = new Set(this.visible.map(({ id }) => id));
+        this.open(this.rows.find(({ id }) => shown.has(id))!.id);
+      }
     } catch (error) {
       this.rows ??= [];
       this.everyTodo ??= [];
@@ -938,6 +942,14 @@ class Store {
     this.filed(before, on ? `→ tag #${tag}` : `sans le tag #${tag}`, (meta) => put(meta, !on) ?? {});
   }
 
+  /** Met des notes en tête de leur carnet et de toutes les notes, ou les en détache. Leur date ne change pas. */
+  async pinNotes(ids: string[], on: boolean): Promise<void> {
+    const before = await this.editAll(ids, (meta) => ((meta.pinned ?? false) === on ? null : { pinned: on }));
+    const s = before.length > 1 ? "s" : "";
+    const where = on ? `épinglée${s} en tête` : s ? "ne sont plus épinglées" : "n'est plus épinglée";
+    this.filed(before, where, () => ({ pinned: !on }));
+  }
+
   async toggleTag(id: string, tag: string): Promise<void> {
     const session = await this.sessionOf(id);
     if (!session) return;
@@ -960,7 +972,7 @@ class Store {
     const { meta, body } = source.draft;
     const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
     const title = `${meta.title} (copie)`;
-    const copy: Note = { meta: { ...meta, id: newId(), title, created: now, updated: now, conflict_of: null }, body };
+    const copy: Note = { meta: { ...meta, id: newId(), title, created: now, updated: now, conflict_of: null, pinned: false }, body };
     const session = new NoteSession(copy, null, this.hooks);
     this.sessions.set(session.id, session);
     session.touch();
@@ -1249,6 +1261,7 @@ class Store {
       conflict_of: meta.conflict_of ?? null,
       updated: session.written || !known ? new Date().toISOString() : known.updated,
       excerpt: known?.excerpt ?? "",
+      pinned: meta.pinned ?? false,
     };
   }
 
@@ -1296,6 +1309,11 @@ export function fold(text: string): string {
 function inOrder(profiles: Profile[]): Profile[] {
   const late = ({ slug }: Profile) => Number(slug !== DEFAULT_PROFILE);
   return profiles.sort((a, b) => late(a) - late(b) || a.title.localeCompare(b.title, "fr"));
+}
+
+/** Les épinglées en tête, chaque groupe gardant son ordre. */
+function pinnedFirst(rows: NoteRow[]): NoteRow[] {
+  return rows.some(({ pinned }) => pinned) ? rows.toSorted((a, b) => Number(b.pinned) - Number(a.pinned)) : rows;
 }
 
 function sortRows(rows: NoteRow[]): NoteRow[] {
