@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 use ulid::Ulid;
 
-use crate::git::Git;
+use crate::git::{Git, reason, stderr};
 use crate::note::{Note, now};
 
 const MARKER: &str = "meta/vault.yml";
@@ -83,9 +83,10 @@ impl Vault {
                 ensure!(
                     !(url.starts_with("http") && url.contains('@')),
                     "l'URL contient un identifiant, qui serait stocké en clair dans .git/config ; \
-                     utilise une URL sans jeton (Git Credential Manager demandera la connexion)"
+                     utilise une URL sans jeton : la connexion à GitHub se fait à part"
                 );
-                git.run(["clone", "--quiet", "--", url, "."])?;
+                let clone = git.output(["clone", "--quiet", "--", url, "."])?;
+                ensure!(clone.status.success(), "{}", reason(&stderr(&clone)));
             }
             None => drop(git.run(["init", "--quiet"])?),
         }
@@ -535,6 +536,16 @@ mod tests {
         assert_eq!(slugify("../../etc"), "etc");
         assert_eq!(slugify("CON"), "n-con");
         assert_eq!(slugify("日本").len(), 26);
+    }
+
+    #[test]
+    fn un_depot_introuvable_se_dit_en_clair_et_se_reessaie() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("v");
+        let absent = dir.path().join("absent");
+        let error = Vault::init(&root, absent.to_str()).err().unwrap().to_string();
+        assert_eq!(error, "aucun dépôt à cette adresse, ou pas le droit de le voir");
+        assert!(Vault::init(&root, None).is_ok(), "le dossier reste vide");
     }
 
     #[test]

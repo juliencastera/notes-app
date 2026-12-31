@@ -36,7 +36,18 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
 
 Sur un deuxième PC, un code suffit : dans les réglages du premier (Ctrl+,), « Relier un autre PC » le copie, et le premier
 lancement du second le demande. Il contient l'adresse du dépôt et, s'il y en a un, le serveur avec son jeton : passe-le par
-un gestionnaire de mots de passe. Il n'ouvre pas les notes, GitHub demande toujours de se connecter. Git doit être installé.
+un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit être connecté à GitHub. Git doit être installé.
+
+- **Windows** : Git ouvre une fenêtre de connexion au premier besoin.
+- **Debian, Ubuntu** : à faire une fois dans un terminal, avant de coller le code.
+
+  ```sh
+  sudo apt install gh
+  gh auth login        # choisir HTTPS
+  gh auth setup-git
+  ```
+
+  Avec une clé SSH déjà en place, ceci suffit : `git config --global url."git@github.com:".insteadOf "https://github.com/"`
 
 - **Profils** : « Perso » existe d'office ; ajoute « Pro » depuis le menu en haut à gauche. L'app n'en montre qu'un à la
   fois : notes, todos, carnets, tags et recherche. Tous partagent le même dépôt GitHub. Le menu au-dessus d'une note la

@@ -311,7 +311,7 @@
           <p>
             Copie ce code, puis colle-le au premier lancement de Notes sur l'autre PC. Il contient l'adresse de ton dépôt{server.saved
               ? " et le jeton du serveur : garde-le pour toi"
-              : ""}. GitHub demandera quand même de te connecter.
+              : ""}. L'autre PC devra aussi être connecté à GitHub.
           </p>
           <div class="line keys">
             <button class="button strong" disabled={!remote} onclick={copyPairing}>Copier le code</button>

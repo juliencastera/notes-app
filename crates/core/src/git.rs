@@ -10,6 +10,14 @@ use anyhow::{Context, Result, bail};
 
 const ABSENT: &str = "impossible de lancer git : est-il installé et dans le PATH ?";
 
+/// Sous Windows, Git Credential Manager ouvre une fenêtre de connexion ; sous Linux, git n'a rien de tel d'office.
+const UNKNOWN: &str = if cfg!(target_os = "linux") {
+    "Ce PC n'est pas connecté à GitHub. Dans un terminal, lance « sudo apt install gh », puis « gh auth login » \
+     en choisissant HTTPS, puis « gh auth setup-git », et réessaie"
+} else {
+    "Ce PC n'est pas connecté à GitHub"
+};
+
 pub struct Git<'a>(pub &'a Path);
 
 impl Git<'_> {
@@ -90,12 +98,9 @@ pub fn raced(error: &str) -> bool {
 /// Pourquoi un échange avec le dépôt distant a échoué, en clair. Une erreur inconnue garde les mots de git.
 pub fn reason(error: &str) -> String {
     let says = |signs: &[&str]| signs.iter().any(|sign| error.contains(sign));
-    if says(&[
-        "Authentication failed",
-        "could not read Username",
-        "Permission denied",
-        "error: 403",
-    ]) {
+    if says(&["could not read Username"]) {
+        UNKNOWN.to_owned()
+    } else if says(&["Authentication failed", "Permission denied", "error: 403"]) {
         "GitHub refuse l'accès à ce dépôt".to_owned()
     } else if says(&[
         "epository not found",
@@ -124,12 +129,14 @@ pub fn stderr(output: &Output) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::reason;
+    use super::{UNKNOWN, reason};
 
     #[test]
     fn errors_are_told_in_plain_words() {
         let offline = "fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com";
         assert_eq!(reason(offline), "GitHub ne répond pas, vérifie ta connexion");
+        let unknown = "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
+        assert_eq!(reason(unknown), UNKNOWN);
         let refused = "remote: Invalid username or token.\nfatal: Authentication failed for 'https://github.com/a/b/'";
         assert_eq!(reason(refused), "GitHub refuse l'accès à ce dépôt");
         let absent = "remote: Repository not found.\nfatal: repository 'https://github.com/a/b/' not found";

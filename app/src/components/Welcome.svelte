@@ -74,7 +74,7 @@
     <p id="code-hint" class={["hint", { wrong }]} role="status">
       {#if pairing}
         Tes notes viendront de {short(pairing.remote)}{pairing.server ? `, avec le serveur ${short(pairing.server.url)}` : ""}.
-        GitHub peut te demander de te connecter.
+        Ce PC doit être connecté à GitHub : sous Windows, une fenêtre s'ouvre au besoin.
       {:else if wrong}
         Ce code est incomplet ou n'en est pas un. Copie-le de nouveau sur l'autre PC.
       {:else}
