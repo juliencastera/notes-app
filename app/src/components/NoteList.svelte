@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { NotebookPen, PanelLeft, Pin, Search, SquarePen, Trash2, TriangleAlert, X } from "@lucide/svelte";
+  import { ListChecks, ListTodo, NotebookPen, PanelLeft, Pin, Search, SquarePen, Trash2, TriangleAlert, X } from "@lucide/svelte";
 
   import { shortDate } from "../lib/dates";
   import { dropOn, movedBy } from "../lib/drop";
@@ -9,6 +9,7 @@
   import { nameOf, restOf } from "../lib/names";
   import { matcher, pieces } from "../lib/passages";
   import { store } from "../lib/store.svelte";
+  import { leftOf } from "../lib/todos";
   import { ui } from "../lib/ui.svelte";
   import NotebookMark from "./NotebookMark.svelte";
   import Tag from "./Tag.svelte";
@@ -328,6 +329,14 @@
             </p>
             <small>
               <time datetime={note.updated}>{shortDate(note.updated)}</time>
+              {const todos = $derived(store.todosIn.get(note.id))}
+              {#if todos}
+                {const left = $derived(leftOf(todos))}
+                <span class="todos" title={left ? `${left} todo${left > 1 ? "s" : ""} à faire` : "Tous les todos sont faits"}>
+                  {#if left}<i class="tint" data-profile="green"><ListTodo size={13} /></i>{left}
+                  {:else}<ListChecks size={13} />{/if}
+                </span>
+              {/if}
               {#if note.notebook && (store.query || store.scope.kind !== "notebook")}{const notebook = $derived(names.get(note.notebook))}
                 <span class="in"><NotebookMark notebook={notebook ?? {}} /><span>{notebook?.title ?? note.notebook}</span></span>{/if}
               {#if note.conflict_of}<span class="conflict">Copie de conflit</span>{/if}
@@ -490,6 +499,13 @@
     position: absolute;
     inset: auto 0.6rem -0.5px;
     border-bottom: 1px solid var(--line);
+  }
+
+  .todos {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   .in {
