@@ -7,6 +7,7 @@
   import { formatDue } from "../lib/tokens";
   import type { TodoRow } from "../lib/types";
   import Tag from "./Tag.svelte";
+  import { t } from "../lib/lang";
 
   /** Les todos de la note, même ceux que l'éditeur ne sait pas montrer en cases. `reveal` mène à leur ligne. */
   let { todos, reveal }: { todos: TodoRow[]; reveal: (line: number) => void } = $props();
@@ -47,7 +48,7 @@
 <button
   class="trigger"
   data-profile={left ? "green" : undefined}
-  title="Voir les todos de cette note"
+  title={t("Voir les todos de cette note", "See this note's todos")}
   aria-haspopup="dialog"
   aria-expanded={open}
   bind:this={trigger}
@@ -56,24 +57,24 @@
   {#if left}<ListTodo size={15} />{:else}<ListChecks size={15} />{/if}{leftLabel(todos)}<ChevronDown size={13} />
 </button>
 {#if open}
-  <div class="popup" role="dialog" tabindex="-1" aria-label="Todos de cette note" bind:this={panel} {@attach place} {onkeydown}>
+  <div class="popup" role="dialog" tabindex="-1" aria-label={t("Todos de cette note", "This note's todos")} bind:this={panel} {@attach place} {onkeydown}>
     <ul>
       {#each todos as todo (todo.line)}
         <li class={{ done: todo.done }}>
           <input
             type="checkbox"
             checked={todo.done}
-            aria-label="Terminé : {todo.text}"
+            aria-label={t(`Terminé : ${todo.text}`, `Done: ${todo.text}`)}
             onchange={() => store.toggleTodo(todo)}
           />
           <button
-            title="Aller à cette ligne"
+            title={t("Aller à cette ligne", "Go to this line")}
             onclick={() => {
               open = false;
               reveal(todo.line);
             }}
           >
-            <span>{todo.text || "Todo sans texte"}</span>
+            <span>{todo.text || t("Todo sans texte", "Todo with no text")}</span>
             {#each todo.tags as name (name)}<Tag {name} />{/each}
           </button>
           {#if todo.due && !todo.done}<time datetime={todo.due}>{formatDue(todo.due)}</time>{/if}

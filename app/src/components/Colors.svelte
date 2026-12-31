@@ -1,5 +1,6 @@
 <script lang="ts">
   import { COLORS } from "../lib/colors.svelte";
+  import { t } from "../lib/lang";
 
   interface Props {
     value: string;
@@ -11,11 +12,11 @@
   let { value, name, auto, onchange }: Props = $props();
 </script>
 
-<div class="colors" role="radiogroup" aria-label="Couleur">
+<div class="colors" role="radiogroup" aria-label={t("Couleur", "Color")}>
   {#if auto}
-    <label title="Automatique" class="auto" data-profile={auto}>
+    <label title={t("Automatique", "Automatic")} class="auto" data-profile={auto}>
       <input type="radio" {name} value="" checked={!value} onchange={() => onchange("")} />
-      <span class="sr-only">Automatique</span>
+      <span class="sr-only">{t("Automatique", "Automatic")}</span>
     </label>
   {/if}
   {#each COLORS as [color, label] (color)}

@@ -1,6 +1,7 @@
 /** Range les todos par échéance, par note, et ceux qui sont terminés par date de fin. */
 import { localMinute } from "./tokens";
 import type { TodoRow } from "./types";
+import { LOCALE, t } from "./lang";
 
 export interface Group {
   name: string;
@@ -12,11 +13,11 @@ export function dayFrom(offset: number, now = new Date()): string {
   return localMinute(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)).slice(0, 10);
 }
 
-export const LATE = "En retard";
+export const LATE = t("En retard", "Overdue");
 
 export function byDue(todos: TodoRow[], now = new Date()): Group[] {
   const [today, week] = [dayFrom(0, now), dayFrom(7, now)];
-  const groups: Group[] = [LATE, "Aujourd'hui", "Dans les 7 jours", "Plus tard", "Sans échéance"].map((name) => ({
+  const groups: Group[] = [LATE, t("Aujourd'hui", "Today"), t("Dans les 7 jours", "Next 7 days"), t("Plus tard", "Later"), t("Sans échéance", "No due date")].map((name) => ({
     name,
     todos: [],
   }));
@@ -43,7 +44,7 @@ export const leftOf = (todos: readonly TodoRow[]): number => todos.filter((todo)
 
 export function leftLabel(todos: readonly TodoRow[]): string {
   const left = leftOf(todos);
-  return left ? `${left} à faire` : "Tout est fait";
+  return left ? t(`${left} à faire`, `${left} to do`) : t("Tout est fait", "All done");
 }
 
 const latestFirst = (a: TodoRow, b: TodoRow) => (b.done_at ?? "").localeCompare(a.done_at ?? "");
@@ -53,18 +54,18 @@ export function doneToday(todos: TodoRow[], now = new Date()): TodoRow[] {
   return todos.filter((todo) => todo.done && todo.done_at?.slice(0, 10) === today).sort(latestFirst);
 }
 
-const monthFormat = new Intl.DateTimeFormat("fr", { month: "long", year: "numeric" });
+const monthFormat = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" });
 
 /** Aujourd'hui, hier, le reste de la semaine depuis lundi, puis mois par mois. */
 export function byDone(todos: TodoRow[], now = new Date()): Group[] {
   const [today, yesterday, monday] = [0, -1, -((now.getDay() + 6) % 7)].map((offset) => dayFrom(offset, now));
   const nameOf = (at: string | null) => {
-    if (!at) return "Plus anciens";
+    if (!at) return t("Plus anciens", "Older");
     const date = at.slice(0, 10);
     // L'horloge d'un autre PC peut avancer un peu.
-    if (date >= today!) return "Aujourd'hui";
-    if (date === yesterday) return "Hier";
-    if (date >= monday!) return "Cette semaine";
+    if (date >= today!) return t("Aujourd'hui", "Today");
+    if (date === yesterday) return t("Hier", "Yesterday");
+    if (date >= monday!) return t("Cette semaine", "This week");
     const month = monthFormat.format(new Date(`${date}T00:00`));
     return month[0]!.toUpperCase() + month.slice(1);
   };

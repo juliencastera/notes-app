@@ -1,5 +1,6 @@
 <script lang="ts">
   import { DONE, UNDONE } from "../lib/tokens";
+  import { t } from "../lib/lang";
 
   /** Un passage tel que `inWords` le rend, ses todos en vraies cases. Elles se lisent, elles ne se cochent pas. */
   let { text }: { text: string } = $props();
@@ -11,7 +12,7 @@
       type="checkbox"
       tabindex="-1"
       checked={part === DONE}
-      aria-label={part === DONE ? "Fait" : "À faire"}
+      aria-label={part === DONE ? t("Fait", "Done") : t("À faire", "To do")}
     />{:else}{part}{/if}{/each}
 
 <style>

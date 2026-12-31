@@ -6,6 +6,7 @@
   import { fold } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
   import Keys from "./Keys.svelte";
+  import { t } from "../lib/lang";
 
   let dialog = $state<HTMLDialogElement>();
   let query = $state("");
@@ -16,10 +17,10 @@
   const groups = $derived.by(() => {
     const words = fold(query.trim()).split(/\s+/);
     const found = every.filter((shortcut) => {
-      const text = fold([shortcut.label, shortcut.category, ...allKeys(shortcut, keymap.keys).map(written)].join(" "));
+      const text = fold([shortcut.label, CATEGORIES[shortcut.category], ...allKeys(shortcut, keymap.keys).map(written)].join(" "));
       return words.every((word) => text.includes(word));
     });
-    return CATEGORIES.map((name) => ({ name, shortcuts: found.filter(({ category }) => category === name) })).filter(
+    return Object.entries(CATEGORIES).map(([id, name]) => ({ name, shortcuts: found.filter(({ category }) => category === id) })).filter(
       ({ shortcuts }) => shortcuts.length,
     );
   });
@@ -33,7 +34,7 @@
 {#snippet keys(shortcut: Shortcut)}
   {const combos = $derived(allKeys(shortcut, keymap.keys))}
   <span class="combos">
-    {#each combos as combo (combo)}<Keys {combo} />{:else}<small>Sans raccourci</small>{/each}
+    {#each combos as combo (combo)}<Keys {combo} />{:else}<small>{t("Sans raccourci", "No shortcut")}</small>{/each}
   </span>
 {/snippet}
 
@@ -49,20 +50,20 @@
   {#if ui.guide}
     <div class="box">
       <header>
-        <h1 id="guide-title">Guide des raccourcis</h1>
-        <button class="button icon" title={keymap.tip("Fermer", "close")} aria-label="Fermer le guide" onclick={() => dialog?.close()}>
+        <h1 id="guide-title">{t("Guide des raccourcis", "Keyboard shortcuts")}</h1>
+        <button class="button icon" title={keymap.tip(t("Fermer", "Close"), "close")} aria-label={t("Fermer le guide", "Close the guide")} onclick={() => dialog?.close()}>
           <X size={16} />
         </button>
       </header>
       <div class="find">
         <Search size={15} />
         <!-- svelte-ignore a11y_autofocus -->
-        <input autofocus class="field" aria-label="Rechercher un raccourci" placeholder="Rechercher dans tous les raccourcis" bind:value={query} />
+        <input autofocus class="field" aria-label={t("Rechercher un raccourci", "Search for a shortcut")} placeholder={t("Rechercher dans tous les raccourcis", "Search all shortcuts")} bind:value={query} />
       </div>
       <div class="scroll">
         {#if !query.trim()}
           <section aria-labelledby="guide-daily">
-            <h2 id="guide-daily">Au quotidien</h2>
+            <h2 id="guide-daily">{t("Au quotidien", "Every day")}</h2>
             <ul class="daily">
               {#each daily as shortcut (shortcut.id)}
                 <li>
@@ -88,7 +89,7 @@
             </ul>
           </section>
         {:else}
-          <p class="none">Aucun raccourci ne correspond à « {query} ».</p>
+          <p class="none">{t(`Aucun raccourci ne correspond à « ${query} ».`, `No shortcut matches “${query}”.`)}</p>
         {/each}
       </div>
       <footer>
@@ -97,7 +98,7 @@
           onclick={() => {
             dialog?.close();
             ui.shortcuts = true;
-          }}>Personnaliser les raccourcis</button
+          }}>{t("Personnaliser les raccourcis", "Customize shortcuts")}</button
         >
       </footer>
     </div>

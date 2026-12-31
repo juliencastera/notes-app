@@ -2,6 +2,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 
 import { api } from "./api";
 import { store } from "./store.svelte";
+import { t } from "./lang";
 
 const PREFIX = "../../assets/";
 /** Images collées pendant cette session : affichées depuis la mémoire, sans attendre leur écriture sur le disque. */
@@ -20,10 +21,10 @@ export async function attachImage(file: File): Promise<string> {
   const extension = { "image/jpeg": "jpg", "image/svg+xml": "svg" }[file.type] ?? file.type.slice("image/".length);
   const path = `${PREFIX}${hash.slice(0, 2)}/${hash}.${extension}`;
   pasted.set(path, URL.createObjectURL(file));
-  if (content.length > 10 * 1024 * 1024) store.say("Image de plus de 10 Mo : elle ralentira chaque synchronisation");
+  if (content.length > 10 * 1024 * 1024) store.say(t("Image de plus de 10 Mo : elle ralentira chaque synchronisation", "Image over 10 MB: it will slow down every sync"));
   void api.addAsset(content, extension).catch((error: unknown) => {
     pasted.delete(path);
-    store.fail("L'image n'a pas été enregistrée", error);
+    store.fail(t("L'image n'a pas été enregistrée", "The image wasn't saved"), error);
   });
   return path;
 }

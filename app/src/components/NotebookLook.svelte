@@ -8,12 +8,13 @@
   import type { Notebook } from "../lib/types";
   import Colors from "./Colors.svelte";
   import NotebookMark from "./NotebookMark.svelte";
+  import { t } from "../lib/lang";
 
   let { notebook, row, onclose }: { notebook: Notebook; row: HTMLElement; onclose: () => void } = $props();
 
   const COLUMNS = 8;
   /** L'icône d'office n'a pas de nom : elle ne laisse rien dans la fiche. */
-  const PLAIN = [null, "Carnet, ordinaire, aucune"] as const;
+  const PLAIN = [null, t("Carnet, ordinaire, aucune", "Notebook, plain, none")] as const;
   const all = [PLAIN, ...ICONS.map(([name, , words]) => [name, words] as const)];
   const windows = navigator.userAgent.includes("Windows");
 
@@ -71,7 +72,7 @@
   class="popup"
   role="dialog"
   tabindex="-1"
-  aria-label="Icône et couleur de « {notebook.title} »"
+  aria-label={t(`Icône et couleur de « ${notebook.title} »`, `Icon and color of “${notebook.title}”`)}
   bind:this={panel}
   style:left="{position.left}px"
   style:top="{position.top}px"
@@ -80,8 +81,8 @@
   <input
     class="field"
     type="search"
-    aria-label="Chercher une icône"
-    placeholder="Chercher une icône"
+    aria-label={t("Chercher une icône", "Search for an icon")}
+    placeholder={t("Chercher une icône", "Search for an icon")}
     {@attach (input) => input.focus({ preventScroll: true })}
     bind:value={query}
     onkeydown={(event) => {
@@ -102,11 +103,11 @@
         <NotebookMark notebook={{ ...notebook, icon: name }} />
       </button>
     {:else}
-      <p>Aucune icône pour « {query.trim()} »</p>
+      <p>{t(`Aucune icône pour « ${query.trim()} »`, `No icon for “${query.trim()}”`)}</p>
     {/each}
   </div>
   <label class="line">
-    <span>Ou un emoji{#if windows}<small>Win + ; pour les choisir</small>{/if}</span>
+    <span>{t("Ou un emoji", "Or an emoji")}{#if windows}<small>{t("Win + ; pour les choisir", "Win + . to pick one")}</small>{/if}</span>
     <input
       class="field emoji"
       value={emoji}
@@ -119,9 +120,9 @@
     />
   </label>
   <div class="line">
-    <span>Couleur</span>
+    <span>{t("Couleur", "Color")}</span>
     {#if emoji}
-      <small>Un emoji garde les siennes</small>
+      <small>{t("Un emoji garde les siennes", "An emoji keeps its own colors")}</small>
     {:else}
       <Colors
         name="notebook-color"

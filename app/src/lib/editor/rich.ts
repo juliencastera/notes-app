@@ -11,6 +11,7 @@ import { LosslessDocument } from "./lossless";
 import { dropBoxes, isTodo, toggleBoxes, toggleNumbers } from "./numbered";
 import { editTable, insertTable, tableState } from "./table";
 import { type Action, type EditorEvents, imagesIn, INLINE, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
+import { t } from "../lang";
 
 const ACTIVE: [Action, string, object?][] = [
   ["heading1", "heading", { level: 1 }],
@@ -45,7 +46,7 @@ export function createRichEditor(
     element: host,
     extensions,
     editorProps: {
-      attributes: { "aria-label": "Texte de la note", role: "textbox", "aria-multiline": "true" },
+      attributes: { "aria-label": t("Texte de la note", "Note text"), role: "textbox", "aria-multiline": "true" },
       handleKeyDown: (_, event) => events.mentionKey(event),
       // `handleClick` ouvre les liens : la fenêtre ne doit pas les suivre en plus, dans le navigateur.
       handleDOMEvents: { click: stayHere, auxclick: stayHere },

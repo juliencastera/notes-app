@@ -13,6 +13,13 @@ export interface Question {
   run: () => void;
 }
 
+/** Changer de langue recharge la page depuis les réglages : on y revient. */
+function reopened(): boolean {
+  const again = sessionStorage.getItem("settings") !== null;
+  sessionStorage.removeItem("settings");
+  return again;
+}
+
 /** Ce qui ne concerne que l'affichage. */
 class Ui {
   sidebar = $state(true);
@@ -41,7 +48,7 @@ class Ui {
   joplin = $state(false);
   question = $state.raw<Question | null>(null);
   /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */
-  settings = $state<"closed" | "open" | "new-profile">("closed");
+  settings = $state<"closed" | "open" | "new-profile">(reopened() ? "open" : "closed");
   /** Le guide des raccourcis, et l'écran où on les règle. */
   guide = $state(false);
   shortcuts = $state(false);

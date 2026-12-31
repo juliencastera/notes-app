@@ -3,6 +3,7 @@
 
   import { fit, type Pane, PANES } from "../lib/panes";
   import { ui } from "../lib/ui.svelte";
+  import { t } from "../lib/lang";
 
   /** Le bord droit d'un volet, qu'on tire pour changer sa largeur. Se place dans le volet. */
   let { pane, label }: { pane: Pane; label: string } = $props();
@@ -43,7 +44,7 @@
   aria-valuenow={width}
   aria-valuemin={PANES[pane].least}
   aria-valuemax={fit(pane, Infinity, room)}
-  title="Tire pour changer la largeur. Double-clic : largeur d'origine"
+  title={t("Tire pour changer la largeur. Double-clic : largeur d'origine", "Drag to change the width. Double-click: original width")}
   onpointerdown={(event) => {
     if (event.button !== 0) return;
     event.preventDefault();

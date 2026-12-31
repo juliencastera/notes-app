@@ -4,6 +4,7 @@
 
   import { store } from "../lib/store.svelte";
   import { updates } from "../lib/update.svelte";
+  import { t } from "../lib/lang";
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const { stage } = $derived(updates);
@@ -22,13 +23,13 @@
           }}>{toast.action.label}</button
         >
       {/if}
-      <button class="button icon" title="Fermer" aria-label="Fermer" onclick={() => store.dismiss(toast.id)}><X size={14} /></button>
+      <button class="button icon" title={t("Fermer", "Close")} aria-label={t("Fermer", "Close")} onclick={() => store.dismiss(toast.id)}><X size={14} /></button>
     </div>
   {/each}
   {#if stage.at === "downloading" || stage.at === "installing"}
     <div class="toast wait" transition:fly={{ y: still ? 0 : 12, duration: 180 }}>
-      <p>{stage.at === "installing" ? `Installation de la version ${stage.version}. Notes va redémarrer.` : `Téléchargement de la version ${stage.version}…`}</p>
-      {#if stage.at === "downloading"}<span aria-hidden="true">{stage.percent} %</span>{/if}
+      <p>{stage.at === "installing" ? t(`Installation de la version ${stage.version}. Notes va redémarrer.`, `Installing version ${stage.version}. Notes will restart.`) : t(`Téléchargement de la version ${stage.version}…`, `Downloading version ${stage.version}…`)}</p>
+      {#if stage.at === "downloading"}<span aria-hidden="true">{t(`${stage.percent} %`, `${stage.percent}%`)}</span>{/if}
     </div>
   {/if}
 </div>

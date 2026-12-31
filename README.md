@@ -69,8 +69,9 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit êtr
 - **Échéance et rappel** : dans le texte, une pastille qui se clique pour la régler et s'efface d'un bloc. Copier un todo
   copie aussi son rappel. Le mode Markdown montre l'écriture d'origine (`due:`, `remind:`).
 - **Todos** : ce qui est fini aujourd'hui reste sous la liste, et l'onglet « Terminés » garde l'historique par jour. Le
-  champ du haut ajoute à la note « À trier » du profil, et comprend les échéances en français : « Appeler Paul demain
-  9h ». Cocher un todo répété écrit le suivant ; coché en retard, il saute les jours manqués.
+  champ du haut ajoute à la note « À trier » du profil (« Inbox » si l'app l'a créée en anglais), et comprend les
+  échéances dans la langue de l'interface : « Appeler Paul demain 9h ». Cocher un todo répété écrit le suivant ; coché en
+  retard, il saute les jours manqués.
 - **Todos d'une note** : son en-tête dit combien il en reste. Un clic les montre tous, à cocher sur place, même ceux que
   l'éditeur laisse en texte (HTML). La liste des notes affiche le même compte.
 - **Sommaire** : à partir de trois titres, un bouton en haut de la note les liste ; un clic y mène, et ils viennent en haut
@@ -89,6 +90,10 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit êtr
   sombre, One Dark, Terracotta, Forêt. « Système » suit le réglage de l'ordinateur, avec un thème préféré de chaque
   côté. Le choix reste sur ce PC (`localStorage` de la fenêtre) : il n'entre ni dans les notes, ni sur GitHub. Pour
   ajouter un thème, ajouter une entrée à `THEMES` dans `app/src/lib/themes.ts` ; `pnpm test` en vérifie les contrastes.
+- **Langue** : français ou anglais, dans les réglages, section « Apparence ». Au premier démarrage, celle du système :
+  français s'il est en français, sinon anglais. Le choix reste sur ce PC. Un texte s'écrit dans ses deux langues au même
+  endroit, `t("…", "…")` dans l'interface et `tr!("…", "…")` en Rust ; `pnpm test` signale un texte resté en français. La
+  CLI et les messages Telegram du serveur restent en français.
 - **Raccourcis** : F1 ouvre le guide, avec les plus utiles et la liste complète. Dans les réglages, « Personnaliser les
   raccourcis » les change en direct : cherche par nom ou en appuyant sur les touches, puis frappe la nouvelle combinaison.
   Ils sont synchronisés avec tes autres PC. Un raccourci « pour ce PC seulement » passe devant et n'est jamais envoyé ; le
@@ -128,7 +133,7 @@ Les touches d'origine, avant tes changements :
 | F1 | Guide des raccourcis |
 | F11 | Mode concentration : ne garder que la page |
 | Ctrl+Maj+B, Ctrl+Maj+L | Carnets, thème clair ou sombre |
-| Ctrl+, | Réglages : profils, corbeille, serveur, version |
+| Ctrl+, | Réglages : langue, profils, corbeille, serveur, version |
 | Retour arrière | Dans l'ajout d'un todo, juste après une échéance comprise : la laisser en texte |
 | Flèches, Entrée, Ctrl+Entrée, Suppr | Dans la corbeille : parcourir, lire, restaurer, effacer |
 | Flèches, Entrée, Suppr | Dans la liste : parcourir, écrire, supprimer (annulable) |

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use anyhow::{Context, Result};
+use notes_core::tr;
 use notes_core::{Index, Vault};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -43,7 +44,9 @@ pub struct Server {
 impl AppState {
     /// Rend un `Arc` : le verrou n'est jamais tenu pendant une synchro, l'interface reste donc utilisable.
     pub fn get(&self) -> Result<Arc<Open>> {
-        self.slot().clone().context("aucun coffre ouvert")
+        self.slot()
+            .clone()
+            .with_context(|| tr!("aucun coffre ouvert", "no vault open"))
     }
 
     pub fn open(&self, app: &AppHandle, vault: Vault) -> Result<()> {

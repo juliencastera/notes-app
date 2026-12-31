@@ -1,11 +1,13 @@
-const time = new Intl.DateTimeFormat("fr", { hour: "2-digit", minute: "2-digit" });
-const day = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short" });
-const year = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short", year: "numeric" });
+import { LOCALE, t } from "./lang";
 
-const month = new Intl.DateTimeFormat("fr", { month: "long" });
-const monthYear = new Intl.DateTimeFormat("fr", { month: "long", year: "numeric" });
-const weekday = new Intl.DateTimeFormat("fr", { weekday: "long", day: "numeric", month: "long" });
-const fullDay = new Intl.DateTimeFormat("fr", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+const time = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" });
+const year = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+
+const month = new Intl.DateTimeFormat(LOCALE, { month: "long" });
+const monthYear = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" });
+const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" });
+const fullDay = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 
 export const timeOf = (iso: string): string => time.format(new Date(iso));
 
@@ -13,8 +15,8 @@ export const timeOf = (iso: string): string => time.format(new Date(iso));
 export function dayName(iso: string, now = new Date()): string {
   const date = new Date(iso);
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (date.toDateString() === now.toDateString()) return "Aujourd'hui";
-  if (date.toDateString() === yesterday.toDateString()) return "Hier";
+  if (date.toDateString() === now.toDateString()) return t("Aujourd'hui", "Today");
+  if (date.toDateString() === yesterday.toDateString()) return t("Hier", "Yesterday");
   return capital((date.getFullYear() === now.getFullYear() ? weekday : fullDay).format(date));
 }
 
@@ -25,10 +27,10 @@ export function spanName(iso: string, now = new Date()): string {
   const date = new Date(iso);
   const day = (ago: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
   // L'horloge d'un autre PC peut avancer un peu.
-  if (date >= day(0)) return "Aujourd'hui";
-  if (date >= day(1)) return "Hier";
+  if (date >= day(0)) return t("Aujourd'hui", "Today");
+  if (date >= day(1)) return t("Hier", "Yesterday");
   // La semaine commence lundi.
-  if (date >= day((now.getDay() + 6) % 7)) return "Cette semaine";
+  if (date >= day((now.getDay() + 6) % 7)) return t("Cette semaine", "This week");
   return capital((date.getFullYear() === now.getFullYear() ? month : monthYear).format(date));
 }
 

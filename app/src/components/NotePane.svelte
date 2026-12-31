@@ -44,6 +44,7 @@
   import Tag from "./Tag.svelte";
   import TableTools from "./TableTools.svelte";
   import Toolbar from "./Toolbar.svelte";
+  import { t } from "../lib/lang";
 
   let mention = $state.raw<Mention | null>(null);
   let mentions = $state<ReturnType<typeof Mentions>>();
@@ -72,10 +73,10 @@
   const status = $derived(
     session && {
       // Rien n'est écrit tant que la note est vierge.
-      saved: session.blank ? "" : "Enregistré",
-      dirty: "Modifié",
-      saving: "Enregistrement…",
-      error: "Non enregistré",
+      saved: session.blank ? "" : t("Enregistré", "Saved"),
+      dirty: t("Modifié", "Changed"),
+      saving: t("Enregistrement…", "Saving…"),
+      error: t("Non enregistré", "Not saved"),
     }[session.status],
   );
 
@@ -88,8 +89,8 @@
     openLink(href) {
       const id = noteIdOf(href);
       if (id) store.select(id);
-      else if (/^(https?:|mailto:)/i.test(href)) void openUrl(href).catch((error: unknown) => store.fail("Lien", error));
-      else store.say("Ce lien ne mène ni à une note ni au web", "error");
+      else if (/^(https?:|mailto:)/i.test(href)) void openUrl(href).catch((error: unknown) => store.fail(t("Lien", "Link"), error));
+      else store.say(t("Ce lien ne mène ni à une note ni au web", "This link leads neither to a note nor to the web"), "error");
     },
     editTokens: () => (ui.reminder = true),
     found(next) {
@@ -148,7 +149,7 @@
     let editor: NoteEditor | null = null;
     if (mode === "rich") {
       editor = createRichEditor(host, body, events, resolveImage);
-      if (!editor) store.say("Cette note ne peut s'afficher qu'en Markdown");
+      if (!editor) store.say(t("Cette note ne peut s'afficher qu'en Markdown", "This note can only be shown in Markdown"));
     }
     editor ??= createSourceEditor(host, body, events);
     const current = editor;
@@ -217,7 +218,7 @@
     const pointed = event.button === 2;
     const link = pointed ? (target.closest("a")?.getAttribute("href") ?? null) : null;
     if (pointed && !event.shiftKey) editor.aim(event.clientX, event.clientY);
-    menu.show(event, "Texte", () => editorMenu(editor, link, events.openLink), pointed ? undefined : editor.caret());
+    menu.show(event, t("Texte", "Text"), () => editorMenu(editor, link, events.openLink), pointed ? undefined : editor.caret());
   }
 
   async function chooseNotebook(value: string) {
@@ -252,7 +253,7 @@
         <input
           id="note-title"
           class="title"
-          aria-label="Titre de la note"
+          aria-label={t("Titre de la note", "Note title")}
           placeholder={row ? nameOf(row) : UNTITLED}
           bind:this={title}
           value={typed && typed.session === session ? typed.value : heading === UNTITLED ? "" : heading}
@@ -271,8 +272,8 @@
           }}
         />
         <span class={["status", { error: session?.status === "error" }]} role="status">{status ?? ""}</span>
-        <div class="modes" role="group" aria-label="Mode d'écriture" title={keymap.tip("Changer de mode", "mode")}>
-          <button class="button" aria-pressed={ui.mode === "rich"} onclick={() => ui.setMode("rich")}>Texte</button>
+        <div class="modes" role="group" aria-label={t("Mode d'écriture", "Writing mode")} title={keymap.tip(t("Changer de mode", "Switch mode"), "mode")}>
+          <button class="button" aria-pressed={ui.mode === "rich"} onclick={() => ui.setMode("rich")}>{t("Texte", "Text")}</button>
           <button class="button" aria-pressed={ui.mode === "source"} onclick={() => ui.setMode("source")}>Markdown</button>
         </div>
         {#if headings.length}
@@ -280,8 +281,8 @@
         {/if}
         <button
           class={["button icon focus", { on: ui.focus }]}
-          title={keymap.tip(ui.focus ? "Quitter le mode concentration" : "Mode concentration", "focus")}
-          aria-label="Mode concentration"
+          title={keymap.tip(ui.focus ? t("Quitter le mode concentration", "Leave focus mode") : "Mode concentration", "focus")}
+          aria-label={t("Mode concentration", "Focus mode")}
           aria-pressed={ui.focus}
           onclick={() => ui.toggleFocus()}
         >
@@ -289,8 +290,8 @@
         </button>
         <button
           class="button icon"
-          title="Supprimer la note"
-          aria-label="Supprimer la note"
+          title={t("Supprimer la note", "Delete the note")}
+          aria-label={t("Supprimer la note", "Delete the note")}
           disabled={!session}
           onclick={() => session && store.remove(session.id)}
         >
@@ -301,8 +302,8 @@
         {#if newNotebook}
           <input
             class="field"
-            placeholder="Nom du carnet"
-            aria-label="Nom du carnet"
+            placeholder={t("Nom du carnet", "Notebook name")}
+            aria-label={t("Nom du carnet", "Notebook name")}
             {@attach (input) => input.focus()}
             onblur={(event) => addNotebook(event.currentTarget.value)}
             onkeydown={(event) => {
@@ -314,19 +315,19 @@
           {const slug = $derived((session ? session.draft.meta.notebook : row?.notebook) ?? "")}
           {const notebook = $derived(store.notebooks.find((other) => other.slug === slug))}
           <label>
-            <span class="name">Carnet</span>
+            <span class="name">{t("Carnet", "Notebook")}</span>
             <span class="pick" data-profile={notebook && colorOf(notebook)}>
               {#if notebook}<NotebookMark {notebook} />{/if}
               <select
-                aria-label="Carnet"
-                title="Ranger dans un autre carnet"
+                aria-label={t("Carnet", "Notebook")}
+                title={t("Ranger dans un autre carnet", "Move to another notebook")}
                 disabled={!session}
                 value={slug}
                 onchange={(event) => chooseNotebook(event.currentTarget.value)}
               >
-                <option value="">Aucun carnet</option>
+                <option value="">{t("Aucun carnet", "No notebook")}</option>
                 {#each store.notebooks as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
-                <option value="+">Nouveau carnet…</option>
+                <option value="+">{t("Nouveau carnet…", "New notebook…")}</option>
               </select>
               <ChevronDown size={13} />
             </span>
@@ -334,12 +335,12 @@
         {/if}
         {#if store.profiles.length > 1}
           <label>
-            <span class="name">Profil</span>
+            <span class="name">{t("Profil", "Profile")}</span>
             <span class="pick" data-profile={store.profile.color}>
               <i class="dot"></i>
               <select
-                aria-label="Profil"
-                title="Ranger dans un autre profil"
+                aria-label={t("Profil", "Profile")}
+                title={t("Ranger dans un autre profil", "Move to another profile")}
                 disabled={!session}
                 value={store.profile.slug}
                 onchange={(event) => session && store.moveTo(session.id, event.currentTarget.value)}
@@ -357,11 +358,11 @@
           {/key}
         {/if}
         {#if session ? session.draft.meta.checklist : row?.checklist}
-          <span class="aside" title="Ses cases n'apparaissent dans Todos qu'avec une échéance ou un rappel">
-            <ListX size={14} />Hors de Todos<button
+          <span class="aside" title={t("Ses cases n'apparaissent dans Todos qu'avec une échéance ou un rappel", "Its checkboxes only appear in Todos when they have a due date or a reminder")}>
+            <ListX size={14} />{t("Hors de Todos", "Not in Todos")}<button
               class="off"
-              aria-label="Montrer de nouveau dans Todos"
-              title="Montrer de nouveau dans Todos"
+              aria-label={t("Montrer de nouveau dans Todos", "Show in Todos again")}
+              title={t("Montrer de nouveau dans Todos", "Show in Todos again")}
               disabled={!session}
               onclick={() => session && store.setAside([session.id], false)}><X size={12} /></button
             >
@@ -373,11 +374,11 @@
             <Tag name={tag}>
               <button
                 class="open"
-                title="Couleur et notes de ce tag"
+                title={t("Couleur et notes de ce tag", "Color and notes of this tag")}
                 aria-haspopup="menu"
                 onclick={(event) => menu.under(event.currentTarget, `#${tag}`, () => tagMenu(tag))}
                 oncontextmenu={(event) => menu.show(event, `#${tag}`, () => tagMenu(tag))}>#{tag}</button
-              ><button class="off" aria-label="Retirer le tag {tag}" title="Retirer" disabled={!session} onclick={() => removeTag(tag)}>
+              ><button class="off" aria-label={t(`Retirer le tag ${tag}`, `Remove the tag ${tag}`)} title={t("Retirer", "Remove")} disabled={!session} onclick={() => removeTag(tag)}>
                 <X size={12} />
               </button>
             </Tag>
@@ -386,8 +387,8 @@
             <Plus size={13} />
             <input
               list="known-tags"
-              placeholder="Ajouter un tag"
-              aria-label="Ajouter un tag"
+              placeholder={t("Ajouter un tag", "Add a tag")}
+              aria-label={t("Ajouter un tag", "Add a tag")}
               disabled={!session}
               onchange={(event) => addTag(event.currentTarget)}
               onkeydown={(event) => {
@@ -412,10 +413,10 @@
       <div class="conflict">
         <p>
           {session?.draft.meta.conflict_of
-            ? "Un même passage a changé sur deux PC : cette copie en garde la seconde version."
-            : "Un même passage a changé sur deux PC : une copie en garde la seconde version."}
+            ? t("Un même passage a changé sur deux PC : cette copie en garde la seconde version.", "The same passage changed on two computers: this copy keeps the second version.")
+            : t("Un même passage a changé sur deux PC : une copie en garde la seconde version.", "The same passage changed on two computers: a copy keeps the second version.")}
         </p>
-        <button class="button primary" onclick={() => store.compare(conflict)}>Comparer</button>
+        <button class="button primary" onclick={() => store.compare(conflict)}>{t("Comparer", "Compare")}</button>
       </div>
     {/if}
     {#if session}<FindBar note={session.id} />{/if}
@@ -429,7 +430,7 @@
         {/if}
         <Backlinks id={session.id} />
       {:else}
-        <div class="waiting" aria-busy="true" aria-label="Chargement de la note">
+        <div class="waiting" aria-busy="true" aria-label={t("Chargement de la note", "Loading the note")}>
           {#each [38, 94, 88, 61, 0, 97, 90, 72] as width, index (index)}
             <div class={{ skeleton: width > 0 }} style:width="{width}%"></div>
           {/each}
@@ -439,14 +440,14 @@
   {:else}
     <div class="nothing">
       {#if store.visible?.length}
-        <p>Choisis une note dans la liste, ou commence-en une.</p>
-        <button class="button primary" onclick={() => store.create()}>Écrire une note<Hint id="note.new" /></button>
+        <p>{t("Choisis une note dans la liste, ou commence-en une.", "Pick a note in the list, or start one.")}</p>
+        <button class="button primary" onclick={() => store.create()}>{t("Écrire une note", "Write a note")}<Hint id="note.new" /></button>
       {:else}
         <!-- La liste, à côté, dit déjà qu'elle est vide et propose d'écrire. -->
-        <p>La note que tu choisiras s'ouvrira ici.</p>
+        <p>{t("La note que tu choisiras s'ouvrira ici.", "The note you pick will open here.")}</p>
       {/if}
       {#if keymap.keys.get("palette")?.key}
-        <p><Keys combo={keymap.keys.get("palette")!.key!} /> pour aller partout au clavier</p>
+        <p><Keys combo={keymap.keys.get("palette")!.key!} /> {t("pour aller partout au clavier", "to go anywhere from the keyboard")}</p>
       {/if}
     </div>
   {/if}

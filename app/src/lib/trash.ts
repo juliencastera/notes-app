@@ -1,4 +1,5 @@
 import type { Notebook, NoteRow } from "./types";
+import { t } from "./lang";
 
 /** Une ligne de la corbeille : un carnet et ce qui est parti avec lui, des notes parties ensemble, ou une note seule. */
 export interface Binned {
@@ -14,15 +15,15 @@ export interface Binned {
 
 /** Durées proposées avant le ménage ; 0 : jamais. */
 export const DURATIONS: [number, string][] = [
-  [7, "après 7 jours"],
-  [30, "après 30 jours"],
-  [90, "après 3 mois"],
-  [365, "après 1 an"],
-  [0, "jamais"],
+  [7, t("après 7 jours", "after 7 days")],
+  [30, t("après 30 jours", "after 30 days")],
+  [90, t("après 3 mois", "after 3 months")],
+  [365, t("après 1 an", "after 1 year")],
+  [0, t("jamais", "never")],
 ];
 
 /** Ce qu'il en reste après une suppression définitive. */
-export const GONE = "Plus de restauration possible ensuite : seul l'historique du dépôt en garde la trace.";
+export const GONE = t("Plus de restauration possible ensuite : seul l'historique du dépôt en garde la trace.", "Nothing can be restored after that: only the repository's history keeps a trace.");
 
 const DAY = 86_400_000;
 
@@ -81,5 +82,5 @@ export function daysLeft(at: string, days: number, now = Date.now()): number | n
 /** « 1 carnet et 3 notes » */
 export function tally(notebooks: number, notes: number): string {
   const count = (n: number, word: string) => (n ? [`${n} ${word}${n > 1 ? "s" : ""}`] : []);
-  return [...count(notebooks, "carnet"), ...count(notes, "note")].join(" et ");
+  return [...count(notebooks, t("carnet", "notebook")), ...count(notes, "note")].join(t(" et ", " and "));
 }

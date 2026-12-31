@@ -10,6 +10,7 @@ import { askSource, sourceFinding } from "./finding";
 import { blankTable } from "./table";
 import { tickedByHand } from "./ticking";
 import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
+import { t } from "../lang";
 
 const highlight = HighlightStyle.define([
   { tag: tags.heading, color: "var(--heading)", fontWeight: "650" },
@@ -81,8 +82,8 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       EditorView.lineWrapping,
       markdown({ base: markdownLanguage }),
       syntaxHighlighting(highlight),
-      placeholder("Écris en Markdown. « [[ » pour citer une autre note."),
-      EditorView.contentAttributes.of({ "aria-label": "Texte de la note en Markdown" }),
+      placeholder(t("Écris en Markdown. « [[ » pour citer une autre note.", "Write in Markdown. “[[” to link to another note.")),
+      EditorView.contentAttributes.of({ "aria-label": t("Texte de la note en Markdown", "Note text in Markdown") }),
       Prec.highest(
         EditorView.domEventHandlers({
           keydown: (event) => events.mentionKey(event),

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, anyhow};
 use notes_core::index::{Hit, NoteRow, TodoFilter, TodoRow};
+use notes_core::tr;
 use notes_core::vault::{Notebook, NotebookEdit, Profile};
 use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, TodoEdit, Vault, Version, joplin};
 use serde::{Serialize, Serializer};
@@ -187,13 +188,21 @@ pub fn edit_todo(state: State<'_, AppState>, id: String, line: usize, text: Stri
 
 /// `note` : celle qui recueille les todos ajoutés sans en ouvrir une. Elle est créée à la première fois.
 #[tauri::command(async)]
-pub fn add_todo(state: State<'_, AppState>, note: String, profile: String, text: String) -> Answer<String> {
+pub fn add_todo(
+    state: State<'_, AppState>,
+    known: Vec<String>,
+    title: String,
+    profile: String,
+    text: String,
+) -> Answer<String> {
     let open = state.get()?;
     let notes = open.index()?.0.notes(Some(&profile), None, None)?;
-    let known = notes.iter().find(|row| row.title == note && row.conflict_of.is_none());
+    let inbox = known
+        .iter()
+        .find_map(|name| notes.iter().find(|row| row.title == *name && row.conflict_of.is_none()));
     Ok(open
         .vault
-        .add_todo(known.map(|row| row.id.as_str()), &note, &profile, &text)?)
+        .add_todo(inbox.map(|row| row.id.as_str()), &title, &profile, &text)?)
 }
 
 #[tauri::command(async)]
@@ -239,11 +248,19 @@ pub fn remove_profile(state: State<'_, AppState>, slug: String) -> Answer<()> {
     let index = open.index()?.0;
     let left = index.notes(Some(&slug), None, None)?.len();
     if left > 0 {
-        return Err(anyhow!("il contient encore {left} note(s)").into());
+        return Err(anyhow!(tr!(
+            "il contient encore {left} note(s)",
+            "it still contains {left} note(s)"
+        ))
+        .into());
     }
     let trashed = index.trash()?.iter().filter(|note| note.profile == slug).count();
     if trashed > 0 {
-        return Err(anyhow!("il a encore {trashed} note(s) dans la corbeille").into());
+        return Err(anyhow!(tr!(
+            "il a encore {trashed} note(s) dans la corbeille",
+            "it still has {trashed} note(s) in the trash"
+        ))
+        .into());
     }
     Ok(open.vault.remove_profile(&slug)?)
 }
@@ -273,7 +290,8 @@ pub fn joplin_survey(state: State<'_, AppState>) -> Answer<Option<JoplinReport>>
 
 #[tauri::command(async)]
 pub fn joplin_import(state: State<'_, AppState>, profile: String, folders: Vec<String>) -> Answer<JoplinReport> {
-    let source = joplin::default_profile().context("Joplin introuvable sur ce PC")?;
+    let source = joplin::default_profile()
+        .with_context(|| tr!("Joplin introuvable sur ce PC", "Joplin not found on this computer"))?;
     Ok(Joplin::open(&source)?.import(&state.get()?.vault, &profile, Some(&folders))?)
 }
 
@@ -297,7 +315,7 @@ pub fn set_server(app: AppHandle, server: Option<Server>) -> Answer<()> {
     if let Some(server) = &server {
         net::address(&server.url)?;
         if server.token.trim().is_empty() {
-            return Err(anyhow!("le jeton manque").into());
+            return Err(anyhow!(tr!("le jeton manque", "the token is missing")).into());
         }
     }
     state::configure(&app, |config| config.server.clone_from(&server))?;
@@ -337,6 +355,12 @@ pub async fn dress_window(window: WebviewWindow, color: (u8, u8, u8), scheme: Op
     window.set_background_color(Some(color.into()))?;
     window.set_theme(scheme)?;
     Ok(())
+}
+
+/// La langue de l'interface, pour les messages du cœur. Sans `async` : faite avant que la page n'appelle autre chose.
+#[tauri::command]
+pub fn speak(language: &str) {
+    notes_core::lang::speak_english(language == "en");
 }
 
 /// La page est peinte : la fenêtre, créée cachée, peut paraître.

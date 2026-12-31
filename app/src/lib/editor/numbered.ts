@@ -5,6 +5,7 @@ import type { Node, NodeRange } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 
 import { withoutTokens } from "../tokens";
+import { t } from "../lang";
 
 const BOX = /^\s*\d+[.)]\s+\[([ xX])\](?=\s|$)/;
 
@@ -12,7 +13,7 @@ const BOX = /^\s*\d+[.)]\s+\[([ xX])\](?=\s|$)/;
 export const isTodo = (node: Node | null | undefined): boolean =>
   node?.type.name === "taskItem" || (node?.type.name === "listItem" && node.attrs.checked !== null);
 
-export const checkboxLabel = ({ firstChild }: Node) => `Terminé : ${withoutTokens(firstChild?.textContent ?? "", ["tag"])}`;
+export const checkboxLabel = ({ firstChild }: Node) => t(`Terminé : ${withoutTokens(firstChild?.textContent ?? "", ["tag"])}`, `Done: ${withoutTokens(firstChild?.textContent ?? "", ["tag"])}`);
 
 /** Les listes « a. b. c. » n'ont pas de cases : le Markdown ne les y lit pas. */
 const numbered = (node: Node | null | undefined) =>

@@ -1,3 +1,5 @@
+import { t } from "./lang.ts";
+
 /**
  * Toutes les couleurs de l'application. Ajouter un thème : ajouter une entrée à `THEMES`, rien d'autre. Le CSS en est tiré
  * (`vite.config.ts`), les réglages la proposent, et `tests/themes.test.ts` vérifie ses contrastes.
@@ -63,7 +65,7 @@ interface Theme {
 export const THEMES = [
   {
     id: "notes-light",
-    label: "Notes clair",
+    label: t("Notes clair", "Notes light"),
     scheme: "light",
     palette: {
       side: "oklch(0.95 0.014 var(--hue))",
@@ -105,7 +107,7 @@ export const THEMES = [
   {
     // Papier à lettres : crème, brun sépia, encre bleue.
     id: "papier",
-    label: "Papier",
+    label: t("Papier", "Paper"),
     scheme: "light",
     palette: {
       side: "#e9dfc9",
@@ -147,7 +149,7 @@ export const THEMES = [
   {
     // Matin couvert : gris bleuté, sans éclat.
     id: "brume",
-    label: "Brume",
+    label: t("Brume", "Mist"),
     scheme: "light",
     palette: {
       side: "#d6dce4",
@@ -188,7 +190,7 @@ export const THEMES = [
   },
   {
     id: "notes-dark",
-    label: "Notes sombre",
+    label: t("Notes sombre", "Notes dark"),
     scheme: "dark",
     palette: {
       side: "oklch(0.168 0.014 var(--hue))",
@@ -314,7 +316,7 @@ export const THEMES = [
   {
     // Sous-bois : vert-de-gris profond, texte sable, accent mousse.
     id: "foret",
-    label: "Forêt",
+    label: t("Forêt", "Forest"),
     scheme: "dark",
     palette: {
       side: "#202a2a",

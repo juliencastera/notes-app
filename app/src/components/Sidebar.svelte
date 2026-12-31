@@ -20,6 +20,7 @@
   import NotebookMark from "./NotebookMark.svelte";
   import ProfileMenu from "./ProfileMenu.svelte";
   import Splitter from "./Splitter.svelte";
+  import { t } from "../lib/lang";
 
   let adding = $state(false);
   let name = $state("");
@@ -45,12 +46,12 @@
 
   const sync = $derived.by(() => {
     const { running, at, error, local } = store.sync;
-    if (running) return { label: "Synchronisation…", detail: "" };
-    if (error) return { label: "Non synchronisé", detail: error };
-    if (local) return { label: "Sur ce PC", detail: "Aucun dépôt GitHub n'est relié à ce coffre" };
-    if (store.unsent) return { label: "À envoyer", detail: "Partira tout seul dans quelques secondes" };
-    if (!at) return { label: "Synchroniser", detail: "" };
-    return { label: "À jour", detail: `Synchronisé à ${shortDate(at.toISOString())}` };
+    if (running) return { label: t("Synchronisation…", "Syncing…"), detail: "" };
+    if (error) return { label: t("Non synchronisé", "Not synced"), detail: error };
+    if (local) return { label: t("Sur ce PC", "On this computer"), detail: t("Aucun dépôt GitHub n'est relié à ce coffre", "No GitHub repository is connected to this vault") };
+    if (store.unsent) return { label: t("À envoyer", "To send"), detail: t("Partira tout seul dans quelques secondes", "Will be sent by itself in a few seconds") };
+    if (!at) return { label: t("Synchroniser", "Sync"), detail: "" };
+    return { label: t("À jour", "Up to date"), detail: t(`Synchronisé à ${shortDate(at.toISOString())}`, `Synced ${shortDate(at.toISOString())}`) };
   });
 
   function rename(slug: string, input: HTMLInputElement) {
@@ -70,7 +71,7 @@
     // Changer de place dans la page fait perdre le focus.
     row?.querySelector("button")?.focus({ preventScroll: true });
     const peers = peersOf(store.notebooks, slug);
-    said = `${peers[to]?.title}, position ${to + 1} sur ${peers.length}`;
+    said = t(`${peers[to]?.title}, position ${to + 1} sur ${peers.length}`, `${peers[to]?.title}, position ${to + 1} of ${peers.length}`);
   }
 
   const move = (slug: string, step: number) =>
@@ -174,7 +175,7 @@
 
 {#snippet fold(section: "notebooks" | "tags", title: string)}
   <h2>
-    <button aria-expanded={open(section)} title={open(section) ? "Replier" : "Déplier"} onclick={() => ui.fold(section)}>
+    <button aria-expanded={open(section)} title={open(section) ? t("Replier", "Collapse") : t("Déplier", "Expand")} onclick={() => ui.fold(section)}>
       {title}<ChevronDown size={14} />
     </button>
   </h2>
@@ -185,7 +186,7 @@
   <ul class="go">
     <li>
       <button title={keymap.tip(command("palette").label, "palette")} aria-haspopup="dialog" onclick={command("palette").run}>
-        <Compass size={16} /><span>Aller à…</span><Hint id="palette" />
+        <Compass size={16} /><span>{t("Aller à…", "Go to…")}</span><Hint id="palette" />
       </button>
     </li>
   </ul>
@@ -194,17 +195,17 @@
       <li>
         <!-- Depuis Todos ou la corbeille, le raccourci ramène d'abord au carnet qu'on regardait. -->
         <button
-          title={store.view === "notes" || store.scope.kind === "all" ? keymap.tip("Voir toutes les notes", "view.notes") : undefined}
+          title={store.view === "notes" || store.scope.kind === "all" ? keymap.tip(t("Voir toutes les notes", "See all notes"), "view.notes") : undefined}
           aria-current={current({ kind: "all" }) || undefined}
           onclick={() => store.show({ kind: "all" })}
         >
-          <i class="tint" data-profile="blue"><NotebookText size={16} /></i><span>Toutes les notes</span>
+          <i class="tint" data-profile="blue"><NotebookText size={16} /></i><span>{t("Toutes les notes", "All notes")}</span>
           <small>{store.notes?.length ?? ""}</small>
         </button>
       </li>
       <li>
         <button
-          title={keymap.tip("Voir les todos", "view.todos")}
+          title={keymap.tip(t("Voir les todos", "See the todos"), "view.todos")}
           aria-current={store.view === "todos" || undefined}
           onclick={() => (store.view = "todos")}
         >
@@ -218,7 +219,7 @@
             aria-current={current({ kind: "conflicts" }) || undefined}
             onclick={() => store.show({ kind: "conflicts" })}
           >
-            <i class="tint" data-profile="orange"><GitCompareArrows size={16} /></i><span>Conflits</span>
+            <i class="tint" data-profile="orange"><GitCompareArrows size={16} /></i><span>{t("Conflits", "Conflicts")}</span>
             <small>{store.conflicts.length}</small>
           </button>
         </li>
@@ -226,11 +227,11 @@
     </ul>
 
     <div class="heading">
-      {@render fold("notebooks", "Carnets")}
+      {@render fold("notebooks", t("Carnets", "Notebooks"))}
       <button
         class="button icon"
-        title="Nouveau carnet"
-        aria-label="Nouveau carnet"
+        title={t("Nouveau carnet", "New notebook")}
+        aria-label={t("Nouveau carnet", "New notebook")}
         onclick={() => {
           ui.fold("notebooks", false);
           adding = true;
@@ -246,8 +247,8 @@
           <li>
             <input
               class="field"
-              aria-label="Nom du carnet"
-              placeholder="Nom du carnet"
+              aria-label={t("Nom du carnet", "Notebook name")}
+              placeholder={t("Nom du carnet", "Notebook name")}
               {@attach (input) => input.focus()}
               bind:value={name}
               onblur={add}
@@ -274,7 +275,7 @@
             {#if renaming === slug}
               <input
                 class="field"
-                aria-label="Nom du carnet"
+                aria-label={t("Nom du carnet", "Notebook name")}
                 value={title}
                 {@attach (input) => input.select()}
                 onblur={(event) => rename(slug, event.currentTarget)}
@@ -309,7 +310,7 @@
                   )}
               >
                 <NotebookMark {notebook} /><span>{title}</span>
-                {#if notebook.pinned}<Pin size={13} aria-label="épinglé" />{/if}
+                {#if notebook.pinned}<Pin size={13} aria-label={t("épinglé", "pinned")} />{/if}
               </button>
             {/if}
           </li>
@@ -319,7 +320,7 @@
               <li class="waiting"><div class="skeleton" style:width="{width}%"></div></li>
             {/each}
           {:else if !adding}
-            <li class="hint">Range tes notes par sujet avec le bouton +</li>
+            <li class="hint">{t("Range tes notes par sujet avec le bouton +", "Organize your notes by topic with the + button")}</li>
           {/if}
         {/each}
       </ul>
@@ -349,11 +350,11 @@
   <ul class="bin">
     <li {...drop("trash")}>
       <button
-        title={keymap.tip("Voir la corbeille", "view.trash")}
+        title={keymap.tip(t("Voir la corbeille", "See the trash"), "view.trash")}
         aria-current={store.view === "trash" || undefined}
         onclick={() => (store.view = "trash")}
       >
-        <Trash2 size={16} /><span>Corbeille</span>
+        <Trash2 size={16} /><span>{t("Corbeille", "Trash")}</span>
         <small>{store.bins.length || ""}</small>
       </button>
     </li>
@@ -362,7 +363,7 @@
   <footer>
     <button
       class={["button", "sync", { failed: store.sync.error }]}
-      title="{sync.detail && `${sync.detail}\n`}{keymap.tip("Synchroniser maintenant", "sync")}"
+      title="{sync.detail && `${sync.detail}\n`}{keymap.tip(t("Synchroniser maintenant", "Sync now"), "sync")}"
       onclick={() => store.syncNow()}
     >
       <span class={["spin", { on: store.sync.running }]}>
@@ -370,11 +371,11 @@
       </span>
       <span class="label">{sync.label}</span>
     </button>
-    <button class="button icon" title={keymap.tip("Thème clair ou sombre", "theme")} aria-label="Changer de thème" onclick={() => theme.toggle()}>
+    <button class="button icon" title={keymap.tip(t("Thème clair ou sombre", "Light or dark theme"), "theme")} aria-label={t("Changer de thème", "Switch theme")} onclick={() => theme.toggle()}>
       {#if theme.scheme === "dark"}<Moon size={16} />{:else}<Sun size={16} />{/if}
     </button>
   </footer>
-  <Splitter pane="side" label="Largeur des carnets" />
+  <Splitter pane="side" label={t("Largeur des carnets", "Width of the notebooks")} />
 </nav>
 {#if looked}
   <NotebookLook notebook={looked} row={rowOf(looked.slug)!} onclose={() => (looking = null)} />

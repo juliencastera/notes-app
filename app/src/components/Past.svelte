@@ -16,6 +16,7 @@
   import Hint from "./Hint.svelte";
   import Prose from "./Prose.svelte";
   import Words from "./Words.svelte";
+  import { t } from "../lib/lang";
 
   let { id }: { id: string } = $props();
 
@@ -30,7 +31,7 @@
   const now = $derived(store.session?.id === id ? store.session.draft : undefined);
   const chosen = $derived(versions?.[at]);
   const past = $derived(shown && shown.commit === chosen?.commit ? shown.note : null);
-  const when = $derived(chosen ? `${dayName(chosen.at).toLowerCase()} à ${timeOf(chosen.at)}` : "");
+  const when = $derived(chosen ? t(`${dayName(chosen.at).toLowerCase()} à ${timeOf(chosen.at)}`, `${dayName(chosen.at).replace(/^(Today|Yesterday)$/, (day) => day.toLowerCase())} at ${timeOf(chosen.at)}`) : "");
 
   const days = $derived.by(() => {
     const days: { name: string; items: { version: Version; index: number }[] }[] = [];
@@ -46,7 +47,7 @@
   const rows = $derived.by((): Row[] => {
     if (!past || !now) return [];
     const rows: Row[] = [];
-    if (past.meta.title !== now.meta.title) rows.push({ label: "Titre", then: past.meta.title, now: now.meta.title });
+    if (past.meta.title !== now.meta.title) rows.push({ label: t("Titre", "Title"), then: past.meta.title, now: now.meta.title });
     for (const piece of compare(past.body.trim(), now.body.trim())) {
       if ("same" in piece) rows.push({ same: piece.same.replace(/^\n+|\n+$/g, "").split("\n") });
       // Des lignes vides en plus ou en moins ne se voient pas.
@@ -67,7 +68,7 @@
       list?.focus();
     } catch (error) {
       close();
-      store.fail("Versions illisibles", error);
+      store.fail(t("Versions illisibles", "Couldn't read the versions"), error);
     }
   }
 
@@ -82,7 +83,7 @@
       known.set(commit, note);
       if (chosen?.commit === commit) shown = { commit, note };
     } catch (error) {
-      store.fail("Version illisible", error);
+      store.fail(t("Version illisible", "Couldn't read this version"), error);
     }
   }
 
@@ -112,7 +113,7 @@
   function openLink(href: string) {
     const target = noteIdOf(href);
     if (target) store.select(target);
-    else if (/^(https?:|mailto:)/i.test(href)) void openUrl(href).catch((error: unknown) => store.fail("Lien", error));
+    else if (/^(https?:|mailto:)/i.test(href)) void openUrl(href).catch((error: unknown) => store.fail(t("Lien", "Link"), error));
   }
 
   const words = (row: { then: string; now: string }): Piece[] => (row.then && row.now ? compareWords(inWords(row.then), inWords(row.now)) : []);
@@ -129,33 +130,33 @@
 
 <main>
   <header>
-    <button class="button icon" title={keymap.tip("Revenir à la note", "close")} aria-label="Revenir à la note" onclick={close}>
+    <button class="button icon" title={keymap.tip(t("Revenir à la note", "Back to the note"), "close")} aria-label={t("Revenir à la note", "Back to the note")} onclick={close}>
       <ArrowLeft size={16} />
     </button>
-    <h1>{row ? nameOf(row) : ""}<small>Versions précédentes</small></h1>
+    <h1>{row ? nameOf(row) : ""}<small>{t("Versions précédentes", "Previous versions")}</small></h1>
     {#if versions?.length}
-      <div class="modes" role="group" aria-label="Ce qu'on montre">
-        <button class="button" aria-pressed={!reading} onclick={() => (reading = false)}>Différences</button>
-        <button class="button" aria-pressed={reading} onclick={() => (reading = true)}>Texte</button>
+      <div class="modes" role="group" aria-label={t("Ce qu'on montre", "What to show")}>
+        <button class="button" aria-pressed={!reading} onclick={() => (reading = false)}>{t("Différences", "Changes")}</button>
+        <button class="button" aria-pressed={reading} onclick={() => (reading = true)}>{t("Texte", "Text")}</button>
       </div>
       <button class="button primary" disabled={!past || busy} onclick={rewind}>
-        <Undo2 size={15} />Revenir à cette version<Hint id="past.restore" />
+        <Undo2 size={15} />{t("Revenir à cette version", "Go back to this version")}<Hint id="past.restore" />
       </button>
     {/if}
   </header>
 
   {#if versions?.length === 0}
     <div class="nothing">
-      <p>Cette note n'a pas encore d'autre version.</p>
-      <p>Il s'en ajoute une à chaque synchronisation, quand le texte a changé.</p>
-      <button class="button" onclick={close}>Revenir à la note</button>
+      <p>{t("Cette note n'a pas encore d'autre version.", "This note has no other version yet.")}</p>
+      <p>{t("Il s'en ajoute une à chaque synchronisation, quand le texte a changé.", "One is added at each sync, when the text has changed.")}</p>
+      <button class="button" onclick={close}>{t("Revenir à la note", "Back to the note")}</button>
     </div>
   {:else}
     <div class="body">
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="scroll" role="region" aria-label="Version de {when}" tabindex="0">
+      <div class="scroll" role="region" aria-label={t(`Version de ${when}`, `Version from ${when}`)} tabindex="0">
         {#if !past || !now}
-          <div class="waiting" aria-busy="true" aria-label="Chargement de la version">
+          <div class="waiting" aria-busy="true" aria-label={t("Chargement de la version", "Loading the version")}>
             {#each [38, 94, 88, 61] as width (width)}<div class="skeleton" style:width="{width}%"></div>{/each}
           </div>
         {:else if reading}
@@ -166,12 +167,12 @@
         {:else}
           <div class="differences">
             <p class="lead" role="status">
-              {changed === 0 ? "Le texte est le même qu'aujourd'hui." : changed === 1 ? "Un passage a changé depuis." : `${changed} passages ont changé depuis.`}
+              {changed === 0 ? t("Le texte est le même qu'aujourd'hui.", "The text is the same as today.") : changed === 1 ? t("Un passage a changé depuis.", "One passage has changed since.") : t(`${changed} passages ont changé depuis.`, `${changed} passages have changed since.`)}
             </p>
             {#each rows as row, position (position)}
               {#if "same" in row}
                 {#if row.same.length > 5}
-                  <details><summary>{row.same.length} lignes identiques</summary><p class="same"><Words text={inWords(row.same.join("\n"))} /></p></details>
+                  <details><summary>{t(`${row.same.length} lignes identiques`, `${row.same.length} identical lines`)}</summary><p class="same"><Words text={inWords(row.same.join("\n"))} /></p></details>
                 {:else if row.same.some(Boolean)}
                   <p class="same"><Words text={inWords(row.same.join("\n"))} /></p>
                 {/if}
@@ -180,15 +181,15 @@
                   {#if row.then}
                     <section class="then">
                       <h3>
-                        {row.label ? `${row.label}, alors` : row.now ? "Alors" : "Retiré depuis"}
-                        <button class="button" onclick={() => store.copy(row.then, "Passage copié")}><Copy size={13} />Copier ce passage</button>
+                        {row.label ? t(`${row.label}, alors`, `${row.label}, then`) : row.now ? t("Alors", "Then") : t("Retiré depuis", "Removed since")}
+                        <button class="button" onclick={() => store.copy(row.then, t("Passage copié", "Passage copied"))}><Copy size={13} />{t("Copier ce passage", "Copy this passage")}</button>
                       </h3>
                       {@render text(row, "theirs")}
                     </section>
                   {/if}
                   {#if row.now}
                     <section>
-                      <h3>{row.label ? `${row.label}, maintenant` : row.then ? "Maintenant" : "Ajouté depuis"}</h3>
+                      <h3>{row.label ? t(`${row.label}, maintenant`, `${row.label}, now`) : row.then ? t("Maintenant", "Now") : t("Ajouté depuis", "Added since")}</h3>
                       {@render text(row, "ours")}
                     </section>
                   {/if}
@@ -223,7 +224,7 @@
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <div id="version-{index}" class="version" role="option" tabindex="-1" aria-selected={index === at} onclick={() => choose(index)}>
                 <time datetime={version.at}>{timeOf(version.at)}</time>
-                <span>{version.here ? "ce PC" : version.origin}</span>
+                <span>{version.here ? t("ce PC", "this computer") : version.origin}</span>
               </div>
             {/each}
           </div>

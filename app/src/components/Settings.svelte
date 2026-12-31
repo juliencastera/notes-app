@@ -13,6 +13,7 @@
   import Colors from "./Colors.svelte";
   import Themes from "./Themes.svelte";
   import TrashDays from "./TrashDays.svelte";
+  import { COLON, language, LANGUAGES, t } from "../lib/lang";
 
   let dialog = $state<HTMLDialogElement>();
   let name = $state("");
@@ -27,15 +28,15 @@
   const news = $derived.by(() => {
     switch (stage.at) {
       case "current":
-        return "Tu as la dernière version.";
+        return t("Tu as la dernière version.", "You have the latest version.");
       case "ready":
-        return `La version ${stage.version} est disponible. Tes notes et tes réglages restent en place.`;
+        return t(`La version ${stage.version} est disponible. Tes notes et tes réglages restent en place.`, `Version ${stage.version} is available. Your notes and settings stay as they are.`);
       case "downloading":
-        return `Téléchargement de la version ${stage.version}…`;
+        return t(`Téléchargement de la version ${stage.version}…`, `Downloading version ${stage.version}…`);
       case "installing":
-        return `Installation de la version ${stage.version}. Notes va redémarrer.`;
+        return t(`Installation de la version ${stage.version}. Notes va redémarrer.`, `Installing version ${stage.version}. Notes will restart.`);
       case "failed":
-        return `${stage.version ? `Version ${stage.version} non installée` : "Vérification impossible"} : ${stage.reason}.`;
+        return `${stage.version ? t(`Version ${stage.version} non installée`, `Version ${stage.version} wasn't installed`) : t("Vérification impossible", "Couldn't check")}${COLON}${stage.reason}.`;
       default:
         return "";
     }
@@ -52,7 +53,7 @@
       copied = true;
       copyRefusal = "";
     } catch (error) {
-      copyRefusal = `Copie impossible : ${String(error)}`;
+      copyRefusal = t(`Copie impossible : ${String(error)}`, `Couldn't copy: ${String(error)}`);
     }
   }
 
@@ -66,24 +67,24 @@
   const holds = (slug: string) => {
     const live = counts.get(slug) ?? 0;
     const binned = store.trash.notes.filter(({ profile }) => profile === slug).length;
-    if (!live && binned) return `${tally(0, binned)} à la corbeille`;
-    return tally(0, live) || (slug === DEFAULT_PROFILE ? "Aucune note" : "");
+    if (!live && binned) return t(`${tally(0, binned)} à la corbeille`, `${tally(0, binned)} in the trash`);
+    return tally(0, live) || (slug === DEFAULT_PROFILE ? t("Aucune note", "No notes") : "");
   };
 
   const keys = $derived.by(() => {
     const changed = [...keymap.keys.values()].filter(({ origin }) => origin !== "default").length;
-    const count = changed ? `${changed} ${changed > 1 ? "raccourcis changés" : "raccourci changé"}. ` : "";
-    return count + (keymap.mode === "local" ? "Ce PC garde les siens, sans les synchroniser." : "Synchronisés avec tes autres PC.");
+    const count = changed ? `${changed} ${changed > 1 ? t("raccourcis changés", "shortcuts changed") : t("raccourci changé", "shortcut changed")}. ` : "";
+    return count + (keymap.mode === "local" ? t("Ce PC garde les siens, sans les synchroniser.", "This computer keeps its own, without syncing them.") : t("Synchronisés avec tes autres PC.", "Synced with your other computers."));
   });
 
   const link = $derived(
     server.link.state === "connected"
-      ? "Relié. Les changements faits sur un autre PC arrivent tout de suite."
+      ? t("Relié. Les changements faits sur un autre PC arrivent tout de suite.", "Connected. Changes made on another computer arrive right away.")
       : server.link.state === "connecting"
-        ? "Connexion…"
+        ? t("Connexion…", "Connecting…")
         : server.link.state === "failed"
-          ? `Pas de liaison (${server.link.reason}). Nouvel essai automatique, la synchro continue sans lui.`
-          : "Facultatif. Avec lui, les changements faits sur un autre PC arrivent tout de suite.",
+          ? t(`Pas de liaison (${server.link.reason}). Nouvel essai automatique, la synchro continue sans lui.`, `Not connected (${server.link.reason}). It will try again by itself, and syncing goes on without it.`)
+          : t("Facultatif. Avec lui, les changements faits sur un autre PC arrivent tout de suite.", "Optional. With it, changes made on another computer arrive right away."),
   );
 
   $effect(() => {
@@ -109,14 +110,29 @@
     else void store.editProfile(slug, { title }).then(() => (input.value = current()));
   }
 
+  let unspoken = $state("");
+
+  /** La page se recharge dans la nouvelle langue, une fois tout enregistré. */
+  async function speak(select: HTMLSelectElement) {
+    const chosen = select.value;
+    if (await store.flushAll()) {
+      localStorage.setItem("language", chosen);
+      sessionStorage.setItem("settings", "open");
+      location.reload();
+    } else {
+      select.value = language;
+      unspoken = t("Une note n'est pas enregistrée : la langue n'a pas changé.", "A note isn't saved: the language wasn't changed.");
+    }
+  }
+
   const DAYS = [
-    [1, "L", "Lundi"],
-    [2, "M", "Mardi"],
-    [3, "M", "Mercredi"],
-    [4, "J", "Jeudi"],
-    [5, "V", "Vendredi"],
-    [6, "S", "Samedi"],
-    [0, "D", "Dimanche"],
+    [1, t("L", "M"), t("Lundi", "Monday")],
+    [2, t("M", "T"), t("Mardi", "Tuesday")],
+    [3, t("M", "W"), t("Mercredi", "Wednesday")],
+    [4, t("J", "T"), t("Jeudi", "Thursday")],
+    [5, t("V", "F"), t("Vendredi", "Friday")],
+    [6, "S", t("Samedi", "Saturday")],
+    [0, t("D", "S"), t("Dimanche", "Sunday")],
   ] as const;
 
   /** La règle affichée : ses profils existent encore, ou à défaut le premier qui n'est pas celui de base. */
@@ -166,33 +182,40 @@
 >
   {#if ui.settings !== "closed"}
     <div class="box">
-      <h1 id="settings-title" tabindex="-1">Réglages</h1>
+      <h1 id="settings-title" tabindex="-1">{t("Réglages", "Settings")}</h1>
 
       <section aria-labelledby="settings-look">
-        <h2 id="settings-look">Apparence</h2>
-        <p>Réglage propre à ce PC.</p>
+        <h2 id="settings-look">{t("Apparence", "Appearance")}</h2>
+        <p>{t("Réglage propre à ce PC.", "For this computer only.")}</p>
+        <div class="line language">
+          <label for="language">{t("Langue", "Language")}</label>
+          <select id="language" class="field" value={language} disabled={updates.busy} onchange={(event) => speak(event.currentTarget)}>
+            {#each LANGUAGES as [id, name] (id)}<option value={id} lang={id}>{name}</option>{/each}
+          </select>
+        </div>
+        {#if unspoken}<p class="error" role="alert">{unspoken}</p>{/if}
         <Themes />
       </section>
 
       <section aria-labelledby="settings-keys">
-        <h2 id="settings-keys">Raccourcis</h2>
+        <h2 id="settings-keys">{t("Raccourcis", "Shortcuts")}</h2>
         <p>{keys}</p>
         <div class="line keys">
-          <button class="button strong" onclick={() => (ui.shortcuts = true)}>Personnaliser les raccourcis</button>
-          <button class="button" onclick={() => (ui.guide = true)}>Voir le guide</button>
+          <button class="button strong" onclick={() => (ui.shortcuts = true)}>{t("Personnaliser les raccourcis", "Customize shortcuts")}</button>
+          <button class="button" onclick={() => (ui.guide = true)}>{t("Voir le guide", "See the guide")}</button>
         </div>
       </section>
 
       <section aria-labelledby="settings-profiles">
-        <h2 id="settings-profiles">Profils</h2>
-        <p>Chaque profil montre ses notes, ses todos et ses carnets à part. Ils partagent le même dépôt GitHub.</p>
+        <h2 id="settings-profiles">{t("Profils", "Profiles")}</h2>
+        <p>{t("Chaque profil montre ses notes, ses todos et ses carnets à part. Ils partagent le même dépôt GitHub.", "Each profile has its own notes, todos and notebooks on screen. They all share the same GitHub repository.")}</p>
         <ul>
           {#each store.profiles as { slug, title, color } (slug)}
             {const held = $derived(holds(slug))}
             <li>
               <input
                 class="field"
-                aria-label="Nom du profil"
+                aria-label={t("Nom du profil", "Profile name")}
                 value={title}
                 onchange={(event) => rename(slug, event.currentTarget)}
               />
@@ -200,54 +223,54 @@
               {#if held}
                 <small>{held}</small>
               {:else}
-                <button class="button" aria-label="Supprimer le profil {title}" onclick={() => store.removeProfile(slug)}>
-                  Supprimer
+                <button class="button" aria-label={t(`Supprimer le profil ${title}`, `Delete the profile ${title}`)} onclick={() => store.removeProfile(slug)}>
+                  {t("Supprimer", "Delete")}
                 </button>
               {/if}
             </li>
           {/each}
         </ul>
         <form class="line" onsubmit={add}>
-          <input id="new-profile" class="field" aria-label="Nom du nouveau profil" placeholder="Nouveau profil, ex. Pro" bind:value={name} />
-          <button class="button strong" disabled={!name.trim()}>Ajouter</button>
+          <input id="new-profile" class="field" aria-label={t("Nom du nouveau profil", "Name of the new profile")} placeholder={t("Nouveau profil, ex. Pro", "New profile, e.g. Work")} bind:value={name} />
+          <button class="button strong" disabled={!name.trim()}>{t("Ajouter", "Add")}</button>
         </form>
       </section>
 
       {#if store.profiles.length > 1}
         <section aria-labelledby="settings-opening">
-          <h2 id="settings-opening">Profil à l'ouverture</h2>
-          <p>Réglage propre à ce PC. Tu peux toujours changer de profil à la main.</p>
+          <h2 id="settings-opening">{t("Profil à l'ouverture", "Profile at startup")}</h2>
+          <p>{t("Réglage propre à ce PC. Tu peux toujours changer de profil à la main.", "For this computer only. You can still switch profiles by hand.")}</p>
           <select
             class="field"
             aria-labelledby="settings-opening"
             value={opening.kind}
             onchange={(event) => setOpening({ kind: event.currentTarget.value as Opening["kind"] })}
           >
-            <option value="last">Le dernier utilisé</option>
-            <option value="always">Toujours le même</option>
-            <option value="hours">Selon l'heure</option>
+            <option value="last">{t("Le dernier utilisé", "The last one used")}</option>
+            <option value="always">{t("Toujours le même", "Always the same")}</option>
+            <option value="hours">{t("Selon l'heure", "Based on the time")}</option>
           </select>
           {#if opening.kind !== "last"}
             <div class="opening">
-              {@render choice("Profil", opening.profile, (profile) => setOpening({ profile }))}
+              {@render choice(t("Profil", "Profile"), opening.profile, (profile) => setOpening({ profile }))}
               {#if opening.kind === "hours"}
-                <span>de</span>
+                <span>{t("de", "from")}</span>
                 <input
                   class="field"
                   type="time"
-                  aria-label="Début"
+                  aria-label={t("Début", "Start")}
                   value={opening.from}
                   onchange={(event) => event.currentTarget.value && setOpening({ from: event.currentTarget.value })}
                 />
-                <span>à</span>
+                <span>{t("à", "to")}</span>
                 <input
                   class="field"
                   type="time"
-                  aria-label="Fin"
+                  aria-label={t("Fin", "End")}
                   value={opening.to}
                   onchange={(event) => event.currentTarget.value && setOpening({ to: event.currentTarget.value })}
                 />
-                <div class="days" role="group" aria-label="Jours">
+                <div class="days" role="group" aria-label={t("Jours", "Days")}>
                   {#each DAYS as [day, letter, name] (day)}
                     <label title={name}>
                       <input
@@ -265,8 +288,8 @@
                     </label>
                   {/each}
                 </div>
-                <span>Sinon</span>
-                {@render choice("Profil le reste du temps", opening.other, (other) => setOpening({ other }))}
+                <span>{t("Sinon", "Otherwise")}</span>
+                {@render choice(t("Profil le reste du temps", "Profile the rest of the time"), opening.other, (other) => setOpening({ other }))}
               {/if}
             </div>
           {/if}
@@ -274,13 +297,13 @@
       {/if}
 
       <section aria-labelledby="settings-trash">
-        <h2 id="settings-trash">Corbeille</h2>
-        <p>Chaque note ou carnet supprimé y reste le temps choisi. Le réglage vaut pour tous tes PC.</p>
+        <h2 id="settings-trash">{t("Corbeille", "Trash")}</h2>
+        <p>{t("Chaque note ou carnet supprimé y reste le temps choisi. Le réglage vaut pour tous tes PC.", "Each deleted note or notebook stays there for the time you choose. This applies to all your computers.")}</p>
         <TrashDays />
       </section>
 
       <section aria-labelledby="settings-server">
-        <h2 id="settings-server">Serveur</h2>
+        <h2 id="settings-server">{t("Serveur", "Server")}</h2>
         <p class={{ failed: server.link.state === "failed", linked: server.link.state === "connected" }} role="status">{link}</p>
         <form
           class="server"
@@ -289,33 +312,31 @@
             void connect({ url: url.trim(), token: token.trim() });
           }}
         >
-          <label for="server-url">Adresse</label>
-          <input id="server-url" class="field" placeholder="https://notes.exemple.fr" autocomplete="off" spellcheck="false" bind:value={url} />
-          <label for="server-token">Jeton</label>
+          <label for="server-url">{t("Adresse", "Address")}</label>
+          <input id="server-url" class="field" placeholder={t("https://notes.exemple.fr", "https://notes.example.com")} autocomplete="off" spellcheck="false" bind:value={url} />
+          <label for="server-token">{t("Jeton", "Token")}</label>
           <input id="server-token" class="field" type="password" autocomplete="off" bind:value={token} />
           {#if refusal}<p class="failed" role="alert">{refusal}</p>{/if}
           <div class="line">
-            <button class="button strong" disabled={busy || !url.trim() || !token.trim()}>Relier</button>
+            <button class="button strong" disabled={busy || !url.trim() || !token.trim()}>{t("Relier", "Connect")}</button>
             {#if server.saved}
-              <button type="button" class="button" disabled={busy} onclick={() => connect(null)}>Oublier ce serveur</button>
+              <button type="button" class="button" disabled={busy} onclick={() => connect(null)}>{t("Oublier ce serveur", "Forget this server")}</button>
             {/if}
           </div>
         </form>
       </section>
 
       <section aria-labelledby="settings-pairing">
-        <h2 id="settings-pairing">Relier un autre PC</h2>
+        <h2 id="settings-pairing">{t("Relier un autre PC", "Set up another computer")}</h2>
         {#if remote === null}
-          <p>Ce coffre n'a pas de dépôt GitHub : un autre PC n'aurait rien à récupérer.</p>
+          <p>{t("Ce coffre n'a pas de dépôt GitHub : un autre PC n'aurait rien à récupérer.", "This vault has no GitHub repository: another computer would have nothing to fetch.")}</p>
         {:else}
           <p>
-            Copie ce code, puis colle-le au premier lancement de Notes sur l'autre PC. Il contient l'adresse de ton dépôt{server.saved
-              ? " et le jeton du serveur : garde-le pour toi"
-              : ""}. L'autre PC devra aussi être connecté à GitHub.
+            {t(`Copie ce code, puis colle-le au premier lancement de Notes sur l'autre PC. Il contient l'adresse de ton dépôt${server.saved ? " et le jeton du serveur : garde-le pour toi" : ""}. L'autre PC devra aussi être connecté à GitHub.`, `Copy this code, then paste it the first time you open Notes on the other computer. It contains the address of your repository${server.saved ? " and the server token: keep it to yourself" : ""}. The other computer must also be connected to GitHub.`)}
           </p>
           <div class="line keys">
-            <button class="button strong" disabled={!remote} onclick={copyPairing}>Copier le code</button>
-            <span class="linked copied" role="status">{copied ? "Copié" : ""}</span>
+            <button class="button strong" disabled={!remote} onclick={copyPairing}>{t("Copier le code", "Copy the code")}</button>
+            <span class="linked copied" role="status">{copied ? t("Copié", "Copied") : ""}</span>
           </div>
         {/if}
         {#if copyRefusal}<p class="failed" role="alert">{copyRefusal}</p>{/if}
@@ -327,21 +348,21 @@
         <div class="line keys">
           {#if "version" in stage && stage.version}
             <button class="button strong" disabled={updates.busy} onclick={() => updates.install()}>
-              {stage.at === "downloading" ? `${stage.percent} %` : stage.at === "failed" ? "Réessayer" : "Installer et redémarrer"}
+              {stage.at === "downloading" ? t(`${stage.percent} %`, `${stage.percent}%`) : stage.at === "failed" ? t("Réessayer", "Try again") : t("Installer et redémarrer", "Install and restart")}
             </button>
             {#if stage.at === "failed"}
-              <button class="button" onclick={() => updates.fetchByHand()}>Télécharger l'installeur</button>
+              <button class="button" onclick={() => updates.fetchByHand()}>{t("Télécharger l'installeur", "Download the installer")}</button>
             {/if}
           {:else}
             <button class="button strong" disabled={updates.busy} onclick={() => updates.check(false)}>
-              {stage.at === "checking" ? "Recherche…" : "Chercher une mise à jour"}
+              {stage.at === "checking" ? t("Recherche…", "Checking…") : t("Chercher une mise à jour", "Check for updates")}
             </button>
           {/if}
         </div>
       </section>
 
       <div class="actions">
-        <button class="button primary" onclick={() => dialog?.close()}>Terminé</button>
+        <button class="button primary" onclick={() => dialog?.close()}>{t("Terminé", "Done")}</button>
       </div>
     </div>
   {/if}
@@ -354,6 +375,10 @@
     align-items: center;
     gap: 0.4rem;
     margin-top: 0.5rem;
+  }
+
+  .language {
+    align-items: center;
   }
 
   .days {

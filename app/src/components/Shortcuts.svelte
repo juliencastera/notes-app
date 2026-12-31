@@ -23,6 +23,7 @@
   import { fold } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
   import Keys from "./Keys.svelte";
+  import { COLON, t } from "../lib/lang";
 
   const every: readonly Shortcut[] = SHORTCUTS;
   const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 140;
@@ -45,10 +46,10 @@
     const found = every.filter((shortcut) => {
       const { wanted } = keymap.keys.get(shortcut.id)!;
       if (byKeys) return !sought || wanted === sought || shortcut.more?.includes(sought);
-      const text = fold([shortcut.label, shortcut.category, wanted ? written(wanted) : "sans raccourci"].join(" "));
+      const text = fold([shortcut.label, CATEGORIES[shortcut.category], wanted ? written(wanted) : t("sans raccourci", "no shortcut")].join(" "));
       return words.every((word) => text.includes(word));
     });
-    return CATEGORIES.map((name) => ({ name, shortcuts: found.filter(({ category }) => category === name) })).filter(
+    return Object.entries(CATEGORIES).map(([id, name]) => ({ name, shortcuts: found.filter(({ category }) => category === id) })).filter(
       ({ shortcuts }) => shortcuts.length,
     );
   });
@@ -102,8 +103,8 @@
 
   function tell(id: string, conflicts: readonly Shortcut[] = []) {
     const { key } = keymap.keys.get(id)!;
-    const lost = conflicts.map(({ label }) => ` « ${label} » n'a plus de raccourci.`).join("");
-    news = `${shortcutOf(id).label} : ${key ? written(key) : "sans raccourci"}.${lost}`;
+    const lost = conflicts.map(({ label }) => t(` « ${label} » n'a plus de raccourci.`, ` “${label}” no longer has a shortcut.`)).join("");
+    news = `${shortcutOf(id).label}${COLON}${key ? written(key) : t("sans raccourci", "no shortcut")}.${lost}`;
   }
 
   function commit() {
@@ -152,9 +153,9 @@
     if (combo === "Escape") return leave();
     if (combo === "Enter" && pending) return commit();
     if (event.metaKey && !/Mac/.test(navigator.userAgent))
-      attempt = { combo: null, verdict: { refusal: "La touche Windows appartient au système : choisis Ctrl ou Alt.", conflicts: [] } };
+      attempt = { combo: null, verdict: { refusal: t("La touche Windows appartient au système : choisis Ctrl ou Alt.", "The Windows key belongs to the system: use Ctrl or Alt."), conflicts: [] } };
     else if (event.getModifierState("AltGraph"))
-      attempt = { combo: null, verdict: { refusal: "AltGr sert à taper des caractères : choisis Ctrl ou Alt.", conflicts: [] } };
+      attempt = { combo: null, verdict: { refusal: t("AltGr sert à taper des caractères : choisis Ctrl ou Alt.", "AltGr is for typing characters: use Ctrl or Alt."), conflicts: [] } };
     else if (combo) propose(combo);
     else if (held.length) attempt = null;
   }
@@ -199,38 +200,38 @@
 
   const explained = $derived(
     keymap.mode === "synced"
-      ? "Un raccourci changé ici change sur tous tes PC. Ceux marqués Local valent seulement ici et passent devant."
-      : `Ce PC n'envoie et ne reçoit aucun raccourci.${shared ? ` ${plural(shared, "raccourci synchronisé est ignoré", "raccourcis synchronisés sont ignorés")}, sans être effacé${shared > 1 ? "s" : ""}.` : ""}`,
+      ? t("Un raccourci changé ici change sur tous tes PC. Ceux marqués Local valent seulement ici et passent devant.", "A shortcut changed here changes on all your computers. Those marked Local only apply here and take priority.")
+      : t(`Ce PC n'envoie et ne reçoit aucun raccourci.${shared ? ` ${plural(shared, "raccourci synchronisé est ignoré", "raccourcis synchronisés sont ignorés")}, sans être effacé${shared > 1 ? "s" : ""}.` : ""}`, `This computer neither sends nor receives shortcuts.${shared ? ` ${plural(shared, "synced shortcut is ignored", "synced shortcuts are ignored")}, but not erased.` : ""}`),
   );
 
   function askForget() {
     ui.question = {
-      title: "Oublier les raccourcis de ce PC ?",
-      text: `${plural(mine, "raccourci local s'efface", "raccourcis locaux s'effacent")}. Ce PC reprend ceux de tes autres PC.`,
-      action: "Oublier",
+      title: t("Oublier les raccourcis de ce PC ?", "Forget this computer's shortcuts?"),
+      text: t(`${plural(mine, "raccourci local s'efface", "raccourcis locaux s'effacent")}. Ce PC reprend ceux de tes autres PC.`, `${plural(mine, "local shortcut will be erased", "local shortcuts will be erased")}. This computer goes back to those of your other computers.`),
+      action: t("Oublier", "Forget"),
       run: () => {
         forgetLocal();
-        news = "Ce PC suit de nouveau tes autres PC.";
+        news = t("Ce PC suit de nouveau tes autres PC.", "This computer follows your other computers again.");
       },
     };
   }
 
   function askReset() {
     ui.question = {
-      title: "Remettre toutes les touches d'origine ?",
+      title: t("Remettre toutes les touches d'origine ?", "Restore all the original keys?"),
       text:
         keymap.mode === "synced"
-          ? "Tes changements s'effacent sur tous tes PC, ainsi que ceux propres à celui-ci."
-          : "Les raccourcis propres à ce PC s'effacent. Ceux de tes autres PC ne bougent pas.",
-      action: "Réinitialiser",
+          ? t("Tes changements s'effacent sur tous tes PC, ainsi que ceux propres à celui-ci.", "Your changes are erased on all your computers, along with those specific to this one.")
+          : t("Les raccourcis propres à ce PC s'effacent. Ceux de tes autres PC ne bougent pas.", "The shortcuts specific to this computer are erased. Those of your other computers don't change."),
+      action: t("Réinitialiser", "Reset"),
       run: () => {
         resetAll();
-        news = "Toutes les touches d'origine sont revenues.";
+        news = t("Toutes les touches d'origine sont revenues.", "All the original keys are back.");
       },
     };
   }
 
-  const ORIGINS: Record<Origin, string> = { default: "Défaut", synced: "Synchronisé", local: "Local" };
+  const ORIGINS: Record<Origin, string> = { default: t("Défaut", "Default"), synced: t("Synchronisé", "Synced"), local: "Local" };
 
   $effect(() => {
     if (!ui.shortcuts) return;
@@ -255,13 +256,13 @@
     <div class="box">
       <header>
         <div class="title">
-          <h1 id="shortcuts-title">Raccourcis</h1>
-          <div class="modes" role="group" aria-label="Portée des raccourcis">
+          <h1 id="shortcuts-title">{t("Raccourcis", "Shortcuts")}</h1>
+          <div class="modes" role="group" aria-label={t("Portée des raccourcis", "Scope of the shortcuts")}>
             <button class="button" aria-pressed={keymap.mode === "synced"} onclick={() => keymap.setMode("synced")}>
-              <Cloud size={14} />Synchronisés
+              <Cloud size={14} />{t("Synchronisés", "Synced")}
             </button>
             <button class="button" aria-pressed={keymap.mode === "local"} onclick={() => keymap.setMode("local")}>
-              <Monitor size={14} />Locaux
+              <Monitor size={14} />{t("Locaux", "Local")}
             </button>
           </div>
         </div>
@@ -271,22 +272,22 @@
             <button
               id="sought"
               class="field"
-              aria-label="Appuie sur les touches à chercher. Échap pour revenir à la recherche par nom."
+              aria-label={t("Appuie sur les touches à chercher. Échap pour revenir à la recherche par nom.", "Press the keys to look for. Esc to go back to searching by name.")}
               onkeydown={onsought}
               {...hearing}
             >
               <Keyboard size={15} />
               {#if held.length}<Keys combo={held.join("+")} held />
               {:else if sought}<Keys combo={sought} />
-              {:else}<span>Appuie sur les touches à chercher</span>{/if}
+              {:else}<span>{t("Appuie sur les touches à chercher", "Press the keys to look for")}</span>{/if}
             </button>
           {:else}
             <Search size={15} />
             <input
               bind:this={search}
               class="field"
-              aria-label="Rechercher un raccourci"
-              placeholder="Rechercher par nom ou par catégorie"
+              aria-label={t("Rechercher un raccourci", "Search for a shortcut")}
+              placeholder={t("Rechercher par nom ou par catégorie", "Search by name or category")}
               bind:value={query}
               onkeydown={(event) => {
                 if (event.key !== "Escape" || !query) return;
@@ -295,7 +296,7 @@
               }}
             />
           {/if}
-          <button class="button" aria-pressed={byKeys} onclick={() => searchBy(!byKeys)}><Keyboard size={15} />Par touches</button>
+          <button class="button" aria-pressed={byKeys} onclick={() => searchBy(!byKeys)}><Keyboard size={15} />{t("Par touches", "By keys")}</button>
         </div>
       </header>
 
@@ -315,14 +316,14 @@
                       <span>{label}</span>
                       {#if maskedBy}
                         <small class="warned caution">
-                          <TriangleAlert size={13} />Inactif : « {shortcutOf(maskedBy).label} » occupe {written(wanted!)}
+                          <TriangleAlert size={13} />{t(`Inactif : « ${shortcutOf(maskedBy).label} » occupe ${written(wanted!)}`, `Inactive: “${shortcutOf(maskedBy).label}” uses ${written(wanted!)}`)}
                         </small>
                       {:else if caution}
                         <small class={["warned", { caution: origin !== "default" }]}><TriangleAlert size={13} />{caution}</small>
                       {:else if context !== "global"}<small>{PLACES[context]}</small>{/if}
                     </div>
                     {#if fixed}
-                      <span class="fixed" title="Touche d'usage, qui ne se change pas"><Lock size={13} /><span class="sr-only">Fixe</span></span>
+                      <span class="fixed" title={t("Touche d'usage, qui ne se change pas", "Standard key, can't be changed")}><Lock size={13} /><span class="sr-only">{t("Fixe", "Fixed")}</span></span>
                       <span class="combos">{#each allKeys(shortcut, keymap.keys) as combo (combo)}<Keys {combo} />{/each}</span>
                     {:else}
                       <span class="origin" data-profile={origin === "local" ? "orange" : origin === "synced" ? "blue" : undefined}>
@@ -332,24 +333,24 @@
                         class={["keys", { masked: maskedBy }]}
                         data-shortcut={id}
                         aria-expanded={editing === id}
-                        aria-label="{label} : {wanted ? written(wanted) : 'sans raccourci'}. Changer"
-                        title="Changer"
+                        aria-label={t(`${label} : ${wanted ? written(wanted) : 'sans raccourci'}. Changer`, `${label}: ${wanted ? written(wanted) : 'no shortcut'}. Change`)}
+                        title={t("Changer", "Change")}
                         onclick={() => (editing === id ? stop() : edit(id))}
                       >
-                        {#if wanted}{#key wanted}<Keys combo={wanted} />{/key}{:else}<span>Ajouter</span>{/if}
+                        {#if wanted}{#key wanted}<Keys combo={wanted} />{/key}{:else}<span>{t("Ajouter", "Add")}</span>{/if}
                       </button>
                       <span class="tools">
                         {#if origin !== "default"}
                           {const target = $derived(inherited(id))}
                           <button
                             class="button icon"
-                            title="Revenir à {target ? written(target) : 'aucun raccourci'}"
-                            aria-label="Réinitialiser « {label} »"
+                            title={t(`Revenir à ${target ? written(target) : 'aucun raccourci'}`, `Go back to ${target ? written(target) : 'no shortcut'}`)}
+                            aria-label={t(`Réinitialiser « ${label} »`, `Reset “${label}”`)}
                             onclick={() => restore(id)}><RotateCcw size={14} /></button
                           >
                         {/if}
                         {#if wanted}
-                          <button class="button icon off" title="Désactiver" aria-label="Désactiver « {label} »" onclick={() => disable(id)}>
+                          <button class="button icon off" title={t("Désactiver", "Turn off")} aria-label={t(`Désactiver « ${label} »`, `Turn off “${label}”`)} onclick={() => disable(id)}>
                             <CircleOff size={14} />
                           </button>
                         {/if}
@@ -362,35 +363,33 @@
                       <button
                         id="stage"
                         class={["stage", { refused: attempt?.verdict.refusal }]}
-                        aria-label="Nouvelle combinaison pour « {label} ». Appuie sur les touches, Échap pour annuler."
+                        aria-label={t(`Nouvelle combinaison pour « ${label} ». Appuie sur les touches, Échap pour annuler.`, `New keys for “${label}”. Press them, or Esc to cancel.`)}
                         aria-describedby="verdict"
                         onkeydown={onstage}
                         {...hearing}
                       >
                         {#if held.length && !attempt}<Keys combo={held.join("+")} large held />
                         {:else if attempt?.combo}<Keys combo={attempt.combo} large />
-                        {:else}<span>Appuie sur la nouvelle combinaison</span>{/if}
+                        {:else}<span>{t("Appuie sur la nouvelle combinaison", "Press the new keys")}</span>{/if}
                       </button>
                       <p id="verdict" role="status" class={{ caution: attempt }}>
                         {#if attempt?.verdict.refusal}{attempt.verdict.refusal}
                         {:else if attempt?.verdict.conflicts.length}
-                          {written(attempt.combo!)} sert déjà à {attempt.verdict.conflicts.map(({ label }) => `« ${label} »`).join(" et à ")}. Si tu
-                          remplaces, {attempt.verdict.conflicts.length > 1 ? "ils n'auront" : "il n'aura"} plus de raccourci.
-                          {attempt.verdict.warning ?? ""}
+                          {t(`${written(attempt.combo!)} sert déjà à ${attempt.verdict.conflicts.map(({ label }) => `« ${label} »`).join(" et à ")}. Si tu remplaces, ${attempt.verdict.conflicts.length > 1 ? "ils n'auront" : "il n'aura"} plus de raccourci. ${attempt.verdict.warning ?? ""}`, `${written(attempt.combo!)} is already used for ${attempt.verdict.conflicts.map(({ label }) => `“${label}”`).join(" and ")}. If you replace it, ${attempt.verdict.conflicts.length > 1 ? "they" : "it"} will have no shortcut left. ${attempt.verdict.warning ?? ""}`)}
                         {:else if attempt?.verdict.warning}{attempt.verdict.warning}
-                        {:else}Échap annule.{/if}
+                        {:else}{t("Échap annule.", "Esc to cancel.")}{/if}
                       </p>
                       <div class="choices">
                         {#if keymap.mode === "synced" && !attempt?.back}
-                          <label><input type="checkbox" bind:checked={here} />Pour ce PC seulement</label>
+                          <label><input type="checkbox" bind:checked={here} />{t("Pour ce PC seulement", "On this computer only")}</label>
                         {/if}
-                        <button class="button" onclick={leave}>Annuler</button>
+                        <button class="button" onclick={leave}>{t("Annuler", "Cancel")}</button>
                         {#if attempt && !attempt.verdict.refusal}
                           <button class="button primary" onclick={commit}>
-                            {attempt.verdict.conflicts.length ? "Remplacer" : "Utiliser quand même"}
+                            {attempt.verdict.conflicts.length ? t("Remplacer", "Replace") : t("Utiliser quand même", "Use anyway")}
                           </button>
                         {:else if wanted}
-                          <button class="button" onclick={() => disable(id, here)}>Sans raccourci</button>
+                          <button class="button" onclick={() => disable(id, here)}>{t("Sans raccourci", "No shortcut")}</button>
                         {/if}
                       </div>
                     </div>
@@ -401,18 +400,18 @@
           </section>
         {:else}
           <p class="none">
-            {#if byKeys && sought}<Keys combo={sought} /> est libre : aucun raccourci ne s'en sert.
-            {:else}Aucun raccourci ne correspond à « {query} ».{/if}
+            {#if byKeys && sought}<Keys combo={sought} /> {t("est libre : aucun raccourci ne s'en sert.", "is free: no shortcut uses it.")}
+            {:else}{t(`Aucun raccourci ne correspond à « ${query} ».`, `No shortcut matches “${query}”.`)}{/if}
           </p>
         {/each}
       </div>
 
       <footer>
         <p role="status">{news}</p>
-        {#if keymap.mode === "synced" && mine}<button class="button" onclick={askForget}>Oublier ceux de ce PC</button>{/if}
-        <button class="button" disabled={!changed} onclick={askReset}>Tout réinitialiser</button>
+        {#if keymap.mode === "synced" && mine}<button class="button" onclick={askForget}>{t("Oublier ceux de ce PC", "Forget this computer's")}</button>{/if}
+        <button class="button" disabled={!changed} onclick={askReset}>{t("Tout réinitialiser", "Reset all")}</button>
         <button class="button" onclick={() => (ui.guide = true)}>Guide</button>
-        <button class="button primary" onclick={() => dialog?.close()}>Terminé</button>
+        <button class="button primary" onclick={() => dialog?.close()}>{t("Terminé", "Done")}</button>
       </footer>
     </div>
   {/if}

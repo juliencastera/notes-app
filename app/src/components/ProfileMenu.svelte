@@ -5,6 +5,7 @@
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
   import Hint from "./Hint.svelte";
+  import { t } from "../lib/lang";
 
   const current = $derived(store.profile);
   let menu = $state<HTMLElement>();
@@ -34,7 +35,7 @@
 <button
   bind:this={trigger}
   class="trigger"
-  title={keymap.tip("Changer de profil", "profile.next")}
+  title={keymap.tip(t("Changer de profil", "Switch profile"), "profile.next")}
   popovertarget="profile-menu"
   aria-haspopup="menu"
   aria-expanded={open}
@@ -54,7 +55,7 @@
   popover="auto"
   role="menu"
   tabindex="-1"
-  aria-label="Profils"
+  aria-label={t("Profils", "Profiles")}
   ontoggle={(event) => {
     open = event.newState === "open";
     // Ouvert au clavier : on entre dans le menu. À la souris, le focus reste où il est.
@@ -81,7 +82,7 @@
     onpointermove={(event) => event.currentTarget.focus()}
     onclick={() => run(() => (ui.settings = "new-profile"))}
   >
-    <Plus size={15} /><span>Nouveau profil</span><Hint id="profile.new" />
+    <Plus size={15} /><span>{t("Nouveau profil", "New profile")}</span><Hint id="profile.new" />
   </button>
   <button
     role="menuitem"
@@ -89,7 +90,7 @@
     onpointermove={(event) => event.currentTarget.focus()}
     onclick={() => run(() => (ui.settings = "open"))}
   >
-    <Settings2 size={15} /><span>Réglages</span><Hint id="settings" />
+    <Settings2 size={15} /><span>{t("Réglages", "Settings")}</span><Hint id="settings" />
   </button>
   <button
     role="menuitem"
@@ -97,7 +98,7 @@
     onpointermove={(event) => event.currentTarget.focus()}
     onclick={() => run(() => (ui.guide = true))}
   >
-    <Keyboard size={15} /><span>Guide des raccourcis</span><Hint id="shortcuts.guide" />
+    <Keyboard size={15} /><span>{t("Guide des raccourcis", "Keyboard shortcuts")}</span><Hint id="shortcuts.guide" />
   </button>
 </div>
 

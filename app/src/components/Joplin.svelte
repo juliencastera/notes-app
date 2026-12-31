@@ -3,6 +3,7 @@
   import { store } from "../lib/store.svelte";
   import type { JoplinReport } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
+  import { t } from "../lib/lang";
 
   let dialog = $state<HTMLDialogElement>();
   /** `undefined` : on regarde encore. `null` : Joplin n'est pas sur ce PC. */
@@ -53,7 +54,7 @@
 
 <dialog bind:this={dialog} aria-labelledby="joplin-title" onclose={() => (ui.joplin = false)}>
   <form onsubmit={run}>
-    <h1 id="joplin-title">Importer depuis Joplin</h1>
+    <h1 id="joplin-title">{t("Importer depuis Joplin", "Import from Joplin")}</h1>
     <div class="found" aria-live="polite">
       {#if error}
         <p class="error">{error}</p>
@@ -61,14 +62,14 @@
         <div class="skeleton" style:width="75%"></div>
         <div class="skeleton" style:width="55%"></div>
       {:else if survey === null}
-        <p>Joplin n'est pas installé sur ce PC.</p>
+        <p>{t("Joplin n'est pas installé sur ce PC.", "Joplin isn't installed on this computer.")}</p>
       {:else if survey.notes === 0}
-        <p>{survey.known ? "Toutes les notes de Joplin sont déjà ici." : "Joplin ne contient aucune note."}</p>
+        <p>{survey.known ? t("Toutes les notes de Joplin sont déjà ici.", "All your Joplin notes are already here.") : t("Joplin ne contient aucune note.", "Joplin has no notes.")}</p>
       {:else}
         <p>
-          Carnets à copier dans <strong>{store.profile.title}</strong>{survey.known
-            ? `. ${many(survey.known, "note déjà importée", "notes déjà importées")}, laissées telles quelles`
-            : ""} :
+          {t("Carnets à copier dans", "Notebooks to copy to")} <strong>{store.profile.title}</strong>{survey.known
+            ? t(`. ${many(survey.known, "note déjà importée", "notes déjà importées")}, laissées telles quelles`, `. ${many(survey.known, "note already imported", "notes already imported")}, left as they are`)
+            : ""}{t(" :", ":")}
         </p>
         <ul>
           {#each folders as { id, title, notes } (id)}
@@ -81,16 +82,16 @@
           {/each}
         </ul>
         <p>
-          Joplin n'est pas modifié.{store.sync.local ? "" : " Les notes partiront ensuite vers ton dépôt GitHub."}
+          {t(`Joplin n'est pas modifié.${store.sync.local ? "" : " Les notes partiront ensuite vers ton dépôt GitHub."}`, `Joplin isn't changed.${store.sync.local ? "" : " Your notes will then go to your GitHub repository."}`)}
         </p>
       {/if}
-      {#each survey?.problems ?? [] as problem (problem)}<p class="error">Non repris : {problem}</p>{/each}
+      {#each survey?.problems ?? [] as problem (problem)}<p class="error">{t(`Non repris : ${problem}`, `Not imported: ${problem}`)}</p>{/each}
     </div>
     <div class="actions">
-      <button type="button" class="button" onclick={() => dialog?.close()}>{survey?.notes ? "Annuler" : "Fermer"}</button>
+      <button type="button" class="button" onclick={() => dialog?.close()}>{survey?.notes ? t("Annuler", "Cancel") : t("Fermer", "Close")}</button>
       {#if survey?.notes}
         <button class="button primary" disabled={importing || !count}>
-          {importing ? "Import…" : count ? `Importer ${many(count, "note")}` : "Importer"}
+          {importing ? t("Import…", "Importing…") : count ? t(`Importer ${many(count, "note")}`, `Import ${many(count, "note")}`) : t("Importer", "Import")}
         </button>
       {/if}
     </div>

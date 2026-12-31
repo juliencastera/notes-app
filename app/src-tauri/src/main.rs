@@ -80,6 +80,7 @@ fn main() {
             commands::install_update,
             commands::dress_window,
             commands::show_window,
+            commands::speak,
         ])
         .run(tauri::generate_context!())
         .expect("démarrage de l'application");

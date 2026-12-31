@@ -16,6 +16,7 @@
   import NotebookMark from "./NotebookMark.svelte";
   import Prose from "./Prose.svelte";
   import Tag from "./Tag.svelte";
+  import { t } from "../lib/lang";
 
   let { row, move, close }: { row: NoteRow; move: (step: 1 | -1) => void; close: () => void } = $props();
 
@@ -30,13 +31,13 @@
   const since = $derived.by(() => {
     const date = shortDate(row.deleted!);
     // Aujourd'hui, c'est une heure.
-    return date.includes(":") ? date : `le ${date}`;
+    return date.includes(":") ? date : t(`le ${date}`, date);
   });
   const until = $derived.by(() => {
     const days = daysLeft(row.deleted!, store.trash.days);
     if (days === null) return "";
-    if (!days) return ", effacée à la prochaine synchro";
-    return `, effacée dans ${days} jour${days > 1 ? "s" : ""}`;
+    if (!days) return t(", effacée à la prochaine synchro", ", deleted at the next sync");
+    return t(`, effacée dans ${days} jour${days > 1 ? "s" : ""}`, `, deleted in ${days} day${days > 1 ? "s" : ""}`);
   });
 
   const { id, updated } = $derived(row);
@@ -67,8 +68,8 @@
     const target = noteIdOf(href);
     if (target && store.trash.notes.some((other) => other.id === target)) void store.peek(target);
     else if (target) store.select(target);
-    else if (/^(https?:|mailto:)/i.test(href)) void openUrl(href).catch((error: unknown) => store.fail("Lien", error));
-    else store.say("Ce lien ne mène ni à une note ni au web", "error");
+    else if (/^(https?:|mailto:)/i.test(href)) void openUrl(href).catch((error: unknown) => store.fail(t("Lien", "Link"), error));
+    else store.say(t("Ce lien ne mène ni à une note ni au web", "This link leads neither to a note nor to the web"), "error");
   }
 
   export function focus(): void {
@@ -76,25 +77,25 @@
   }
 </script>
 
-<section aria-label="Aperçu de {nameOf(row)}">
+<section aria-label={t(`Aperçu de ${nameOf(row)}`, `Preview of ${nameOf(row)}`)}>
   <header>
-    <button class="button icon back" title={keymap.tip("Revenir à la corbeille", "close")} aria-label="Revenir à la corbeille" onclick={close}>
+    <button class="button icon back" title={keymap.tip(t("Revenir à la corbeille", "Back to the trash"), "close")} aria-label={t("Revenir à la corbeille", "Back to the trash")} onclick={close}>
       <ArrowLeft size={16} />
     </button>
     <h2>{nameOf(row)}</h2>
-    <button class="button icon" title={keymap.tip("Note précédente", "trash.previous")} aria-label="Note précédente" disabled={at <= 0} onclick={() => move(-1)}>
+    <button class="button icon" title={keymap.tip(t("Note précédente", "Previous note"), "trash.previous")} aria-label={t("Note précédente", "Previous note")} disabled={at <= 0} onclick={() => move(-1)}>
       <ChevronUp size={16} />
     </button>
     <button
       class="button icon"
-      title={keymap.tip("Note suivante", "trash.next")}
-      aria-label="Note suivante"
+      title={keymap.tip(t("Note suivante", "Next note"), "trash.next")}
+      aria-label={t("Note suivante", "Next note")}
       disabled={at < 0 || at === order.length - 1}
       onclick={() => move(1)}
     >
       <ChevronDown size={16} />
     </button>
-    <button class="button icon shut" title={keymap.tip("Fermer l'aperçu", "close")} aria-label="Fermer l'aperçu" onclick={close}>
+    <button class="button icon shut" title={keymap.tip(t("Fermer l'aperçu", "Close the preview"), "close")} aria-label={t("Fermer l'aperçu", "Close the preview")} onclick={close}>
       <X size={16} />
     </button>
   </header>
@@ -106,30 +107,30 @@
   {/if}
   <div class="band">
     <p>
-      Dans la corbeille depuis {since}{until}. Lecture seule.
-      {#if gone}Son carnet « {gone.title} » reviendra avec elle.{/if}
+      {t(`Dans la corbeille depuis ${since}${until}. Lecture seule.`, `In the trash since ${since}${until}. Read-only.`)}
+      {#if gone}{t(`Son carnet « ${gone.title} » reviendra avec elle.`, `Its notebook “${gone.title}” will come back with it.`)}{/if}
     </p>
     <div>
       <button class="button" onclick={() => askErase([alone(row)])}>
-        <Trash2 size={15} />Supprimer définitivement<Hint id="trash.erase" />
+        <Trash2 size={15} />{t("Supprimer définitivement", "Delete permanently")}<Hint id="trash.erase" />
       </button>
-      <button class="button primary" onclick={() => restore(alone(row))}><Undo2 size={15} />Restaurer<Hint id="trash.restore" /></button>
+      <button class="button primary" onclick={() => restore(alone(row))}><Undo2 size={15} />{t("Restaurer", "Restore")}<Hint id="trash.restore" /></button>
     </div>
   </div>
   <!-- Le texte défile au clavier : c'est lui qui prend le focus. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class="scroll" role="region" aria-label="Texte de la note" tabindex="0" bind:this={scroller}>
+  <div class="scroll" role="region" aria-label={t("Texte de la note", "Note text")} tabindex="0" bind:this={scroller}>
     {#if problem}
-      <p class="problem">Cette note ne s'affiche pas : {problem}. Tu peux quand même la restaurer.</p>
+      <p class="problem">{t(`Cette note ne s'affiche pas : ${problem}. Tu peux quand même la restaurer.`, `This note can't be shown: ${problem}. You can still restore it.`)}</p>
     {:else if note?.meta.id === row.id}
       {#if note.body.trim()}
         {const body = $derived(note.body)}
         <Prose {@attach (host: HTMLElement) => showNote(host, body, resolveImage, openLink)} />
       {:else}
-        <p class="problem">Cette note est vide.</p>
+        <p class="problem">{t("Cette note est vide.", "This note is empty.")}</p>
       {/if}
     {:else}
-      <div class="waiting" aria-busy="true" aria-label="Chargement de la note">
+      <div class="waiting" aria-busy="true" aria-label={t("Chargement de la note", "Loading the note")}>
         {#each [38, 94, 88, 61] as width (width)}<div class="skeleton" style:width="{width}%"></div>{/each}
       </div>
     {/if}

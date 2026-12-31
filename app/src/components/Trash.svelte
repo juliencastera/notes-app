@@ -15,6 +15,7 @@
   import NotebookMark from "./NotebookMark.svelte";
   import TrashDays from "./TrashDays.svelte";
   import TrashPreview from "./TrashPreview.svelte";
+  import { t } from "../lib/lang";
 
   /** Carnets dont on regarde les notes. */
   const opened = new SvelteSet<string>();
@@ -29,7 +30,7 @@
 
   function left(at: string): string {
     const days = daysLeft(at, store.trash.days);
-    return days === null ? "" : days ? `encore ${days} j` : "à la prochaine synchro";
+    return days === null ? "" : days ? t(`encore ${days} j`, `${days} day${days > 1 ? "s" : ""} left`) : t("à la prochaine synchro", "at the next sync");
   }
 
   // Les lignes qui prennent le focus, dans l'ordre où elles se lisent.
@@ -155,13 +156,13 @@
 </script>
 
 {#snippet actions(line: Binned)}
-  <button class="button" title="Restaurer" aria-label="Restaurer {titleOf(line)}" onclick={() => restore(line)}>
-    <Undo2 size={15} /><span>Restaurer</span>
+  <button class="button" title={t("Restaurer", "Restore")} aria-label={t(`Restaurer ${titleOf(line)}`, `Restore ${titleOf(line)}`)} onclick={() => restore(line)}>
+    <Undo2 size={15} /><span>{t("Restaurer", "Restore")}</span>
   </button>
   <button
     class="button icon"
-    title="Supprimer définitivement"
-    aria-label="Supprimer définitivement {titleOf(line)}"
+    title={t("Supprimer définitivement", "Delete permanently")}
+    aria-label={t(`Supprimer définitivement ${titleOf(line)}`, `Permanently delete ${titleOf(line)}`)}
     onclick={() => askErase([line])}
   >
     <Trash2 size={15} />
@@ -190,7 +191,7 @@
 {/snippet}
 
 {#snippet time(at: string)}
-  <time datetime={at} title="Dans la corbeille depuis : {shortDate(at)}">{left(at) || shortDate(at)}</time>
+  <time datetime={at} title={t(`Dans la corbeille depuis : ${shortDate(at)}`, `In the trash since: ${shortDate(at)}`)}>{left(at) || shortDate(at)}</time>
 {/snippet}
 
 <!-- Les touches de la corbeille valent où que soit le focus, liste ou aperçu. -->
@@ -199,23 +200,23 @@
   <header>
     <button
       class="button icon"
-      title={keymap.tip("Carnets", "sidebar")}
-      aria-label="Afficher ou masquer les carnets"
+      title={keymap.tip(t("Carnets", "Notebooks"), "sidebar")}
+      aria-label={t("Afficher ou masquer les carnets", "Show or hide the notebooks")}
       onclick={() => (ui.sidebar = !ui.sidebar)}
     >
       <PanelLeft size={16} />
     </button>
-    <h1>Corbeille</h1>
+    <h1>{t("Corbeille", "Trash")}</h1>
     <div class="tools">
       <TrashDays />
-      <button class="button" disabled={!store.bins.length} onclick={() => askErase(store.bins)}>Vider la corbeille</button>
+      <button class="button" disabled={!store.bins.length} onclick={() => askErase(store.bins)}>{t("Vider la corbeille", "Empty the trash")}</button>
     </div>
   </header>
 
   <div class={["body", { reading: previewed }]}>
     <div class="scroll" bind:this={list}>
       {#if store.notes === null}
-        <div class="column" aria-busy="true" aria-label="Chargement de la corbeille">
+        <div class="column" aria-busy="true" aria-label={t("Chargement de la corbeille", "Loading the trash")}>
           {#each [44, 61, 38] as width (width)}
             <div class="line"><div class="skeleton" style:width="{width}%"></div></div>
           {/each}
@@ -243,7 +244,7 @@
                   >
                     <b>{notebook.title}</b>
                     <small class="count">
-                      {#if !notes.length}Carnet vide{:else}{#if whole}<i>Carnet, </i>{/if}{tally(0, notes.length)}{#if !whole}<i> de ce carnet</i>{/if}{/if}
+                      {#if !notes.length}{t("Carnet vide", "Empty notebook")}{:else}{#if whole}<i>{t("Carnet,", "Notebook,")} </i>{/if}{tally(0, notes.length)}{#if !whole}<i> {t("de ce carnet", "from this notebook")}</i>{/if}{/if}
                     </small>
                     {#if notes.length}<ChevronRight size={14} />{/if}
                   </button>
@@ -251,7 +252,7 @@
                   {@render actions(line)}
                 </div>
                 {#if open && notes.length}
-                  <ul class="inside" aria-label="Notes de {notebook.title}">
+                  <ul class="inside" aria-label={t(`Notes de ${notebook.title}`, `Notes in ${notebook.title}`)}>
                     {#each notes as note (note.id)}<li>{@render noteLine(note, false)}</li>{/each}
                   </ul>
                 {/if}
@@ -260,7 +261,7 @@
               {/if}
             </li>
           {:else}
-            <li class="empty">La corbeille est vide. Les notes et les carnets supprimés attendront ici, prêts à être restaurés.</li>
+            <li class="empty">{t("La corbeille est vide. Les notes et les carnets supprimés attendront ici, prêts à être restaurés.", "The trash is empty. Deleted notes and notebooks will wait here, ready to be restored.")}</li>
           {/each}
         </ul>
       {/if}

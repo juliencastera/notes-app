@@ -1,5 +1,7 @@
 /** Jetons des todos (`due:`, `remind:`, `every:`, `p:`, `done:`), dans la même syntaxe que crates/core/src/todo.rs. */
 
+import { LOCALE, t } from "./lang";
+
 export interface TodoTokens {
   due: string | null;
   remind: string | null;
@@ -61,23 +63,23 @@ export function replaceTokens(text: string, tokens: TodoTokens): string {
 }
 
 export const REPEATS: readonly [every: string, label: string][] = [
-  ["day", "Chaque jour"],
-  ["week", "Chaque semaine"],
-  ["month", "Chaque mois"],
+  ["day", t("Chaque jour", "Every day")],
+  ["week", t("Chaque semaine", "Every week")],
+  ["month", t("Chaque mois", "Every month")],
 ];
 
 export function tokenLabel({ kind, value }: Pick<Token, "kind" | "value">): string {
   if (kind === "tag") return `#${value}`;
   if (kind === "priority") return `P${value}`;
   if (kind === "due") return formatDue(value);
-  if (kind === "done") return `fait ${formatDue(value)}`;
+  if (kind === "done") return t(`fait ${formatDue(value)}`, `done ${formatDue(value)}`);
   if (kind === "every") return REPEATS.find(([every]) => every === value)![1].toLowerCase();
   const relative = /^-(\d+)([mhdj])$/.exec(value);
-  if (!relative) return `rappel ${formatDue(value)}`;
+  if (!relative) return t(`rappel ${formatDue(value)}`, `reminder ${formatDue(value)}`);
   const count = Number(relative[1]);
-  if (count === 0) return "rappel à l'heure";
-  const unit = { m: "min", h: "h", d: "j", j: "j" }[relative[2]!];
-  return `rappel ${count} ${unit} avant`;
+  if (count === 0) return t("rappel à l'heure", "reminder on time");
+  const unit = { m: "min", h: "h", d: t("j", "d"), j: t("j", "d") }[relative[2]!];
+  return t(`rappel ${count} ${unit} avant`, `reminder ${count} ${unit} before`);
 }
 
 /** Les cases d'un texte rendu par `inWords`. */
@@ -97,14 +99,14 @@ export function inWords(text: string): string {
   );
 }
 
-const dayFormat = new Intl.DateTimeFormat("fr", { weekday: "short", day: "numeric", month: "short" });
-const dayYearFormat = new Intl.DateTimeFormat("fr", { day: "numeric", month: "short", year: "numeric" });
+const dayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short" });
+const dayYearFormat = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 
 export function formatDue(due: string, today = new Date()): string {
   const date = new Date(due.includes("T") ? due : `${due}T00:00`);
   const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((midnight(date) - midnight(today)) / 86_400_000);
-  const near: Record<number, string> = { [-1]: "hier", 0: "aujourd'hui", 1: "demain" };
+  const near: Record<number, string> = { [-1]: t("hier", "yesterday"), 0: t("aujourd'hui", "today"), 1: t("demain", "tomorrow") };
   const day = near[days] ?? (Math.abs(days) < 180 ? dayFormat : dayYearFormat).format(date);
   return due.includes("T") ? `${day} ${due.slice(11)}` : day;
 }

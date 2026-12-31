@@ -7,6 +7,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { RAW_BLOCK } from "./lossless";
 import { checkboxLabel, NumberedItem, NumberedList } from "./numbered";
 import { tableExtensions } from "./table";
+import { t } from "../lang";
 
 /** Rattache chaque bloc à sa source d'origine ; n'apparaît ni dans le HTML ni dans le Markdown. */
 const Origin = Extension.create({
@@ -33,9 +34,9 @@ const RawBlock = Node.create({
       dom.className = "raw-block";
       const area = document.createElement("textarea");
       area.spellcheck = false;
-      area.setAttribute("aria-label", "Bloc Markdown");
+      area.setAttribute("aria-label", t("Bloc Markdown", "Markdown block"));
       area.readOnly = !editor.isEditable;
-      if (editor.isEditable) area.title = "Ce bloc n'existe pas en texte riche : il se modifie en Markdown";
+      if (editor.isEditable) area.title = t("Ce bloc n'existe pas en texte riche : il se modifie en Markdown", "This block doesn't exist in rich text: edit it in Markdown");
       area.value = node.attrs.source;
       const fit = () => (area.rows = area.value.split("\n").length);
       fit();
@@ -88,7 +89,7 @@ export function richExtensions({ resolveImage = (src) => src }: RichOptions = {}
         return ["img", { ...HTMLAttributes, src: resolveImage(HTMLAttributes.src ?? ""), loading: "lazy" }];
       },
     }).configure({ inline: true }),
-    Placeholder.configure({ placeholder: "Écris ici. « [[ » pour citer une autre note." }),
+    Placeholder.configure({ placeholder: t("Écris ici. « [[ » pour citer une autre note.", "Write here. “[[” to link to another note.") }),
     RawBlock,
     Origin,
   ];

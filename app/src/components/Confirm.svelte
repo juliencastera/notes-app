@@ -1,5 +1,6 @@
 <script lang="ts">
   import { type Question, ui } from "../lib/ui.svelte";
+  import { t } from "../lib/lang";
 
   let { question }: { question: Question } = $props();
 </script>
@@ -21,7 +22,7 @@
   <p id="confirm-text">{question.text}</p>
   <form method="dialog">
     <!-- svelte-ignore a11y_autofocus -->
-    <button class="button" value="no" autofocus>Annuler</button>
+    <button class="button" value="no" autofocus>{t("Annuler", "Cancel")}</button>
     <button class="button danger" value="yes">{question.action}</button>
   </form>
 </dialog>

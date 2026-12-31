@@ -1,14 +1,16 @@
+import { t } from "./lang";
+
 /** Teintes proposées, définies dans `app.css`, dans l'ordre du cercle des couleurs. */
 export const COLORS = [
-  ["teal", "Canard"],
-  ["blue", "Bleu"],
+  ["teal", t("Canard", "Teal")],
+  ["blue", t("Bleu", "Blue")],
   ["violet", "Violet"],
-  ["pink", "Rose"],
-  ["red", "Rouge"],
+  ["pink", t("Rose", "Pink")],
+  ["red", t("Rouge", "Red")],
   ["orange", "Orange"],
-  ["yellow", "Jaune"],
-  ["lime", "Anis"],
-  ["green", "Vert"],
+  ["yellow", t("Jaune", "Yellow")],
+  ["lime", t("Anis", "Lime")],
+  ["green", t("Vert", "Green")],
 ] as const;
 
 export type Color = (typeof COLORS)[number][0];

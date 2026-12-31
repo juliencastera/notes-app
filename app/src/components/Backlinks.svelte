@@ -3,6 +3,7 @@
   import { nameOf, restOf } from "../lib/names";
   import { store } from "../lib/store.svelte";
   import type { NoteRow } from "../lib/types";
+  import { t } from "../lib/lang";
 
   let { id }: { id: string } = $props();
   let links = $state.raw<{ id: string; rows: NoteRow[] } | null>(null);
@@ -17,7 +18,7 @@
         if (current) links = { id: wanted, rows };
       },
       (error: unknown) => {
-        if (current) store.fail("Citations illisibles", error);
+        if (current) store.fail(t("Citations illisibles", "Couldn't read the backlinks"), error);
       },
     );
     return () => (current = false);
@@ -27,8 +28,8 @@
 </script>
 
 {#if rows?.length}
-  <aside aria-label="Notes qui citent celle-ci">
-    <h2>Citée dans {rows.length === 1 ? "une note" : `${rows.length} notes`}</h2>
+  <aside aria-label={t("Notes qui citent celle-ci", "Notes that link to this one")}>
+    <h2>{t(`Citée dans ${rows.length === 1 ? "une note" : `${rows.length} notes`}`, `Linked from ${rows.length === 1 ? "one note" : `${rows.length} notes`}`)}</h2>
     <ul>
       {#each rows as note (note.id)}
         <li>

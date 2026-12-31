@@ -4,6 +4,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
+use notes_core::tr;
 use reqwest::{StatusCode, Url};
 use serde::Serialize;
 use tauri::async_runtime::{JoinHandle, spawn};
@@ -40,7 +41,7 @@ pub fn listen(app: &AppHandle, server: Option<Server>) {
             let mut failures = 0;
             loop {
                 let reason = match follow(&app, &server, &mut failures).await {
-                    Ok(()) => "connexion coupée".to_owned(),
+                    Ok(()) => tr!("connexion coupée", "connection lost"),
                     Err(error) => format!("{error:#}"),
                 };
                 let _ = app.emit("server", Link::Failed { reason });
@@ -58,8 +59,8 @@ async fn follow(app: &AppHandle, server: &Server, failures: &mut usize) -> Resul
     let mut reply = client.get(url).bearer_auth(&server.token).send().await.map_err(plain)?;
     match reply.status() {
         StatusCode::OK => {}
-        StatusCode::UNAUTHORIZED => bail!("le serveur refuse ce jeton"),
-        status => bail!("le serveur répond {status}"),
+        StatusCode::UNAUTHORIZED => bail!(tr!("le serveur refuse ce jeton", "the server refuses this token")),
+        status => bail!(tr!("le serveur répond {status}", "the server answers {status}")),
     }
     let mut buffer = String::new();
     while let Some(chunk) = reply.chunk().await.map_err(plain)? {
@@ -83,14 +84,18 @@ async fn follow(app: &AppHandle, server: &Server, failures: &mut usize) -> Resul
             }
             buffer = rest.to_owned();
         }
-        ensure!(buffer.len() < 65_536, "réponse inattendue du serveur");
+        ensure!(
+            buffer.len() < 65_536,
+            tr!("réponse inattendue du serveur", "unexpected answer from the server")
+        );
     }
     Ok(())
 }
 
 /// Le jeton ne part en clair que sur le réseau de la maison.
 pub fn address(url: &str) -> Result<Url> {
-    let url = Url::parse(&format!("{}/", url.trim().trim_end_matches('/'))).context("adresse illisible")?;
+    let url = Url::parse(&format!("{}/", url.trim().trim_end_matches('/')))
+        .with_context(|| tr!("adresse illisible", "unreadable address"))?;
     let host = url.host_str().unwrap_or_default();
     let home = host == "localhost"
         || host.ends_with(".local")
@@ -100,7 +105,10 @@ pub fn address(url: &str) -> Result<Url> {
     match url.scheme() {
         "https" => Ok(url),
         "http" if home => Ok(url),
-        _ => bail!("l'adresse doit commencer par https://"),
+        _ => bail!(tr!(
+            "l'adresse doit commencer par https://",
+            "the address must start with https://"
+        )),
     }
 }
 
@@ -113,9 +121,9 @@ fn client() -> Result<reqwest::ClientBuilder> {
 /// Un message pour l'utilisateur plutôt que la chaîne d'erreurs de la bibliothèque.
 pub fn plain(error: reqwest::Error) -> anyhow::Error {
     let what = if error.is_connect() || error.is_timeout() {
-        "injoignable"
+        tr!("injoignable", "unreachable")
     } else {
-        "connexion interrompue"
+        tr!("connexion interrompue", "connection interrupted")
     };
     anyhow::anyhow!(what)
 }

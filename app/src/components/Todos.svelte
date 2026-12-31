@@ -1,18 +1,18 @@
 <script module lang="ts">
   const TABS = [
-    ["open", "À faire"],
-    ["done", "Terminés"],
+    ["open", t("À faire", "To do")],
+    ["done", t("Terminés", "Done")],
   ] as const;
   const DUES = [
-    ["-1", "En retard"],
-    ["0", "D'ici ce soir"],
-    ["7", "D'ici 7 jours"],
-    ["30", "D'ici 30 jours"],
+    ["-1", t("En retard", "Overdue")],
+    ["0", t("D'ici ce soir", "By tonight")],
+    ["7", t("D'ici 7 jours", "Within 7 days")],
+    ["30", t("D'ici 30 jours", "Within 30 days")],
   ] as const;
   const PRIORITIES = [
-    ["1", "Haute"],
-    ["2", "Moyenne"],
-    ["3", "Basse"],
+    ["1", t("Haute", "High")],
+    ["2", t("Moyenne", "Medium")],
+    ["3", t("Basse", "Low")],
   ] as const;
 </script>
 
@@ -35,6 +35,7 @@
   import type { TodoRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
   import Tag from "./Tag.svelte";
+  import { t } from "../lib/lang";
 
   let status = $state<"open" | "done">("open");
   let priority = $state("");
@@ -88,7 +89,7 @@
       },
       {
         on: priority,
-        label: `Priorité ${PRIORITIES.find(([value]) => value === priority)?.[1].toLowerCase()}`,
+        label: t(`Priorité ${PRIORITIES.find(([value]) => value === priority)?.[1].toLowerCase()}`, `${PRIORITIES.find(([value]) => value === priority)?.[1]} priority`),
         clear: () => (priority = ""),
       },
       {
@@ -185,27 +186,27 @@
         <input
           type="checkbox"
           checked={todo.done}
-          aria-label="Terminé : {todo.text}"
+          aria-label={t(`Terminé : ${todo.text}`, `Done: ${todo.text}`)}
           onchange={() => toggle(todo)}
         />
         <button
-          title="Ouvrir dans la note"
+          title={t("Ouvrir dans la note", "Open in the note")}
           onpointerenter={() => store.prefetch(todo.note_id)}
           onclick={() => store.select(todo.note_id, todo.line)}
         >
-          <span class="text">{todo.text || "Todo sans texte"}</span>
+          <span class="text">{todo.text || t("Todo sans texte", "Todo with no text")}</span>
           {#each todo.tags as name (name)}<Tag {name} />{/each}
           <span class="note">{noteName(todo)}</span>
         </button>
-        {#if todo.priority}<span class="priority" data-profile={PRIORITY_COLORS[todo.priority]} title="Priorité {todo.priority}">P{todo.priority}</span>{/if}
+        {#if todo.priority}<span class="priority" data-profile={PRIORITY_COLORS[todo.priority]} title={t(`Priorité ${todo.priority}`, `Priority ${todo.priority}`)}>P{todo.priority}</span>{/if}
         {#if todo.every}
-          <span class="bell tint" data-profile="violet" title="Se répète {tokenLabel({ kind: 'every', value: todo.every })}"><Repeat size={14} /></span>
+          <span class="bell tint" data-profile="violet" title={t(`Se répète ${tokenLabel({ kind: 'every', value: todo.every })}`, `Repeats ${tokenLabel({ kind: 'every', value: todo.every })}`)}><Repeat size={14} /></span>
         {/if}
         {#if todo.remind_at && !todo.done}
-          <span class="bell tint" data-profile="violet" title="Rappel : {formatDue(todo.remind_at)}"><Bell size={14} /></span>
+          <span class="bell tint" data-profile="violet" title={t(`Rappel : ${formatDue(todo.remind_at)}`, `Reminder: ${formatDue(todo.remind_at)}`)}><Bell size={14} /></span>
         {/if}
         {#if todo.done && todo.done_at}
-          <time datetime={todo.done_at} title="Terminé {formatDue(todo.done_at)}">{doneLabel(todo.done_at)}</time>
+          <time datetime={todo.done_at} title={t(`Terminé ${formatDue(todo.done_at)}`, `Done ${formatDue(todo.done_at)}`)}>{doneLabel(todo.done_at)}</time>
         {:else if todo.due}
           <time datetime={todo.due} class={{ late: group.name === LATE }}>{formatDue(todo.due)}</time>
         {/if}
@@ -218,14 +219,14 @@
   <header>
     <button
       class="button icon"
-      title={keymap.tip("Carnets", "sidebar")}
-      aria-label="Afficher ou masquer les carnets"
+      title={keymap.tip(t("Carnets", "Notebooks"), "sidebar")}
+      aria-label={t("Afficher ou masquer les carnets", "Show or hide the notebooks")}
       onclick={() => (ui.sidebar = !ui.sidebar)}
     >
       <PanelLeft size={16} />
     </button>
     <h1>Todos</h1>
-    <div class="tabs" role="tablist" aria-label="Todos à montrer">
+    <div class="tabs" role="tablist" aria-label={t("Todos à montrer", "Todos to show")}>
       {#each TABS as [value, label] (value)}
         <button
           type="button"
@@ -240,7 +241,7 @@
     </div>
     <div class="filters">
       {#each active as { label, clear } (label)}
-        <button class="button active" aria-label="Retirer le filtre {label}" title="Retirer ce filtre" onclick={clear}>
+        <button class="button active" aria-label={t(`Retirer le filtre ${label}`, `Remove the filter ${label}`)} title={t("Retirer ce filtre", "Remove this filter")} onclick={clear}>
           {label}<X size={13} />
         </button>
       {/each}
@@ -252,7 +253,7 @@
           aria-controls="todo-filters"
           onclick={() => (filtering = !filtering)}
         >
-          <ListFilter size={15} />Filtrer
+          <ListFilter size={15} />{t("Filtrer", "Filter")}
         </button>
         {#if filtering}
           <!-- Échap se traite ici : le panneau entier est la fenêtre. -->
@@ -261,7 +262,7 @@
             id="todo-filters"
             class="popup"
             role="group"
-            aria-label="Filtres"
+            aria-label={t("Filtres", "Filters")}
             onkeydown={(event) => {
               if (event.key !== "Escape") return;
               event.stopPropagation();
@@ -272,25 +273,25 @@
             {@attach (panel) => panel.querySelector("select")?.focus()}
           >
             {#if status === "open"}
-              <label for="filter-due">Échéance</label>
+              <label for="filter-due">{t("Échéance", "Due date")}</label>
               <select id="filter-due" class="field" bind:value={due}>
-                <option value="">toutes</option>
+                <option value="">{t("toutes", "all")}</option>
                 {#each DUES as [value, label] (value)}<option {value}>{label.toLowerCase()}</option>{/each}
               </select>
             {/if}
-            <label for="filter-priority">Priorité</label>
+            <label for="filter-priority">{t("Priorité", "Priority")}</label>
             <select id="filter-priority" class="field" bind:value={priority}>
-              <option value="">toutes</option>
+              <option value="">{t("toutes", "all")}</option>
               {#each PRIORITIES as [value, label] (value)}<option {value}>{label.toLowerCase()}</option>{/each}
             </select>
-            <label for="filter-notebook">Carnet</label>
+            <label for="filter-notebook">{t("Carnet", "Notebook")}</label>
             <select id="filter-notebook" class="field" bind:value={notebook}>
-              <option value="">tous</option>
+              <option value="">{t("tous", "all")}</option>
               {#each store.notebooks as { slug, title } (slug)}<option value={slug}>{title}</option>{/each}
             </select>
             <label for="filter-tag">Tag</label>
             <select id="filter-tag" class="field" bind:value={tag}>
-              <option value="">tous</option>
+              <option value="">{t("tous", "all")}</option>
               {#each tags as name (name)}<option value={name}>#{name}</option>{/each}
             </select>
           </div>
@@ -303,9 +304,9 @@
     <form class="add" onsubmit={add}>
       <Plus size={16} />
       <input
-        placeholder="Ajouter un todo"
-        aria-label="Ajouter un todo à la note « À trier »"
-        title="Entrée pour l'ajouter à la note « À trier »"
+        placeholder={t("Ajouter un todo", "Add a todo")}
+        aria-label={t("Ajouter un todo à la note « À trier »", "Add a todo to the inbox note")}
+        title={t("Entrée pour l'ajouter à la note « À trier »", "Enter to add it to the inbox note")}
         autocomplete="off"
         aria-describedby="spoken"
         bind:this={line}
@@ -320,18 +321,18 @@
           <button
             type="button"
             class="spoken"
-            aria-label="Échéance : {formatDue(spoken.due)}. Ne pas en faire une échéance"
-            title="Échéance comprise. Retour arrière ou un clic pour la laisser en texte"
+            aria-label={t(`Échéance : ${formatDue(spoken.due)}. Ne pas en faire une échéance`, `Due: ${formatDue(spoken.due)}. Don't make it a due date`)}
+            title={t("Échéance comprise. Retour arrière ou un clic pour la laisser en texte", "Due date understood. Backspace or a click to keep it as text")}
             onclick={refuse}
           >
             <Calendar size={13} />{formatDue(spoken.due)}<X size={13} />
           </button>
         {/if}
       </span>
-      {#if draft.trim()}<button class="button primary">Ajouter</button>{/if}
+      {#if draft.trim()}<button class="button primary">{t("Ajouter", "Add")}</button>{/if}
     </form>
     {#if store.todos === null}
-      <div class="column" aria-busy="true" aria-label="Chargement des todos">
+      <div class="column" aria-busy="true" aria-label={t("Chargement des todos", "Loading todos")}>
         {#each [44, 61, 38, 55, 49, 33] as width, index (index)}
           <div class="todo waiting">
             <div class="skeleton box"></div>
@@ -343,17 +344,17 @@
       <div class="column">
         {#if status === "done" && groups.length}
           {const total = $derived(groups.reduce((sum, { todos }) => sum + todos.length, 0))}
-          <p class="total">{total} {total > 1 ? "todos terminés" : "todo terminé"}</p>
+          <p class="total">{total} {total > 1 ? t("todos terminés", "todos done") : t("todo terminé", "todo done")}</p>
         {/if}
         {#each groups as group (group.name)}
           <section aria-label={group.name}>
             <div class="title">
               <h2 class={{ late: group.name === LATE }}>{group.name} <small>{group.todos.length}</small></h2>
               {#if group.name === LATE}
-                <div role="group" aria-label="Tout reporter">
-                  <span>Tout reporter à</span>
-                  <button class="button" onclick={() => postpone(0, "aujourd'hui")}>aujourd'hui</button>
-                  <button class="button" onclick={() => postpone(1, "demain")}>demain</button>
+                <div role="group" aria-label={t("Tout reporter", "Move all")}>
+                  <span>{t("Tout reporter à", "Move all to")}</span>
+                  <button class="button" onclick={() => postpone(0, t("aujourd'hui", "today"))}>{t("aujourd'hui", "today")}</button>
+                  <button class="button" onclick={() => postpone(1, t("demain", "tomorrow"))}>{t("demain", "tomorrow")}</button>
                 </div>
               {/if}
             </div>
@@ -362,13 +363,13 @@
         {:else}
           <div class="empty">
             {#if active.length}
-              <p>Aucun todo ne correspond à ces filtres.</p>
-              <button class="button" onclick={clear}>Effacer les filtres</button>
+              <p>{t("Aucun todo ne correspond à ces filtres.", "No todo matches these filters.")}</p>
+              <button class="button" onclick={clear}>{t("Effacer les filtres", "Clear the filters")}</button>
             {:else if status === "done"}
-              <p>Rien de terminé pour l'instant. Les todos cochés se rangeront ici, jour par jour.</p>
+              <p>{t("Rien de terminé pour l'instant. Les todos cochés se rangeront ici, jour par jour.", "Nothing done yet. Checked todos will line up here, day by day.")}</p>
             {:else}
-              <p>Rien à faire pour l'instant.</p>
-              <p>Écris un todo ci-dessus, ou coche « Todo » dans une note : la ligne apparaîtra ici.</p>
+              <p>{t("Rien à faire pour l'instant.", "Nothing to do for now.")}</p>
+              <p>{t("Écris un todo ci-dessus, ou coche « Todo » dans une note : la ligne apparaîtra ici.", "Write a todo above, or click “Todo” in a note: the line will show up here.")}</p>
             {/if}
           </div>
         {/each}
@@ -377,13 +378,13 @@
             <div class="bar">
               <h2 id="done-today">
                 <button aria-expanded={ui.doneToday} onclick={() => ui.toggleDoneToday()}>
-                  <ChevronRight size={14} />Terminés aujourd'hui <small>{finished.length}</small>
+                  <ChevronRight size={14} />{t("Terminés aujourd'hui", "Done today")} <small>{finished.length}</small>
                 </button>
               </h2>
-              <button class="button" onclick={() => (status = "done")}>Voir les précédents</button>
+              <button class="button" onclick={() => (status = "done")}>{t("Voir les précédents", "See earlier ones")}</button>
             </div>
             {#if ui.doneToday}
-              {@render rows({ name: "Terminés aujourd'hui", todos: finished })}
+              {@render rows({ name: t("Terminés aujourd'hui", "Done today"), todos: finished })}
             {/if}
           </section>
         {/if}

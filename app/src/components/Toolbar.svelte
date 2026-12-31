@@ -21,15 +21,16 @@
   import { ui } from "../lib/ui.svelte";
   import Reminder from "./Reminder.svelte";
   import TablePicker from "./TablePicker.svelte";
+  import { t } from "../lib/lang";
 
   let { disabled, pickImages }: { disabled: boolean; pickImages: (files: File[]) => void } = $props();
   let picker = $state<HTMLInputElement>();
 
   const styles: [Action, string][] = [
-    ["paragraph", "Texte"],
-    ["heading1", "Titre 1"],
-    ["heading2", "Titre 2"],
-    ["heading3", "Titre 3"],
+    ["paragraph", t("Texte", "Text")],
+    ["heading1", t("Titre 1", "Heading 1")],
+    ["heading2", t("Titre 2", "Heading 2")],
+    ["heading3", t("Titre 3", "Heading 3")],
   ];
   const style = $derived(styles.find(([action]) => ui.active.has(action))?.[0] ?? "paragraph");
 
@@ -55,11 +56,11 @@
   </button>
 {/snippet}
 
-<div class="toolbar" role="toolbar" aria-label="Mise en forme">
+<div class="toolbar" role="toolbar" aria-label={t("Mise en forme", "Formatting")}>
   <span class="style">
     <select
       disabled={disabled || ui.table !== null}
-      aria-label="Style du paragraphe"
+      aria-label={t("Style du paragraphe", "Paragraph style")}
       value={style}
       onchange={(event) => ui.editor?.run(event.currentTarget.value as Action)}
     >
@@ -68,19 +69,19 @@
     <ChevronDown size={14} />
   </span>
   <span class="gap"></span>
-  {@render tool("bold", "Gras", Bold)}
-  {@render tool("italic", "Italique", Italic)}
-  {@render tool("strike", "Barré", Strikethrough)}
+  {@render tool("bold", t("Gras", "Bold"), Bold)}
+  {@render tool("italic", t("Italique", "Italic"), Italic)}
+  {@render tool("strike", t("Barré", "Strikethrough"), Strikethrough)}
   {@render tool("code", "Code", Code)}
   <span class="gap"></span>
-  {@render tool("bullets", "Liste à puces", List)}
-  {@render tool("numbers", "Liste numérotée", ListOrdered)}
-  {@render tool("quote", "Citation", TextQuote)}
+  {@render tool("bullets", t("Liste à puces", "Bulleted list"), List)}
+  {@render tool("numbers", t("Liste numérotée", "Numbered list"), ListOrdered)}
+  {@render tool("quote", t("Citation", "Quote"), TextQuote)}
   <button
     class="button icon"
     {disabled}
-    title="Insérer une image"
-    aria-label="Insérer une image"
+    title={t("Insérer une image", "Insert an image")}
+    aria-label={t("Insérer une image", "Insert an image")}
     onmousedown={keepFocus}
     onclick={() => picker?.click()}
   >
@@ -90,8 +91,8 @@
     id="table-button"
     class="button icon"
     {disabled}
-    title={keymap.tip("Insérer un tableau", "table")}
-    aria-label="Insérer un tableau"
+    title={keymap.tip(t("Insérer un tableau", "Insert a table"), "table")}
+    aria-label={t("Insérer un tableau", "Insert a table")}
     aria-expanded={ui.tablePicker}
     onmousedown={keepFocus}
     onclick={() => (ui.tablePicker = !ui.tablePicker)}
@@ -124,17 +125,17 @@
     id="reminder-button"
     class="button"
     disabled={disabled || ui.table !== null}
-    title={keymap.tip("Échéance et rappel", "reminder")}
+    title={keymap.tip(t("Échéance et rappel", "Due date and reminder"), "reminder")}
     aria-expanded={ui.reminder}
     onmousedown={keepFocus}
     onclick={() => (ui.reminder = !ui.reminder)}
   >
-    <i class="tint" data-profile="violet"><BellPlus size={16} /></i><span class="label">Rappel</span>
+    <i class="tint" data-profile="violet"><BellPlus size={16} /></i><span class="label">{t("Rappel", "Reminder")}</span>
   </button>
   <button
     class="button"
     {disabled}
-    title="{keymap.tip("Citer une note", "link")}, ou [[ dans le texte"
+    title={t(`${keymap.tip("Citer une note", "link")}, ou [[ dans le texte`, `${keymap.tip("Link to a note", "link")}, or [[ in the text`)}
     onmousedown={keepFocus}
     onclick={() => (ui.palette = "link")}
   >

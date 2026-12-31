@@ -1,10 +1,11 @@
 <script lang="ts">
   import { theme } from "../lib/theme.svelte";
   import { THEMES } from "../lib/themes";
+  import { t } from "../lib/lang";
 
   const SIDES = [
-    ["light", "Clairs", "Quand l'ordinateur est en clair"],
-    ["dark", "Sombres", "Quand l'ordinateur est en sombre"],
+    ["light", t("Clairs", "Light"), t("Quand l'ordinateur est en clair", "When the computer is in light mode")],
+    ["dark", t("Sombres", "Dark"), t("Quand l'ordinateur est en sombre", "When the computer is in dark mode")],
   ] as const;
 
   const system = $derived(theme.choice === "system");
@@ -12,7 +13,7 @@
 
 <label class="follow">
   <input type="checkbox" checked={system} onchange={(event) => theme.follow(event.currentTarget.checked)} />
-  Système : suivre le réglage clair ou sombre de l'ordinateur
+  {t("Système : suivre le réglage clair ou sombre de l'ordinateur", "System: follow the computer's light or dark setting")}
 </label>
 
 <!-- Un seul choix parmi tous, ou un de chaque côté : les boutons radio se regroupent autrement. -->
@@ -20,7 +21,7 @@
   {#each SIDES as [scheme, title, when] (scheme)}
     <fieldset>
       <legend>
-        {system ? when : title}{#if system && theme.scheme === scheme}<small>&nbsp;· en ce moment</small>{/if}
+        {system ? when : title}{#if system && theme.scheme === scheme}<small>&nbsp;· {t("en ce moment", "right now")}</small>{/if}
       </legend>
       <div class="themes">
         {#each THEMES.filter((other) => other.scheme === scheme) as { id, label } (id)}

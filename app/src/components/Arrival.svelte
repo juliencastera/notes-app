@@ -2,13 +2,14 @@
   import { fade, fly } from "svelte/transition";
 
   import { store } from "../lib/store.svelte";
+  import { t } from "../lib/lang";
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 </script>
 
 <!-- Tous les profils, et celui où l'on vient d'arriver : on voit où mènerait le raccourci suivant. -->
 <div class="arrival" in:fly={{ y: still ? 0 : -10, duration: 160 }} out:fade={{ duration: still ? 0 : 180 }}>
-  <p class="sr-only" role="status">Profil {store.profile.title}</p>
+  <p class="sr-only" role="status">{t(`Profil ${store.profile.title}`, `Profile ${store.profile.title}`)}</p>
   <ol aria-hidden="true">
     {#each store.profiles as { slug, title, color } (slug)}
       <li data-profile={color} class={{ here: slug === store.profile.slug }}><i></i><span>{title}</span></li>

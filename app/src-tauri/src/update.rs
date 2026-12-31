@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow};
+use notes_core::tr;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
@@ -55,7 +56,9 @@ pub async fn download(app: &AppHandle, progress: Channel<u8>) -> Result<()> {
     let update = {
         let found = app.state::<Found>();
         let slot = found.slot();
-        let ready = slot.as_ref().context("aucune version à installer")?;
+        let ready = slot
+            .as_ref()
+            .with_context(|| tr!("aucune version à installer", "no version to install"))?;
         if ready.package.is_some() {
             return Ok(());
         }
@@ -89,8 +92,13 @@ pub fn install(app: &AppHandle) -> Result<()> {
     let (update, package) = {
         let found = app.state::<Found>();
         let slot = found.slot();
-        let ready = slot.as_ref().context("aucune version à installer")?;
-        let package = ready.package.clone().context("l'installeur n'est pas téléchargé")?;
+        let ready = slot
+            .as_ref()
+            .with_context(|| tr!("aucune version à installer", "no version to install"))?;
+        let package = ready
+            .package
+            .clone()
+            .with_context(|| tr!("l'installeur n'est pas téléchargé", "the installer isn't downloaded"))?;
         (ready.update.clone(), package)
     };
     update.install(package.as_slice()).map_err(plain)?;
@@ -108,20 +116,35 @@ fn percent(received: u64, total: Option<u64>) -> u8 {
 fn plain(error: Error) -> anyhow::Error {
     match error {
         Error::Reqwest(error) => net::plain(error),
-        Error::ReleaseNotFound => anyhow!("aucune version à installer n'est publiée pour l'instant"),
+        Error::ReleaseNotFound => anyhow!(tr!(
+            "aucune version à installer n'est publiée pour l'instant",
+            "no version to install has been published yet"
+        )),
         Error::TargetNotFound(_) | Error::TargetsNotFound(_) => {
-            anyhow!("cette version n'a pas d'installeur pour ce système")
+            anyhow!(tr!(
+                "cette version n'a pas d'installeur pour ce système",
+                "this version has no installer for this system"
+            ))
         }
-        Error::Network(_) => anyhow!("le fichier n'a pas pu être téléchargé"),
+        Error::Network(_) => anyhow!(tr!(
+            "le fichier n'a pas pu être téléchargé",
+            "the file couldn't be downloaded"
+        )),
         Error::Minisign(_)
         | Error::Base64(_)
         | Error::SignatureUtf8(_)
         | Error::MissingSignedVersion
         | Error::SignedVersionMismatch { .. } => {
-            anyhow!("la signature du fichier n'est pas celle de Notes, il n'a pas été installé")
+            anyhow!(tr!(
+                "la signature du fichier n'est pas celle de Notes, il n'a pas été installé",
+                "the file isn't signed by Notes, it wasn't installed"
+            ))
         }
         Error::AuthenticationFailed | Error::PackageInstallFailed => {
-            anyhow!("le système n'a pas autorisé l'installation")
+            anyhow!(tr!(
+                "le système n'a pas autorisé l'installation",
+                "the system didn't allow the installation"
+            ))
         }
         other => other.into(),
     }

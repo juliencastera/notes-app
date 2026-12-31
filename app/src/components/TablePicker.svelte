@@ -3,6 +3,7 @@
 
   import type { NoteEditor } from "../lib/editor/types";
   import { ui } from "../lib/ui.svelte";
+  import { t } from "../lib/lang";
 
   let { editor }: { editor: NoteEditor } = $props();
 
@@ -13,7 +14,7 @@
   let position = $state({ left: 0, top: 0 });
 
   const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
-  const size = (columns: number, rows: number) => `${plural(columns, "colonne")}, ${plural(rows, "ligne")}`;
+  const size = (columns: number, rows: number) => `${plural(columns, t("colonne", "column"))}, ${plural(rows, t("ligne", "row"))}`;
 
   function insert() {
     ui.tablePicker = false;
@@ -63,7 +64,7 @@
 <div
   class="popup"
   role="group"
-  aria-label="Taille du tableau"
+  aria-label={t("Taille du tableau", "Table size")}
   bind:this={panel}
   style:left="{position.left}px"
   style:top="{position.top}px"

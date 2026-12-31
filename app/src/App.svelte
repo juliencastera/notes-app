@@ -28,6 +28,7 @@
   import { store } from "./lib/store.svelte";
   import { ui } from "./lib/ui.svelte";
   import { updates } from "./lib/update.svelte";
+  import { t } from "./lib/lang";
 
   /** Mode concentration ; sans note à l'écran, il attend. */
   const alone = $derived(ui.focus && store.view === "notes" && store.selectedId !== null);
@@ -53,7 +54,7 @@
       if (ui.closeAnyway) return;
       event.preventDefault();
       ui.closeAnyway = true;
-      store.say("Des modifications ne sont pas enregistrées. Ferme encore une fois pour les abandonner.", "error");
+      store.say(t("Des modifications ne sont pas enregistrées. Ferme encore une fois pour les abandonner.", "Some changes aren't saved. Close again to discard them."), "error");
     });
     // La CLI ou une synchro ont pu modifier des fichiers pendant qu'on était ailleurs.
     const focus = window.onFocusChanged(({ payload: focused }) => {

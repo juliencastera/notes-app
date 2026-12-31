@@ -1,4 +1,5 @@
 import { localMinute } from "./tokens";
+import { t } from "./lang";
 
 /** À la minute suivante : « dans 15 min » ne doit pas sonner au bout de 14. */
 export function soonChoices(now = Date.now()): (readonly [label: string, due: string])[] {
@@ -13,8 +14,8 @@ export function laterChoices(now = new Date()): (readonly [label: string, due: s
     localMinute(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour));
   const monday = (8 - now.getDay()) % 7 || 7;
   return [
-    ...(now.getHours() < 18 ? [["Ce soir", at(0, 18)] as const] : []),
-    ["Demain matin", at(1, 9)],
-    ["Lundi matin", at(monday, 9)],
+    ...(now.getHours() < 18 ? [[t("Ce soir", "This evening"), at(0, 18)] as const] : []),
+    [t("Demain matin", "Tomorrow morning"), at(1, 9)],
+    [t("Lundi matin", "Monday morning"), at(monday, 9)],
   ];
 }

@@ -16,6 +16,7 @@
   import NotebookMark from "./NotebookMark.svelte";
   import Splitter from "./Splitter.svelte";
   import Tag from "./Tag.svelte";
+  import { t } from "../lib/lang";
 
   let list = $state<HTMLElement>();
   let top = $state(0);
@@ -29,9 +30,9 @@
   const names = $derived(new Map(store.notebooks.map((notebook) => [notebook.slug, notebook])));
   const title = $derived(
     store.scope.kind === "all"
-      ? "Toutes les notes"
+      ? t("Toutes les notes", "All notes")
       : store.scope.kind === "conflicts"
-        ? "Conflits"
+        ? t("Conflits", "Conflicts")
         : store.scope.kind === "tag"
         ? `#${store.scope.value}`
         : (names.get(store.scope.value)?.title ?? store.scope.value),
@@ -154,7 +155,7 @@
     if (!target) return void menu.show(event, "Notes", listMenu);
     const id = target.id.slice("note-".length);
     const ids = [...chosen];
-    if (ids.length > 1 && chosen.has(id)) menu.show(event, "Notes choisies", () => notesMenu(ids), current?.getBoundingClientRect());
+    if (ids.length > 1 && chosen.has(id)) menu.show(event, t("Notes choisies", "Selected notes"), () => notesMenu(ids), current?.getBoundingClientRect());
     else if (menu.show(event, "Note", () => noteMenu(id), current?.getBoundingClientRect())) aimed = id;
   }
 
@@ -184,30 +185,30 @@
   }}
 />
 
-<section aria-label="Liste des notes">
+<section aria-label={t("Liste des notes", "List of notes")}>
   <header>
     {#if chosen.size}
-      <h1 class="count" role="status">{chosen.size === 1 ? "1 choisie" : `${chosen.size} choisies`}</h1>
-      <button class="button icon" title="Ranger dans un carnet" aria-label="Ranger les notes choisies" onclick={() => (ui.palette = "file")}>
+      <h1 class="count" role="status">{chosen.size === 1 ? t("1 choisie", "1 selected") : `${chosen.size} choisies`}</h1>
+      <button class="button icon" title={t("Ranger dans un carnet", "Move to a notebook")} aria-label={t("Ranger les notes choisies", "Move the selected notes")} onclick={() => (ui.palette = "file")}>
         <NotebookPen size={16} />
       </button>
-      <button class="button icon" title={keymap.tip("Supprimer", "list.delete")} aria-label="Supprimer les notes choisies" onclick={() => store.remove(...chosen)}>
+      <button class="button icon" title={keymap.tip(t("Supprimer", "Delete"), "list.delete")} aria-label={t("Supprimer les notes choisies", "Delete the selected notes")} onclick={() => store.remove(...chosen)}>
         <Trash2 size={16} />
       </button>
-      <button class="button icon" title={keymap.tip("Ne plus choisir", "close")} aria-label="Ne plus choisir" onclick={() => store.unpick()}>
+      <button class="button icon" title={keymap.tip(t("Ne plus choisir", "Clear the selection"), "close")} aria-label={t("Ne plus choisir", "Clear the selection")} onclick={() => store.unpick()}>
         <X size={16} />
       </button>
     {:else}
       <button
         class="button icon"
-        title={keymap.tip("Carnets", "sidebar")}
-        aria-label="Afficher ou masquer les carnets"
+        title={keymap.tip(t("Carnets", "Notebooks"), "sidebar")}
+        aria-label={t("Afficher ou masquer les carnets", "Show or hide the notebooks")}
         onclick={() => (ui.sidebar = !ui.sidebar)}
       >
         <PanelLeft size={16} />
       </button>
-      <h1>{store.query ? "Recherche" : title}</h1>
-      <button class="button icon" title={keymap.tip("Nouvelle note", "note.new")} aria-label="Nouvelle note" onclick={() => store.create()}>
+      <h1>{store.query ? t("Recherche", "Search") : title}</h1>
+      <button class="button icon" title={keymap.tip(t("Nouvelle note", "New note"), "note.new")} aria-label={t("Nouvelle note", "New note")} onclick={() => store.create()}>
         <SquarePen size={16} />
       </button>
     {/if}
@@ -219,8 +220,8 @@
       id="search"
       class="field"
       type="text"
-      placeholder="Rechercher"
-      aria-label="Rechercher dans les notes"
+      placeholder={t("Rechercher", "Search")}
+      aria-label={t("Rechercher dans les notes", "Search in notes")}
       value={store.query}
       oninput={(event) => store.search(event.currentTarget.value)}
       onkeydown={(event) => {
@@ -234,7 +235,7 @@
       }}
     />
     {#if store.query}
-      <button class="button icon" title={keymap.tip("Effacer la recherche", "close")} aria-label="Effacer la recherche" onclick={clear}><X size={14} /></button>
+      <button class="button icon" title={keymap.tip(t("Effacer la recherche", "Clear the search"), "close")} aria-label={t("Effacer la recherche", "Clear the search")} onclick={clear}><X size={14} /></button>
     {:else}
       <span class="hint"><Hint id="search.all" /></span>
     {/if}
@@ -243,13 +244,13 @@
   {#if store.problems.length}
     <details class="problems">
       <summary><TriangleAlert size={14} />
-        {store.problems.length === 1 ? "Un fichier illisible" : `${store.problems.length} fichiers illisibles`}</summary>
+        {store.problems.length === 1 ? t("Un fichier illisible", "One unreadable file") : t(`${store.problems.length} fichiers illisibles`, `${store.problems.length} unreadable files`)}</summary>
       {#each store.problems as problem (problem)}<p>{problem}</p>{/each}
     </details>
   {/if}
 
   {#if rows === null}
-    <div class="rows" aria-busy="true" aria-label="Chargement des notes">
+    <div class="rows" aria-busy="true" aria-label={t("Chargement des notes", "Loading notes")}>
       {#each [62, 48, 70, 55, 66, 40, 58] as width, index (index)}
         <div class="row waiting">
           <div class="skeleton" style:width="{width}%"></div>
@@ -261,15 +262,15 @@
   {:else if rows.length === 0}
     <div class="empty">
       {#if store.query}
-        <p>Aucune note ne contient « {store.query} ».</p>
+        <p>{t(`Aucune note ne contient « ${store.query} ».`, `No note contains “${store.query}”.`)}</p>
       {:else if store.scope.kind === "conflicts"}
-        <p>Tous les conflits sont réglés.</p>
-        <button class="button" onclick={() => store.show({ kind: "all" })}>Voir toutes les notes</button>
+        <p>{t("Tous les conflits sont réglés.", "All conflicts are resolved.")}</p>
+        <button class="button" onclick={() => store.show({ kind: "all" })}>{t("Voir toutes les notes", "See all notes")}</button>
       {:else}
-        <p>Aucune note ici.</p>
-        <button class="button primary" onclick={() => store.create()}>Écrire une note<Hint id="note.new" /></button>
+        <p>{t("Aucune note ici.", "No notes here.")}</p>
+        <button class="button primary" onclick={() => store.create()}>{t("Écrire une note", "Write a note")}<Hint id="note.new" /></button>
         {#if store.notes?.length === 0}
-          <button class="button" onclick={() => (ui.joplin = true)}>Importer depuis Joplin</button>
+          <button class="button" onclick={() => (ui.joplin = true)}>{t("Importer depuis Joplin", "Import from Joplin")}</button>
         {/if}
       {/if}
     </div>
@@ -315,8 +316,10 @@
               <button
                 class="button icon pin"
                 tabindex="-1"
-                title={note.pinned ? "Détacher" : "Épingler en tête"}
-                aria-label="{note.pinned ? 'Détacher' : 'Épingler en tête'} « {nameOf(note)} »"
+                title={note.pinned ? t("Détacher", "Unpin") : t("Épingler en tête", "Pin to the top")}
+                aria-label={note.pinned
+                  ? t(`Détacher « ${nameOf(note)} »`, `Unpin “${nameOf(note)}”`)
+                  : t(`Épingler en tête « ${nameOf(note)} »`, `Pin “${nameOf(note)}” to the top`)}
                 onclick={(event) => {
                   event.stopPropagation();
                   void store.pinNotes([note.id], !note.pinned);
@@ -327,21 +330,21 @@
               <p>
                 <!-- Sans marque : la note répond par son titre, un tag ou l'adresse d'un lien. -->
                 {#if snippet?.includes("\u0001")}{@render marked(parts(snippet))}
-                {:else}{@render marked(pieces(restOf(note) || (note.excerpt ? "" : "Note vide"), match))}{/if}
+                {:else}{@render marked(pieces(restOf(note) || (note.excerpt ? "" : t("Note vide", "Empty note")), match))}{/if}
               </p>
               <small>
                 <time datetime={note.updated}>{shortDate(note.updated)}</time>
                 {const todos = $derived(store.todosIn.get(note.id))}
                 {#if todos}
                   {const left = $derived(leftOf(todos))}
-                  <span class="todos" title={left ? `${left} todo${left > 1 ? "s" : ""} à faire` : "Tous les todos sont faits"}>
+                  <span class="todos" title={left ? t(`${left} todo${left > 1 ? "s" : ""} à faire`, `${left} todo${left > 1 ? "s" : ""} left`) : t("Tous les todos sont faits", "All todos are done")}>
                     {#if left}<i class="tint" data-profile="green"><ListTodo size={13} /></i>{left}
                     {:else}<ListChecks size={13} />{/if}
                   </span>
                 {/if}
                 {#if note.notebook && (store.query || store.scope.kind !== "notebook")}{const notebook = $derived(names.get(note.notebook))}
                   <span class="in"><NotebookMark notebook={notebook ?? {}} /><span>{notebook?.title ?? note.notebook}</span></span>{/if}
-                {#if note.conflict_of}<span class="conflict">Copie de conflit</span>{/if}
+                {#if note.conflict_of}<span class="conflict">{t("Copie de conflit", "Conflict copy")}</span>{/if}
                 <!-- Le tag affiché est sur toutes les lignes : inutile de le répéter. -->
                 {const tags = $derived(note.tags.filter((tag) => store.query || store.scope.kind !== "tag" || tag !== store.scope.value))}
                 {#if tags.length}<span class="tags">{#each tags as tag (tag)}<Tag name={tag} />{/each}</span>{/if}
@@ -355,7 +358,7 @@
       </div>
     </div>
   {/if}
-  <Splitter pane="list" label="Largeur de la liste des notes" />
+  <Splitter pane="list" label={t("Largeur de la liste des notes", "Width of the note list")} />
 </section>
 
 <style>

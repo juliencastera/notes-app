@@ -4,6 +4,7 @@
   import { keymap } from "../lib/keymap.svelte";
   import type { Heading } from "../lib/outline";
   import { placeUnder } from "../lib/popup";
+  import { t } from "../lib/lang";
 
   /** Les titres d'une longue note. `refresh` y rapatrie les dernières frappes, `reveal` mène à une ligne. */
   let { headings, refresh, reveal }: { headings: Heading[]; refresh: () => void; reveal: (line: number) => void } = $props();
@@ -45,8 +46,8 @@
 <button
   id="outline"
   class="button icon"
-  title={keymap.tip("Sommaire", "outline")}
-  aria-label="Sommaire"
+  title={keymap.tip(t("Sommaire", "Outline"), "outline")}
+  aria-label={t("Sommaire", "Outline")}
   aria-haspopup="dialog"
   aria-expanded={open}
   bind:this={trigger}
@@ -58,7 +59,7 @@
   <TableOfContents size={16} />
 </button>
 {#if open}
-  <div class="popup" role="dialog" tabindex="-1" aria-label="Sommaire" bind:this={panel} {@attach place} {onkeydown}>
+  <div class="popup" role="dialog" tabindex="-1" aria-label={t("Sommaire", "Outline")} bind:this={panel} {@attach place} {onkeydown}>
     <ul>
       {#each headings as { depth, text, line } (line)}
         <li>

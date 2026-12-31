@@ -19,6 +19,7 @@
 
   import type { NoteEditor, TableAction, TableAlign, TableState } from "../lib/editor/types";
   import { type Entry, type Item, menu } from "../lib/menu.svelte";
+  import { t } from "../lib/lang";
 
   let { table, editor, scroller }: { table: TableState; editor: NoteEditor; scroller: HTMLElement } = $props();
 
@@ -29,9 +30,9 @@
   let box = $state.raw({ left: 0, top: 0, width: 0, height: 0, bottom: 0, x: 0, y: 0, columnShown: false });
 
   const aligns: [TableAlign, string, typeof Plus][] = [
-    ["left", "Aligner à gauche", AlignLeft],
-    ["center", "Centrer", AlignCenter],
-    ["right", "Aligner à droite", AlignRight],
+    ["left", t("Aligner à gauche", "Align left"), AlignLeft],
+    ["center", t("Centrer", "Center"), AlignCenter],
+    ["right", t("Aligner à droite", "Align right"), AlignRight],
   ];
 
   function entries(axis: Axis): Entry[] {
@@ -43,25 +44,25 @@
       disabled,
       run: () => editor.editTable(action),
     });
-    const common: Entry[] = ["line", item("delete", "Supprimer le tableau", Trash2)];
+    const common: Entry[] = ["line", item("delete", t("Supprimer le tableau", "Delete the table"), Trash2)];
     if (axis === "row") {
       return [
-        item("rowAbove", "Insérer au-dessus", BetweenHorizontalStart),
-        item("rowBelow", "Insérer en dessous", BetweenHorizontalEnd),
-        item("rowUp", "Monter", ArrowUp, several || first === 0),
-        item("rowDown", "Descendre", ArrowDown, several || end === table.rows),
-        item("rowDelete", several ? `Supprimer les ${end - first} lignes` : "Supprimer la ligne", Trash2),
+        item("rowAbove", t("Insérer au-dessus", "Insert above"), BetweenHorizontalStart),
+        item("rowBelow", t("Insérer en dessous", "Insert below"), BetweenHorizontalEnd),
+        item("rowUp", t("Monter", "Move up"), ArrowUp, several || first === 0),
+        item("rowDown", t("Descendre", "Move down"), ArrowDown, several || end === table.rows),
+        item("rowDelete", several ? t(`Supprimer les ${end - first} lignes`, `Delete the ${end - first} rows`) : t("Supprimer la ligne", "Delete the row"), Trash2),
         ...common,
       ];
     }
     return [
       { row: aligns.map(([value, label, icon]) => ({ ...item(value, label, icon), checked: table.align === value })) },
       "line",
-      item("columnBefore", "Insérer à gauche", BetweenVerticalStart),
-      item("columnAfter", "Insérer à droite", BetweenVerticalEnd),
-      item("columnLeft", "Déplacer à gauche", ArrowLeft, several || first === 0),
-      item("columnRight", "Déplacer à droite", ArrowRight, several || end === table.columns),
-      item("columnDelete", several ? `Supprimer les ${end - first} colonnes` : "Supprimer la colonne", Trash2),
+      item("columnBefore", t("Insérer à gauche", "Insert left"), BetweenVerticalStart),
+      item("columnAfter", t("Insérer à droite", "Insert right"), BetweenVerticalEnd),
+      item("columnLeft", t("Déplacer à gauche", "Move left"), ArrowLeft, several || first === 0),
+      item("columnRight", t("Déplacer à droite", "Move right"), ArrowRight, several || end === table.columns),
+      item("columnDelete", several ? t(`Supprimer les ${end - first} colonnes`, `Delete the ${end - first} columns`) : t("Supprimer la colonne", "Delete the column"), Trash2),
       ...common,
     ];
   }
@@ -106,7 +107,7 @@
 
   function toggle(axis: Axis, button: Element) {
     open = axis;
-    menu.under(button, axis === "row" ? "Ligne" : "Colonne", () => entries(axis));
+    menu.under(button, axis === "row" ? t("Ligne", "Row") : t("Colonne", "Column"), () => entries(axis));
   }
 
   /** Garde le curseur dans la cellule. */
@@ -147,11 +148,11 @@
 
 <div class="table-tools">
   {#if box.columnShown}
-    {@render handle("column", "Régler la colonne", Ellipsis, `left:${box.x}px;top:${box.top}px`)}
+    {@render handle("column", t("Régler la colonne", "Adjust the column"), Ellipsis, `left:${box.x}px;top:${box.top}px`)}
   {/if}
-  {@render handle("row", "Régler la ligne", EllipsisVertical, `left:${box.left}px;top:${box.y}px`)}
-  {@render add("columnEnd", "Ajouter une colonne", `left:${box.left + box.width + 2}px;top:${box.top}px;width:14px;height:${box.height}px`)}
-  {@render add("rowEnd", "Ajouter une ligne", `left:${box.left}px;top:${box.bottom + 3}px;width:${box.width}px;height:18px`)}
+  {@render handle("row", t("Régler la ligne", "Adjust the row"), EllipsisVertical, `left:${box.left}px;top:${box.y}px`)}
+  {@render add("columnEnd", t("Ajouter une colonne", "Add a column"), `left:${box.left + box.width + 2}px;top:${box.top}px;width:14px;height:${box.height}px`)}
+  {@render add("rowEnd", t("Ajouter une ligne", "Add a row"), `left:${box.left}px;top:${box.bottom + 3}px;width:${box.width}px;height:18px`)}
 </div>
 
 <style>

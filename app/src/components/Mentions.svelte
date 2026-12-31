@@ -7,6 +7,7 @@
   import { nameOf } from "../lib/names";
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
+  import { t } from "../lib/lang";
 
   let { mention, close }: { mention: Mention; close: () => void } = $props();
   let index = $state(0);
@@ -51,7 +52,7 @@
   <div
     class="popup"
     role="listbox"
-    aria-label="Citer une note"
+    aria-label={t("Citer une note", "Link to a note")}
     style:left="{Math.min(mention.x, innerWidth - 330)}px"
     style:top={above ? null : `${mention.bottom + 6}px`}
     style:bottom={above ? `${innerHeight - mention.top + 6}px` : null}
@@ -79,7 +80,7 @@
           choose(found.length);
         }}
       >
-        <FilePlus size={15} /><span>Créer « {query} »</span>
+        <FilePlus size={15} /><span>{t(`Créer « ${query} »`, `Create “${query}”`)}</span>
       </button>
     {/if}
   </div>

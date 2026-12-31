@@ -2,6 +2,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 
 import { api } from "./api";
 import { store } from "./store.svelte";
+import { t } from "./lang";
 
 const RELEASES = "https://github.com/juliencastera/notes-app/releases/latest";
 
@@ -32,7 +33,7 @@ class Updates {
         return;
       }
       this.stage = { at: "ready", version };
-      if (quiet) store.say(`La version ${version} est disponible`, "info", { label: "Installer", run: () => void this.install() });
+      if (quiet) store.say(t(`La version ${version} est disponible`, `Version ${version} is available`), "info", { label: t("Installer", "Install"), run: () => void this.install() });
     } catch (error) {
       this.stage = quiet ? { at: "idle" } : { at: "failed", version: null, reason: reasonOf(error) };
     }
@@ -58,17 +59,17 @@ class Updates {
     } catch (error) {
       const reason = reasonOf(error);
       this.stage = { at: "failed", version, reason };
-      store.say(`Version ${version} non installée : ${reason}`, "error", { label: "Télécharger", run: () => this.fetchByHand() });
+      store.say(t(`Version ${version} non installée : ${reason}`, `Version ${version} wasn't installed: ${reason}`), "error", { label: t("Télécharger", "Download"), run: () => this.fetchByHand() });
     }
   }
 
   /** La page de la version, pour l'installer soi-même. */
   fetchByHand(): void {
-    void openUrl(RELEASES).catch((error: unknown) => store.fail("Téléchargement", error));
+    void openUrl(RELEASES).catch((error: unknown) => store.fail(t("Téléchargement", "Download"), error));
   }
 
   private async settle(): Promise<void> {
-    if (!(await store.flushAll())) throw new Error("une note n'est pas enregistrée");
+    if (!(await store.flushAll())) throw new Error(t("une note n'est pas enregistrée", "a note isn't saved"));
   }
 }
 

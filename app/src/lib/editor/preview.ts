@@ -4,6 +4,7 @@ import { MarkdownManager } from "@tiptap/markdown";
 import { tokenChips } from "./chips";
 import { richExtensions } from "./extensions";
 import { LosslessDocument } from "./lossless";
+import { t } from "../lang";
 
 /** Montre une note sans pouvoir y toucher. Rend de quoi la retirer. */
 export function showNote(
@@ -17,7 +18,7 @@ export function showNote(
     element: host,
     extensions,
     editable: false,
-    editorProps: { attributes: { role: "document", "aria-label": "Texte de la note, en lecture seule" } },
+    editorProps: { attributes: { role: "document", "aria-label": t("Texte de la note, en lecture seule", "Note text, read-only") } },
   });
   const content = new LosslessDocument(new MarkdownManager({ extensions }), editor.schema).parse(body);
   if (content) editor.commands.setContent(content, { emitUpdate: false });

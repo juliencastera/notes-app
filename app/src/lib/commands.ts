@@ -4,6 +4,7 @@ import { combosOf, type CommandId, shortcutOf, SHORTCUTS } from "./shortcuts";
 import { store } from "./store.svelte";
 import { theme } from "./theme.svelte";
 import { ui } from "./ui.svelte";
+import { t } from "./lang";
 
 export interface Command {
   id?: CommandId;
@@ -48,7 +49,7 @@ function findHere(): void {
 function showOutline(): void {
   const button = document.querySelector<HTMLElement>("#outline");
   if (button) button.click();
-  else store.say("Un sommaire apparaît à partir de trois titres dans la note");
+  else store.say(t("Un sommaire apparaît à partir de trois titres dans la note", "An outline appears once the note has three headings"));
 }
 
 /** Depuis la liste ou les carnets, on cherche une note ; depuis une note, un passage. */
@@ -59,15 +60,15 @@ function findAround(): void {
 
 /** Une todo est une ligne de liste : le Markdown n'en met pas dans un tableau. */
 function outsideTable(run: () => void): void {
-  if (ui.editor?.inTable()) store.say("Pas de todo ni de rappel dans un tableau");
+  if (ui.editor?.inTable()) store.say(t("Pas de todo ni de rappel dans un tableau", "No todos or reminders inside a table"));
   else run();
 }
 
 /** Le profil d'après, en boucle. Rien de ce qu'on était en train d'écrire ne se perd. */
 function nextProfile(): void {
   // Un formulaire rempli mais pas validé ne sait pas s'enregistrer seul : on ne le ferme pas à sa place.
-  if (ui.reminder) return store.say("Enregistre ou ferme d'abord le rappel, puis change de profil");
-  if (store.comparing) return store.say("Termine ou ferme d'abord la comparaison, puis change de profil");
+  if (ui.reminder) return store.say(t("Enregistre ou ferme d'abord le rappel, puis change de profil", "Save or close the reminder first, then switch profile"));
+  if (store.comparing) return store.say(t("Termine ou ferme d'abord la comparaison, puis change de profil", "Finish or close the comparison first, then switch profile"));
   // Un nom de carnet, un tag… s'enregistrent quand on quitte leur champ.
   if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
   if (store.nextProfile()) ui.announceProfile();
@@ -88,7 +89,7 @@ const RUN: Readonly<Record<CommandId, () => void>> = {
   sync: () => void store.syncNow(),
   // Sans note sous les yeux, rien ne montrerait que le mode a changé.
   mode: () => ui.editor && ui.setMode(ui.mode === "rich" ? "source" : "rich"),
-  conflicts: () => (store.conflicts.length ? store.show({ kind: "conflicts" }) : store.say("Aucun conflit")),
+  conflicts: () => (store.conflicts.length ? store.show({ kind: "conflicts" }) : store.say(t("Aucun conflit", "No conflicts"))),
   "profile.next": nextProfile,
   "profile.new": () => (ui.settings = "new-profile"),
   settings: () => (ui.settings = "open"),
@@ -139,16 +140,16 @@ export function press(event: KeyboardEvent): void {
 }
 
 const TABLE_ACTIONS: [TableAction, string][] = [
-  ["rowAbove", "Tableau : ligne au-dessus"],
-  ["rowBelow", "Tableau : ligne en dessous"],
-  ["columnBefore", "Tableau : colonne à gauche"],
-  ["columnAfter", "Tableau : colonne à droite"],
-  ["left", "Tableau : aligner la colonne à gauche"],
-  ["center", "Tableau : centrer la colonne"],
-  ["right", "Tableau : aligner la colonne à droite"],
-  ["rowDelete", "Tableau : supprimer la ligne"],
-  ["columnDelete", "Tableau : supprimer la colonne"],
-  ["delete", "Supprimer le tableau"],
+  ["rowAbove", t("Tableau : ligne au-dessus", "Table: row above")],
+  ["rowBelow", t("Tableau : ligne en dessous", "Table: row below")],
+  ["columnBefore", t("Tableau : colonne à gauche", "Table: column to the left")],
+  ["columnAfter", t("Tableau : colonne à droite", "Table: column to the right")],
+  ["left", t("Tableau : aligner la colonne à gauche", "Table: align the column left")],
+  ["center", t("Tableau : centrer la colonne", "Table: center the column")],
+  ["right", t("Tableau : aligner la colonne à droite", "Table: align the column right")],
+  ["rowDelete", t("Tableau : supprimer la ligne", "Table: delete the row")],
+  ["columnDelete", t("Tableau : supprimer la colonne", "Table: delete the column")],
+  ["delete", t("Supprimer le tableau", "Delete the table")],
 ];
 
 /** Tout le configurateur au clavier, quand le curseur est dans un tableau. */
@@ -163,10 +164,10 @@ export function profileCommands(): Command[] {
   const others = store.profiles.filter(({ slug }) => slug !== store.profile.slug);
   const { session } = store;
   return [
-    ...others.map(({ slug, title }) => ({ label: `Passer à ${title}`, run: () => store.switchTo(slug) })),
+    ...others.map(({ slug, title }) => ({ label: t(`Passer à ${title}`, `Switch to ${title}`), run: () => store.switchTo(slug) })),
     ...(session
       ? others.map(({ slug, title }) => ({
-          label: `Ranger cette note dans ${title}`,
+          label: t(`Ranger cette note dans ${title}`, `Move this note to ${title}`),
           run: () => void store.moveTo(session.id, slug),
         }))
       : []),

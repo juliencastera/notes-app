@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { Language } from "./lang";
 import type {
   Hit,
   JoplinReport,
@@ -38,8 +39,8 @@ export const api = {
   setTrashDays: (days: number) => invoke<void>("set_trash_days", { days }),
   editTodo: (id: string, line: number, text: string, change: TodoEdit) =>
     invoke<void>("edit_todo", { id, line, text, change }),
-  /** Au bout de la note `note` du profil, créée au besoin. Rend son identifiant. */
-  addTodo: (note: string, profile: string, text: string) => invoke<string>("add_todo", { note, profile, text }),
+  /** Au bout de la première note du profil qui porte un de ces titres, sinon d'une nouvelle, `title`. Rend son identifiant. */
+  addTodo: (known: string[], title: string, profile: string, text: string) => invoke<string>("add_todo", { known, title, profile, text }),
   backlinks: (id: string) => invoke<NoteRow[]>("backlinks", { id }),
   ensureNotebook: (profile: string, title: string) => invoke<string>("ensure_notebook", { profile, title }),
   renameNotebook: (slug: string, title: string) => invoke<void>("rename_notebook", { slug, title }),
@@ -74,5 +75,7 @@ export const api = {
   /** Ne revient que si l'installation échoue : l'application redémarre. */
   installUpdate: () => invoke<void>("install_update"),
   dressWindow: (color: number[], scheme: "light" | "dark" | null) => invoke<void>("dress_window", { color, scheme }),
+  /** La langue des messages que le cœur renvoie. */
+  speak: (language: Language) => invoke<void>("speak", { language }),
   showWindow: () => invoke<void>("show_window"),
 };

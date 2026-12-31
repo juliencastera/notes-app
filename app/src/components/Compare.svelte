@@ -10,6 +10,7 @@
   import type { Note } from "../lib/types";
   import Hint from "./Hint.svelte";
   import Words from "./Words.svelte";
+  import { t } from "../lib/lang";
 
   let { id }: { id: string } = $props();
 
@@ -35,7 +36,7 @@
       if (id === copyId) pair = { copy, original: binned ? null : original, binned };
     } catch (error) {
       store.comparing = null;
-      store.fail("Comparaison impossible", error);
+      store.fail(t("Comparaison impossible", "Couldn't compare"), error);
     }
   }
 
@@ -46,10 +47,10 @@
     if (!pair?.original) return [];
     const { copy, original } = pair;
     const name = (slug?: string | null) =>
-      store.notebooks.find((notebook) => notebook.slug === slug)?.title ?? slug ?? "Aucun carnet";
+      store.notebooks.find((notebook) => notebook.slug === slug)?.title ?? slug ?? t("Aucun carnet", "No notebook");
     return [
-      { label: "Titre", theirs: original.meta.title, ours: titleOf(copy) },
-      { label: "Carnet", theirs: name(original.meta.notebook), ours: name(copy.meta.notebook) },
+      { label: t("Titre", "Title"), theirs: original.meta.title, ours: titleOf(copy) },
+      { label: t("Carnet", "Notebook"), theirs: name(original.meta.notebook), ours: name(copy.meta.notebook) },
     ].filter(({ theirs, ours }) => theirs !== ours);
   });
 
@@ -75,8 +76,8 @@
     void store.settle(original, copy, {
       meta: {
         ...original.meta,
-        title: chosen("Titre") === "ours" ? titleOf(copy) : original.meta.title,
-        notebook: chosen("Carnet") === "ours" ? copy.meta.notebook : original.meta.notebook,
+        title: chosen(t("Titre", "Title")) === "ours" ? titleOf(copy) : original.meta.title,
+        notebook: chosen(t("Carnet", "Notebook")) === "ours" ? copy.meta.notebook : original.meta.notebook,
         tags,
       },
       body: assemble(body, choices.slice(fields.length)),
@@ -107,61 +108,61 @@
             >{/if}{:else}<Words text={inWords(row[side])} />{/each}
       </span>
     {:else}
-      <span class="text absent">Rien à cet endroit</span>
+      <span class="text absent">{t("Rien à cet endroit", "Nothing here")}</span>
     {/if}
   </label>
 {/snippet}
 
 <main>
   <header>
-    <button class="button icon" title={keymap.tip("Revenir à la note", "close")} aria-label="Revenir à la note" onclick={() => (store.comparing = null)}>
+    <button class="button icon" title={keymap.tip(t("Revenir à la note", "Back to the note"), "close")} aria-label={t("Revenir à la note", "Back to the note")} onclick={() => (store.comparing = null)}>
       <ArrowLeft size={16} />
     </button>
     <h1>{pair ? titleOf(pair.copy) : (store.notes?.find((note) => note.id === id)?.title ?? "")}</h1>
     {#if pair}
       <button class="button" onclick={() => pair && store.keepBoth(pair.copy)}>
-        {pair.original ? "Garder deux notes" : "En faire une note normale"}
+        {pair.original ? t("Garder deux notes", "Keep two notes") : t("En faire une note normale", "Make it a regular note")}
       </button>
       {#if pair.original}
-        <button class="button primary" disabled={left > 0} onclick={finish}>Réunir<Hint id="compare.finish" /></button>
+        <button class="button primary" disabled={left > 0} onclick={finish}>{t("Réunir", "Merge")}<Hint id="compare.finish" /></button>
       {/if}
     {/if}
   </header>
 
   <div class="scroll">
     {#if !pair}
-      <div class="waiting" aria-busy="true" aria-label="Chargement des deux versions">
+      <div class="waiting" aria-busy="true" aria-label={t("Chargement des deux versions", "Loading both versions")}>
         {#each [90, 70, 82, 60] as width (width)}<div class="skeleton" style:width="{width}%"></div>{/each}
       </div>
     {:else if !pair.original}
       <p class="lead">
         {pair.binned
-          ? "La note d'origine est dans la corbeille. Tu peux garder cette version, ou restaurer l'autre pour les comparer."
-          : "La note d'origine n'existe plus : il ne reste que cette version."}
+          ? t("La note d'origine est dans la corbeille. Tu peux garder cette version, ou restaurer l'autre pour les comparer.", "The original note is in the trash. You can keep this version, or restore the other one to compare them.")
+          : t("La note d'origine n'existe plus : il ne reste que cette version.", "The original note no longer exists: this version is the only one left.")}
       </p>
     {:else}
       <div class="lead">
         <p role="status">
-          {#if total === 0}Les deux versions disent la même chose : tu peux les réunir.
-          {:else if left === 0}Tout est choisi : tu peux réunir les deux versions.
-          {:else if left === 1}Il reste un choix à faire.
-          {:else}Il reste {left} choix à faire.{/if}
+          {#if total === 0}{t("Les deux versions disent la même chose : tu peux les réunir.", "Both versions say the same thing: you can merge them.")}
+          {:else if left === 0}{t("Tout est choisi : tu peux réunir les deux versions.", "Everything is chosen: you can merge both versions.")}
+          {:else if left === 1}{t("Il reste un choix à faire.", "One choice left to make.")}
+          {:else}{t(`Il reste ${left} choix à faire.`, `${left} choices left to make.`)}{/if}
         </p>
         {#if total > 1}
           <span>
-            <button class="button" onclick={() => (choices = Array(total).fill("theirs"))}>Tout d'origine</button>
-            <button class="button" onclick={() => (choices = Array(total).fill("ours"))}>Tout de la copie</button>
+            <button class="button" onclick={() => (choices = Array(total).fill("theirs"))}>{t("Tout d'origine", "All from the original")}</button>
+            <button class="button" onclick={() => (choices = Array(total).fill("ours"))}>{t("Tout de la copie", "All from the copy")}</button>
           </span>
         {/if}
       </div>
-      {const theirs = $derived(`Version d'origine, ${shortDate(pair.original.meta.updated)}`)}
+      {const theirs = $derived(t(`Version d'origine, ${shortDate(pair.original.meta.updated)}`, `Original version, ${shortDate(pair.original.meta.updated)}`))}
       {const from = $derived(originOf(pair.copy))}
-      {const ours = $derived(`${from ? `Copie de ${from}` : "Copie"}, ${shortDate(pair.copy.meta.updated)}`)}
+      {const ours = $derived(`${from ? t(`Copie de ${from}`, `Copy from ${from}`) : t("Copie", "Copy")}, ${shortDate(pair.copy.meta.updated)}`)}
       {#each rows as row, position (position)}
         {#if row.kind === "same"}
           {#if row.lines.length > 5}
             <details>
-              <summary>{row.lines.length} lignes identiques</summary>
+              <summary>{t(`${row.lines.length} lignes identiques`, `${row.lines.length} identical lines`)}</summary>
               <p class="same"><Words text={inWords(row.lines.join("\n"))} /></p>
             </details>
           {:else if row.lines.some(Boolean)}
@@ -170,7 +171,7 @@
         {:else}
           <fieldset>
             <legend>
-              {row.label === "Passage" && passages > 1 ? `Passage ${row.index - fields.length + 1} sur ${passages}` : row.label}
+              {row.label === "Passage" && passages > 1 ? t(`Passage ${row.index - fields.length + 1} sur ${passages}`, `Passage ${row.index - fields.length + 1} of ${passages}`) : row.label}
             </legend>
             <div class="versions">
               {@render version(row, "theirs", theirs)}
@@ -178,8 +179,7 @@
             </div>
             {#if row.both}
               <label class="both">
-                <input type="radio" name="choice-{row.index}" value="both" bind:group={choices[row.index]} />Garder les
-                deux, l'une après l'autre
+                <input type="radio" name="choice-{row.index}" value="both" bind:group={choices[row.index]} />{t("Garder les deux, l'une après l'autre", "Keep both, one after the other")}
               </label>
             {/if}
           </fieldset>

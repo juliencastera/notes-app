@@ -6,8 +6,13 @@
     <meta name="color-scheme" content="light dark" />
     <script>
       {
-        // Avant le premier affichage : le thème de ce PC. `lib/theme.svelte.ts` prend la suite.
+        // Avant le premier affichage : la langue et le thème de ce PC. `lib/lang.ts` et `lib/theme.svelte.ts` prennent la suite.
         const { dataset } = document.documentElement;
+        const spoken = localStorage.getItem("language");
+        // Au premier démarrage, celle du système ; elle ne change ensuite que dans les réglages.
+        const language = spoken === "fr" || spoken === "en" ? spoken : /^fr\b/i.test(navigator.language) ? "fr" : "en";
+        localStorage.setItem("language", language);
+        document.documentElement.lang = language;
         const chosen = localStorage.getItem("color-scheme");
         const system = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         dataset.scheme = chosen === "light" || chosen === "dark" ? chosen : system;

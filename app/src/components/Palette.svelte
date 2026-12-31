@@ -11,6 +11,7 @@
   import type { Notebook, NoteRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
   import NotebookMark from "./NotebookMark.svelte";
+  import { t } from "../lib/lang";
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
@@ -40,12 +41,12 @@
     if (ui.palette === "file") {
       if (!targets.length) return [];
       const ids = targets.map(({ id }) => id);
-      return [{ slug: null, title: "Aucun carnet" }, ...store.notebooks]
+      return [{ slug: null, title: t("Aucun carnet", "No notebook") }, ...store.notebooks]
         .filter(({ title }) => answers(title))
         .map((notebook) => ({
           key: `b:${notebook.slug}`,
           label: notebook.title,
-          hint: targets.every((note) => note.notebook === notebook.slug) ? (many ? "Elles y sont déjà" : "Elle y est déjà") : "",
+          hint: targets.every((note) => note.notebook === notebook.slug) ? (many ? t("Elles y sont déjà", "They're already there") : t("Elle y est déjà", "It's already there")) : "",
           ...(notebook.slug !== null && { notebook }),
           run: () => void store.fileNotes(ids, notebook.slug),
         }));
@@ -71,7 +72,7 @@
         ? [
             {
               key: "+",
-              label: `Créer « ${query.trim()} »`,
+              label: t(`Créer « ${query.trim()} »`, `Create “${query.trim()}”`),
               hint: "",
               run: () => {
                 const title = query.trim();
@@ -88,7 +89,7 @@
             .map((notebook) => ({
               key: `b:${notebook.slug}`,
               label: notebook.title,
-              hint: "Carnet",
+              hint: t("Carnet", "Notebook"),
               notebook,
               run: () => goTo({ kind: "notebook", value: notebook.slug }),
             })),
@@ -107,14 +108,14 @@
     const onNote: Item[] = [];
     const [first] = targets;
     if (first) {
-      const which = many ? `les ${named} choisies` : "la note ouverte";
+      const which = many ? t(`les ${named} choisies`, `the ${targets.length} selected notes`) : t("la note ouverte", "the open note");
       const hint = many ? "" : named;
       const ids = targets.map(({ id }) => id);
-      onNote.push({ key: "file", label: `Ranger ${which}…`, hint, icon: NotebookPen, run: () => (ui.palette = "file") });
+      onNote.push({ key: "file", label: t(`Ranger ${which}…`, `Move ${which} to…`), hint, icon: NotebookPen, run: () => (ui.palette = "file") });
       const pinned = targets.every((note) => note.pinned);
       onNote.push({
         key: "pin",
-        label: `${pinned ? "Détacher" : "Épingler"} ${which}`,
+        label: `${pinned ? t("Détacher", "Unpin") : t("Épingler", "Pin")} ${which}`,
         hint,
         icon: pinned ? PinOff : Pin,
         run: () => void store.pinNotes(ids, !pinned),
@@ -124,20 +125,20 @@
         const aside = boxed.every((note) => note.checklist);
         onNote.push({
           key: "aside",
-          label: `${aside ? "Montrer" : "Ne pas montrer"} ${which} dans Todos`,
+          label: t(`${aside ? "Montrer" : "Ne pas montrer"} ${which} dans Todos`, `${aside ? `Show ${which} in` : `Hide ${which} from`} Todos`),
           hint,
           icon: aside ? ListTodo : ListX,
           run: () => void store.setAside(boxed.map(({ id }) => id), !aside),
         });
       }
       if (!many)
-        onNote.push({ key: "copy", label: "Dupliquer la note ouverte", hint, icon: CopyPlus, run: () => void store.duplicate(first.id) });
+        onNote.push({ key: "copy", label: t("Dupliquer la note ouverte", "Duplicate the open note"), hint, icon: CopyPlus, run: () => void store.duplicate(first.id) });
       if (!many)
-        onNote.push({ key: "past", label: "Versions précédentes de la note ouverte", hint, icon: History, run: () => void store.rewind(first.id) });
-      onNote.push({ key: "bin", label: `Supprimer ${which}`, hint, icon: Trash2, run: () => void store.remove(...ids) });
+        onNote.push({ key: "past", label: t("Versions précédentes de la note ouverte", "Previous versions of the open note"), hint, icon: History, run: () => void store.rewind(first.id) });
+      onNote.push({ key: "bin", label: t(`Supprimer ${which}`, `Delete ${which}`), hint, icon: Trash2, run: () => void store.remove(...ids) });
     }
     const inText: Item[] = text
-      ? [{ key: "?", label: `Rechercher « ${query.trim()} » dans les notes`, hint: "", icon: Search, run: () => searchNotes(query.trim()) }]
+      ? [{ key: "?", label: t(`Rechercher « ${query.trim()} » dans les notes`, `Search for “${query.trim()}” in notes`), hint: "", icon: Search, run: () => searchNotes(query.trim()) }]
       : [];
     // Une commande reste à portée d'Entrée : la recherche ne passe devant elle que derrière un titre ou un lieu.
     const placed = found.length + places.length > 0;
@@ -181,7 +182,7 @@
 
 <dialog
   bind:this={dialog}
-  aria-label={linking ? "Citer une note" : ui.palette === "file" ? "Ranger dans un carnet" : "Aller à"}
+  aria-label={linking ? t("Citer une note", "Link to a note") : ui.palette === "file" ? t("Ranger dans un carnet", "Move to a notebook") : t("Aller à", "Go to")}
   onclose={() => (ui.palette = "closed")}
   onclick={(event) => event.target === dialog && dialog?.close()}
 >
@@ -196,10 +197,10 @@
         aria-controls="palette-items"
         aria-activedescendant="item-{index}"
         placeholder={linking
-          ? "Quelle note citer ?"
+          ? t("Quelle note citer ?", "Link to which note?")
           : ui.palette === "file"
-            ? `Ranger ${many ? named : `« ${named} »`} dans…`
-            : "Une note, un carnet, un tag ou une commande"}
+            ? t(`Ranger ${many ? named : `« ${named} »`} dans…`, `Move ${many ? named : `“${named}”`} to…`)
+            : t("Une note, un carnet, un tag ou une commande", "A note, a notebook, a tag or a command")}
         value={query}
         oninput={(event) => {
           query = event.currentTarget.value;
@@ -207,7 +208,7 @@
         }}
         {onkeydown}
       />
-      <div id="palette-items" class="items" role="listbox" aria-label="Résultats">
+      <div id="palette-items" class="items" role="listbox" aria-label={t("Résultats", "Results")}>
         {#each items as item, position (item.key)}
           <button
             id="item-{position}"
@@ -224,7 +225,7 @@
             <span>{item.label}</span><small>{item.hint}</small>
           </button>
         {:else}
-          <p>Rien ne correspond à « {query} ».</p>
+          <p>{t(`Rien ne correspond à « ${query} ».`, `Nothing matches “${query}”.`)}</p>
         {/each}
       </div>
     </div>

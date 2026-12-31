@@ -6,6 +6,7 @@
   import { formatDue, REPEATS, tokenLabel } from "../lib/tokens";
   import { ui } from "../lib/ui.svelte";
   import { laterChoices, soonChoices } from "../lib/when";
+  import { t } from "../lib/lang";
 
   let { editor }: { editor: NoteEditor } = $props();
 
@@ -21,15 +22,15 @@
   let position = $state({ left: 0, top: 0 });
 
   const choices = [
-    ["-0m", "À l'heure"],
+    ["-0m", t("À l'heure", "On time")],
     ["-15m", "15 min"],
     ["-30m", "30 min"],
-    ["-1h", "1 h"],
-    ["-1d", "1 j"],
+    ["-1h", t("1 h", "1 h")],
+    ["-1d", t("1 j", "1 day")],
   ];
   // Un délai écrit à la main, ou par une ancienne version, reste proposé.
   if (!choices.some(([value]) => value === delay)) {
-    choices.push([delay, tokenLabel({ kind: "remind", value: delay }).replace(/^rappel | avant$/g, "")]);
+    choices.push([delay, tokenLabel({ kind: "remind", value: delay }).replace(/^(rappel|reminder) | (avant|before)$/g, "")]);
   }
 
   const soon = soonChoices();
@@ -75,7 +76,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form
   class="popup"
-  aria-label="Échéance et rappel"
+  aria-label={t("Échéance et rappel", "Due date and reminder")}
   bind:this={panel}
   style:left="{position.left}px"
   style:top="{position.top}px"
@@ -87,7 +88,7 @@
   }}
 >
   <div class="soon" role="group" aria-labelledby="soon-title">
-    <span id="soon-title">Me rappeler dans</span>
+    <span id="soon-title">{t("Me rappeler dans", "Remind me in")}</span>
     {#each soon as [label, due] (label)}
       <button type="button" class="button" onclick={() => quick(due)}>
         {label}<small>{due.slice(11)}</small>
@@ -102,34 +103,34 @@
     {/each}
   </div>
   <div class="grid">
-    <label for="due-day">Échéance</label>
+    <label for="due-day">{t("Échéance", "Due date")}</label>
     <span>
       <input id="due-day" class="field" type="date" bind:value={day} />
-      <input class="field" type="time" aria-label="Heure" bind:value={time} disabled={!day} />
+      <input class="field" type="time" aria-label={t("Heure", "Time")} bind:value={time} disabled={!day} />
     </span>
     <fieldset disabled={!day}>
-      <legend>Prévenir avant l'échéance</legend>
+      <legend>{t("Prévenir avant l'échéance", "Remind me before it's due")}</legend>
       {#each choices as [value, label] (value)}
         <label><input class="sr-only" type="radio" name="remind" {value} bind:group={remind} />{label}</label>
       {/each}
     </fieldset>
-    <label for="due-every">Répéter</label>
+    <label for="due-every">{t("Répéter", "Repeat")}</label>
     <select id="due-every" class="field" bind:value={every} disabled={!day}>
-      <option value="">jamais</option>
+      <option value="">{t("jamais", "never")}</option>
       {#each REPEATS as [value, label] (value)}<option {value}>{label.toLowerCase()}</option>{/each}
     </select>
-    <label for="due-priority">Priorité</label>
+    <label for="due-priority">{t("Priorité", "Priority")}</label>
     <select id="due-priority" class="field" bind:value={priority}>
-      <option value="">aucune</option>
-      <option value="1">1, haute</option>
-      <option value="2">2, moyenne</option>
-      <option value="3">3, basse</option>
+      <option value="">{t("aucune", "none")}</option>
+      <option value="1">{t("1, haute", "1, high")}</option>
+      <option value="2">{t("2, moyenne", "2, medium")}</option>
+      <option value="3">{t("3, basse", "3, low")}</option>
     </select>
   </div>
   <p>
     {server.saved
-      ? "L'alerte arrivera sur Telegram, même PC éteint."
-      : "L'alerte part du serveur, sur Telegram : elle n'arrivera que s'il est installé."}
+      ? t("L'alerte arrivera sur Telegram, même PC éteint.", "The alert will arrive on Telegram, even with this computer off.")
+      : t("L'alerte part du serveur, sur Telegram : elle n'arrivera que s'il est installé.", "The alert is sent by the server, on Telegram: it only arrives if the server is set up.")}
   </p>
   <div class="actions">
     {#if initial.due || initial.priority || initial.remind}
@@ -139,10 +140,10 @@
         onclick={() => {
           priority = "";
           apply(null);
-        }}>Retirer</button
+        }}>{t("Retirer", "Remove")}</button
       >
     {/if}
-    <button class="button primary">Appliquer</button>
+    <button class="button primary">{t("Appliquer", "Apply")}</button>
   </div>
 </form>
 

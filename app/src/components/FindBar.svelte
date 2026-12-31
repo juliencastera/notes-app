@@ -5,6 +5,7 @@
   import { keymap } from "../lib/keymap.svelte";
   import type { Search } from "../lib/passages";
   import { ui } from "../lib/ui.svelte";
+  import { t } from "../lib/lang";
 
   let { note }: { note: string } = $props();
 
@@ -40,25 +41,25 @@
 <!-- Venue de la liste sans que le texte réponde (titre, tag) : rien à montrer. -->
 {#if find && (!find.words || ui.found.total)}
   {const { total, current } = $derived(ui.found)}
-  <div class="find" role="search" aria-label="Dans la note">
+  <div class="find" role="search" aria-label={t("Dans la note", "In the note")}>
     <input
       id="find"
       class="field"
       type="text"
-      placeholder="Chercher dans la note"
-      aria-label="Chercher dans la note"
+      placeholder={t("Chercher dans la note", "Find in the note")}
+      aria-label={t("Chercher dans la note", "Find in the note")}
       value={find.query}
       oninput={(event) => (ui.find = { note, query: event.currentTarget.value, words: false })}
       {onkeydown}
     />
-    <span role="status">{!find.query.trim() ? "" : total ? `${current + 1} sur ${total}` : "Aucun passage"}</span>
-    <button class="button icon" title={keymap.tip("Précédent", "find.previous")} aria-label="Passage précédent" disabled={!total} onclick={() => ui.editor?.showFound(-1)}>
+    <span role="status">{!find.query.trim() ? "" : total ? t(`${current + 1} sur ${total}`, `${current + 1} of ${total}`) : t("Aucun passage", "No match")}</span>
+    <button class="button icon" title={keymap.tip(t("Précédent", "Previous"), "find.previous")} aria-label={t("Passage précédent", "Previous match")} disabled={!total} onclick={() => ui.editor?.showFound(-1)}>
       <ChevronUp size={16} />
     </button>
-    <button class="button icon" title="Suivant (Entrée)" aria-label="Passage suivant" disabled={!total} onclick={() => ui.editor?.showFound(1)}>
+    <button class="button icon" title={t("Suivant (Entrée)", "Next (Enter)")} aria-label={t("Passage suivant", "Next match")} disabled={!total} onclick={() => ui.editor?.showFound(1)}>
       <ChevronDown size={16} />
     </button>
-    <button class="button icon" title={keymap.tip("Fermer", "close")} aria-label="Fermer la recherche" onclick={close}><X size={16} /></button>
+    <button class="button icon" title={keymap.tip(t("Fermer", "Close"), "close")} aria-label={t("Fermer la recherche", "Close the search")} onclick={close}><X size={16} /></button>
   </div>
 {/if}
 
