@@ -1,5 +1,6 @@
 //! Commandes appelées par l'interface. Toutes en `async` : elles tournent hors du fil de la fenêtre, qui ne gèle jamais.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use anyhow::{Context, anyhow};
@@ -43,6 +44,8 @@ pub struct Library {
     profiles: Vec<Profile>,
     problems: Vec<String>,
     trash: Trash,
+    /// Couleurs choisies, par tag.
+    colors: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -100,6 +103,7 @@ pub fn library(state: State<'_, AppState>) -> Answer<Library> {
             notebooks: open.vault.trashed_notebooks()?,
             days: open.vault.trash_days()?,
         },
+        colors: open.vault.tag_colors()?,
     })
 }
 
@@ -158,6 +162,12 @@ pub fn erase(state: State<'_, AppState>, notes: Vec<String>, notebooks: Vec<Stri
 #[tauri::command(async)]
 pub fn set_trash_days(state: State<'_, AppState>, days: u32) -> Answer<()> {
     Ok(state.get()?.vault.set_trash_days(days)?)
+}
+
+/// `color` à `None` : la couleur d'office.
+#[tauri::command(async)]
+pub fn set_tag_color(state: State<'_, AppState>, tag: String, color: Option<String>) -> Answer<()> {
+    Ok(state.get()?.vault.set_tag_color(&tag, color.as_deref())?)
 }
 
 #[tauri::command(async)]

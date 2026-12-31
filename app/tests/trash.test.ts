@@ -86,6 +86,7 @@ vi.mock("../src/lib/api", () => ({
       profiles: [{ slug: "perso", title: "Perso", color: "teal" }],
       problems: [],
       trash: { notes: disk.notes.filter(gone), notebooks: disk.notebooks.filter(gone), days: disk.days },
+      colors: {},
     }),
     todos: async () => disk.todos,
     readNote: async (id: string): Promise<Note> => {

@@ -158,6 +158,7 @@
     role={item.checked === undefined ? "menuitem" : item.stay ? "menuitemcheckbox" : "menuitemradio"}
     tabindex="-1"
     data-label={item.label}
+    data-profile={item.color}
     disabled={item.disabled}
     aria-checked={item.checked}
     aria-haspopup={item.items ? "menu" : undefined}
@@ -167,7 +168,7 @@
     {onpointermove}
     onclick={(event) => choose(item, event)}
   >
-    {#if item.icon}{const Icon = $derived(item.icon)}<Icon size={16} />{:else if item.notebook}<NotebookMark notebook={item.notebook} />{:else if !compact}<i></i>{/if}
+    {#if item.icon}{const Icon = $derived(item.icon)}<Icon size={16} />{:else if item.notebook}<NotebookMark notebook={item.notebook} />{:else if item.color}<b class={["dot", { auto: item.auto }]}></b>{:else if !compact}<i></i>{/if}
     {#if !compact}
       <span>{item.label}</span>
       {#if item.hint}<small>{item.hint}</small>{/if}
@@ -260,11 +261,28 @@
     &[aria-checked="true"] :global(svg) {
       color: var(--text);
     }
+    &[data-profile] > :global(svg:first-child) {
+      color: var(--profile);
+    }
   }
 
   i {
     flex: none;
     width: 16px;
+  }
+
+  .dot {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin: 1px;
+    border: 3px solid var(--profile);
+    border-radius: 50%;
+    background: var(--profile);
+
+    &.auto {
+      background: none;
+    }
   }
 
   span {

@@ -40,6 +40,7 @@ fn main() {
             commands::restore_notes,
             commands::erase,
             commands::set_trash_days,
+            commands::set_tag_color,
             commands::edit_todo,
             commands::add_todo,
             commands::backlinks,

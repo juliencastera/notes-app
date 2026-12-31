@@ -3,6 +3,7 @@ import type { Node, ResolvedPos } from "@tiptap/pm/model";
 import { type EditorState, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
+import { PRIORITY_COLORS, tagColors } from "../colors.svelte";
 import { findTokens, type Token, tokenLabel } from "../tokens";
 
 /** Un caractère par position : les images et sauts de ligne en occupent une aussi. */
@@ -179,8 +180,10 @@ export function tokenChips(editTokens: (() => void) | null): Extension {
                 if (!node.isTextblock) return true;
                 if (parent?.type.name !== "taskItem") return false;
                 const base = position + 1;
-                for (const { kind, from, to } of findTokens(textOf(node))) {
-                  if (kind === "tag") decorations.push(Decoration.inline(base + from, base + to, { class: "token-tag" }));
+                for (const { kind, value, from, to } of findTokens(textOf(node))) {
+                  if (kind !== "tag") continue;
+                  const look = { class: "token-tag", "data-profile": tagColors.of(value) };
+                  decorations.push(Decoration.inline(base + from, base + to, look));
                 }
                 for (const chip of runsOf(node, base, typed).flatMap((run) => run.chips)) {
                   const at = base + chip.from;
@@ -190,6 +193,7 @@ export function tokenChips(editTokens: (() => void) | null): Extension {
                     const set = editTokens && chip.kind !== "done";
                     const pill = document.createElement(set ? "button" : "span");
                     pill.className = `chip chip-${chip.kind}${chosen ? " chosen" : ""}`;
+                    if (chip.kind !== "done") pill.dataset.profile = chip.kind === "priority" ? PRIORITY_COLORS[chip.value] : "violet";
                     pill.textContent = tokenLabel(chip);
                     if (set) {
                       pill.setAttribute("type", "button");

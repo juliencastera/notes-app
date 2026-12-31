@@ -13,6 +13,7 @@
   import type { Note, NoteRow } from "../lib/types";
   import NotebookMark from "./NotebookMark.svelte";
   import Prose from "./Prose.svelte";
+  import Tag from "./Tag.svelte";
 
   let { row, move, close }: { row: NoteRow; move: (step: 1 | -1) => void; close: () => void } = $props();
 
@@ -98,7 +99,7 @@
   {#if notebook || row.tags.length}
     <div class="meta">
       {#if notebook}<span class="notebook"><NotebookMark {notebook} />{notebook.title}</span>{/if}
-      {#each row.tags as tag (tag)}<span class="tag">#{tag}</span>{/each}
+      {#each row.tags as tag (tag)}<Tag name={tag} />{/each}
     </div>
   {/if}
   <div class="band">

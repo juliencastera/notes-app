@@ -226,7 +226,11 @@
       display: none;
     }
     & .token-tag {
-      color: var(--accent);
+      padding: 0.1em 0.35em;
+      font-size: 0.9em;
+      border-radius: 5px;
+      background: var(--wash);
+      color: var(--ink);
     }
     & .chip {
       display: inline-block;
@@ -235,20 +239,17 @@
       border: 0;
       border-radius: 5px;
       font: 500 0.8125rem/1.5 var(--sans);
-      color: var(--text);
-      background: var(--hover);
+      color: var(--ink);
+      background: var(--wash);
       user-select: none;
 
-      &:hover {
-        background: var(--selected);
+      &:is(button):hover {
+        background: color-mix(in oklch, var(--wash) 82%, var(--profile));
       }
       /* Le navigateur ne colore pas un bouton pris dans une sélection. */
       &.chosen {
         background: light-dark(oklch(0.86 0.06 var(--hue)), oklch(0.42 0.06 var(--hue)));
       }
-    }
-    & .chip-priority {
-      color: var(--warm);
     }
     & .chip-done {
       color: var(--muted);

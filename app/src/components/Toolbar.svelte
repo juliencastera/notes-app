@@ -116,7 +116,7 @@
     onmousedown={keepFocus}
     onclick={() => ui.editor?.run("todo")}
   >
-    <ListTodo size={16} /><span class="label">Todo</span>
+    <i class="tint" data-profile="green"><ListTodo size={16} /></i><span class="label">Todo</span>
   </button>
   <button
     id="reminder-button"
@@ -127,7 +127,7 @@
     onmousedown={keepFocus}
     onclick={() => (ui.reminder = !ui.reminder)}
   >
-    <BellPlus size={16} /><span class="label">Rappel</span>
+    <i class="tint" data-profile="violet"><BellPlus size={16} /></i><span class="label">Rappel</span>
   </button>
   <button
     class="button"
@@ -136,7 +136,7 @@
     onmousedown={keepFocus}
     onclick={() => (ui.palette = "link")}
   >
-    <Link2 size={16} /><span class="label">Note</span>
+    <i class="tint" data-profile="blue"><Link2 size={16} /></i><span class="label">Note</span>
   </button>
 </div>
 {#if ui.reminder && ui.editor}<Reminder editor={ui.editor} />{/if}

@@ -37,25 +37,51 @@
   scrollbar-color: color-mix(in oklch, var(--muted) 45%, transparent) transparent;
 }
 
-[data-profile="violet"] {
-  --hue: 300;
-}
-[data-profile="green"] {
-  --hue: 155;
+[data-profile="teal"] {
+  --hue: 212;
 }
 [data-profile="blue"] {
   --hue: 258;
 }
+[data-profile="violet"] {
+  --hue: 300;
+}
 [data-profile="pink"] {
-  --hue: 355;
+  --hue: 350;
+}
+[data-profile="red"] {
+  --hue: 25;
+}
+[data-profile="orange"] {
+  --hue: 55;
+}
+[data-profile="yellow"] {
+  --hue: 90;
+}
+[data-profile="lime"] {
+  --hue: 122;
+}
+[data-profile="green"] {
+  --hue: 155;
 }
 
-/* Pastille d'un profil, dans sa propre teinte quel que soit celui affiché. */
-:is(i, label)[data-profile] {
-  --profile: light-dark(oklch(0.55 0.12 var(--hue)), oklch(0.75 0.11 var(--hue)));
+/* Un élément dans sa propre teinte, quelle que soit celle du profil affiché. */
+[data-profile]:not(:root) {
+  /* Pastille ou icône. */
+  --profile: light-dark(oklch(0.57 0.14 var(--hue)), oklch(0.76 0.12 var(--hue)));
+  /* Texte, et le fond qui va avec. */
+  --ink: light-dark(oklch(0.42 0.11 var(--hue)), oklch(0.87 0.08 var(--hue)));
+  --wash: light-dark(oklch(0.925 0.05 var(--hue)), oklch(0.33 0.06 var(--hue)));
+}
 
-  &[data-profile="teal"] {
-    --hue: 212;
+/* `stroke` et non `color` : la couleur des icônes d'un menu ou d'une liste ne s'applique plus. */
+.tint {
+  flex: none;
+  display: grid;
+  place-items: center;
+
+  & svg {
+    stroke: var(--profile);
   }
 }
 

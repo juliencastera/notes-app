@@ -112,6 +112,8 @@ export interface NoteEditor {
   /** Reprend la main sur le texte, au passage montré s'il y en a un. */
   focusFound(): void;
   selectedText(): string;
+  /** Redessine les tags, dont la couleur vient de changer. */
+  repaint(): void;
   destroy(): void;
 }
 

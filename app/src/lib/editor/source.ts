@@ -254,6 +254,7 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       view.focus();
     },
     selectedText: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),
+    repaint: () => {},
     destroy: () => view.destroy(),
   };
   report(view);

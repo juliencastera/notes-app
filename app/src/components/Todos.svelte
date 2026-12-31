@@ -22,6 +22,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { fade } from "svelte/transition";
 
+  import { PRIORITY_COLORS } from "../lib/colors.svelte";
   import { menu } from "../lib/menu.svelte";
   import { todoMenu } from "../lib/menus";
   import { nameOf } from "../lib/names";
@@ -31,6 +32,7 @@
   import { formatDue, tokenLabel } from "../lib/tokens";
   import type { TodoRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
+  import Tag from "./Tag.svelte";
 
   let status = $state<"open" | "done">("open");
   let priority = $state("");
@@ -182,15 +184,15 @@
           onclick={() => store.select(todo.note_id, todo.line)}
         >
           <span class="text">{todo.text || "Todo sans texte"}</span>
-          {#each todo.tags as name (name)}<span class="tag">#{name}</span>{/each}
+          {#each todo.tags as name (name)}<Tag {name} />{/each}
           <span class="note">{noteName(todo)}</span>
         </button>
-        {#if todo.priority}<span class="priority" title="Priorité {todo.priority}">P{todo.priority}</span>{/if}
+        {#if todo.priority}<span class="priority" data-profile={PRIORITY_COLORS[todo.priority]} title="Priorité {todo.priority}">P{todo.priority}</span>{/if}
         {#if todo.every}
-          <span class="bell" title="Se répète {tokenLabel({ kind: 'every', value: todo.every })}"><Repeat size={14} /></span>
+          <span class="bell tint" data-profile="violet" title="Se répète {tokenLabel({ kind: 'every', value: todo.every })}"><Repeat size={14} /></span>
         {/if}
         {#if todo.remind_at && !todo.done}
-          <span class="bell" title="Rappel : {formatDue(todo.remind_at)}"><Bell size={14} /></span>
+          <span class="bell tint" data-profile="violet" title="Rappel : {formatDue(todo.remind_at)}"><Bell size={14} /></span>
         {/if}
         {#if todo.done && todo.done_at}
           <time datetime={todo.done_at} title="Terminé {formatDue(todo.done_at)}">{doneLabel(todo.done_at)}</time>
@@ -664,12 +666,6 @@
     text-decoration: line-through;
   }
 
-  .tag {
-    flex: none;
-    color: var(--accent);
-    font-size: 0.8125rem;
-  }
-
   .note {
     flex: 0 100 auto;
     overflow: hidden;
@@ -691,13 +687,11 @@
   }
 
   .priority {
-    color: var(--warm);
+    padding-inline: 0.35rem;
+    border-radius: 5px;
+    background: var(--wash);
+    color: var(--ink);
     font-weight: 600;
-  }
-
-  .bell {
-    display: grid;
-    color: var(--muted);
   }
 
   .late {

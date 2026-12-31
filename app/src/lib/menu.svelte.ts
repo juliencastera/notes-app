@@ -7,6 +7,10 @@ export interface Item {
   icon?: typeof Plus;
   /** Montre l'icône de ce carnet. */
   notebook?: Notebook;
+  /** Teinte son icône, ou montre une pastille s'il n'en a pas. */
+  color?: string;
+  /** Pastille creuse : la couleur d'office. */
+  auto?: boolean;
   /** Raccourci, ou précision. */
   hint?: string;
   /** Défini : un choix parmi d'autres, coché ou non. */

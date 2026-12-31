@@ -38,6 +38,7 @@ import {
   Undo2,
 } from "@lucide/svelte";
 
+import { autoColor, COLORS, PRIORITY_COLORS, tagColors } from "./colors.svelte";
 import { commands } from "./commands";
 import type { Action, NoteEditor, TableAction } from "./editor/types";
 import { hrefTo } from "./links";
@@ -92,13 +93,16 @@ export function noteMenu(id: string): Entry[] {
   const tags = (): Entry[] =>
     store.tags.map(([tag]) => ({
       label: `#${tag}`,
+      icon: Hash,
+      color: tagColors.of(tag),
       checked: store.rows?.find((row) => row.id === id)?.tags.includes(tag) ?? false,
       stay: true,
       run: () => void store.toggleTag(id, tag),
     }));
   const profiles = (): Entry[] =>
-    store.profiles.map(({ slug, title }) => ({
+    store.profiles.map(({ slug, title, color }) => ({
       label: title,
+      color,
       checked: note.profile === slug,
       run: () => note.profile !== slug && void store.moveTo(id, slug),
     }));
@@ -150,7 +154,13 @@ export function notesMenu(ids: string[]): Entry[] {
       items: () =>
         store.tags.map(([tag]) => {
           const all = rows().every((row) => row.tags.includes(tag));
-          return { label: `#${tag}`, checked: all, run: () => void store.tagNotes(ids, tag, !all) };
+          return {
+            label: `#${tag}`,
+            icon: Hash,
+            color: tagColors.of(tag),
+            checked: all,
+            run: () => void store.tagNotes(ids, tag, !all),
+          };
         }),
     }),
     ...asideFor(ids),
@@ -241,7 +251,25 @@ export function askErase(lines: Binned[]): void {
 }
 
 export function tagMenu(tag: string): Entry[] {
+  const chosen = tagColors.picked(tag);
+  const swatches: Item[] = [
+    {
+      label: "Automatique",
+      color: autoColor(tag),
+      auto: true,
+      checked: !chosen,
+      run: () => store.setTagColor(tag, null),
+    },
+    ...COLORS.map(([color, label]) => ({
+      label,
+      color,
+      checked: chosen === color,
+      run: () => store.setTagColor(tag, color),
+    })),
+  ];
+  const here = store.view === "notes" && store.scope.kind === "tag" && store.scope.value === tag;
   return [
+    ...when(!here, { label: "Voir ses notes", icon: Hash, run: () => store.show({ kind: "tag", value: tag }) }),
     {
       label: "Nouvelle note avec ce tag",
       icon: SquarePen,
@@ -250,6 +278,10 @@ export function tagMenu(tag: string): Entry[] {
         store.create();
       },
     },
+    "line",
+    { note: "Couleur" },
+    { row: swatches.slice(0, 5) },
+    { row: swatches.slice(5) },
   ];
 }
 
@@ -285,6 +317,7 @@ export function todoMenu(todo: TodoRow): Entry[] {
       items: () =>
         priorities.map(([value, label]) => ({
           label,
+          color: value ? PRIORITY_COLORS[value] : undefined,
           checked: todo.priority === value,
           run: () => store.prioritizeTodo(todo, value),
         })),

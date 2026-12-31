@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
+  import { autoColor } from "../lib/colors.svelte";
   import { ICONS, labelOf } from "../lib/icons";
   import { emojiIn } from "../lib/notebooks";
   import { fold, store } from "../lib/store.svelte";
@@ -98,7 +99,7 @@
         aria-pressed={notebook.icon === name}
         onclick={() => setIcon(name)}
       >
-        <NotebookMark notebook={{ icon: name, color: notebook.color }} />
+        <NotebookMark notebook={{ ...notebook, icon: name }} />
       </button>
     {:else}
       <p>Aucune icône pour « {query.trim()} »</p>
@@ -124,7 +125,7 @@
     {:else}
       <Colors
         name="notebook-color"
-        none="Aucune"
+        auto={autoColor(notebook.slug)}
         value={notebook.color ?? ""}
         onchange={(color) => store.editNotebooks([[notebook.slug, { color: color || null }]])}
       />

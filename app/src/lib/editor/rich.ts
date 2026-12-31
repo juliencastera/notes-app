@@ -262,6 +262,7 @@ export function createRichEditor(
       }
       editor.view.focus();
     },
+    repaint: () => editor.view.dispatch(editor.state.tr),
     selectedText() {
       const { from, to } = editor.state.selection;
       return editor.state.doc.textBetween(from, to, "\n", " ");

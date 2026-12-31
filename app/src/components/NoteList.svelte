@@ -10,6 +10,7 @@
   import { store } from "../lib/store.svelte";
   import { ui } from "../lib/ui.svelte";
   import NotebookMark from "./NotebookMark.svelte";
+  import Tag from "./Tag.svelte";
 
   /** Hauteur fixe : seules les lignes visibles existent, la liste reste fluide avec des milliers de notes. */
   const ROW = 76;
@@ -327,8 +328,11 @@
             <small>
               <time datetime={note.updated}>{shortDate(note.updated)}</time>
               {#if note.notebook && (store.query || store.scope.kind !== "notebook")}{const notebook = $derived(names.get(note.notebook))}
-                <span class="in"><NotebookMark notebook={notebook ?? {}} />{notebook?.title ?? note.notebook}</span>{/if}
+                <span class="in"><NotebookMark notebook={notebook ?? {}} /><span>{notebook?.title ?? note.notebook}</span></span>{/if}
               {#if note.conflict_of}<span class="conflict">Copie de conflit</span>{/if}
+              <!-- Le tag affiché est sur toutes les lignes : inutile de le répéter. -->
+              {const tags = $derived(note.tags.filter((tag) => store.query || store.scope.kind !== "tag" || tag !== store.scope.value))}
+              {#if tags.length}<span class="tags">{#each tags as tag (tag)}<Tag name={tag} />{/each}</span>{/if}
             </small>
           </div>
         {/each}
@@ -438,6 +442,17 @@
     }
   }
 
+  /* Une seule rangée : un tag qui n'y tient pas passe dessous, hors de vue. */
+  .tags {
+    flex: 1 1 3.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.3rem;
+    min-width: 3.5rem;
+    height: 1.45em;
+    overflow: hidden;
+  }
+
   .row[aria-selected="true"] small {
     color: color-mix(in oklch, var(--muted) 60%, var(--text));
   }
@@ -480,9 +495,14 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
+    min-width: 0;
 
     & > :global(i) {
       scale: 0.85;
+    }
+    & span {
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 

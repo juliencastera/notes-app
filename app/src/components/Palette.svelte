@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CopyPlus, FileText, Hash, History, ListTodo, ListX, NotebookPen, Pin, PinOff, Trash2 } from "@lucide/svelte";
 
+  import { tagColors } from "../lib/colors.svelte";
   import { type Command, commands, profileCommands, tableCommands } from "../lib/commands";
   import { findNotes } from "../lib/find";
   import { hrefTo } from "../lib/links";
@@ -16,7 +17,7 @@
   let index = $state(0);
 
   const linking = $derived(ui.palette === "link");
-  type Item = { key: string; label: string; hint: string; icon?: typeof FileText; notebook?: Partial<Notebook>; run: () => void };
+  type Item = { key: string; label: string; hint: string; icon?: typeof FileText; color?: string; notebook?: Partial<Notebook>; run: () => void };
 
   /** Les notes sur lesquelles les actions portent : celles choisies dans la liste, sinon celle qu'on lit. */
   const targets = $derived.by((): NoteRow[] => {
@@ -97,6 +98,7 @@
               label: tag,
               hint: count > 1 ? `${count} notes` : "1 note",
               icon: Hash,
+              color: tagColors.of(tag),
               run: () => goTo({ kind: "tag", value: tag }),
             })),
         ]
@@ -204,6 +206,7 @@
             role="option"
             tabindex="-1"
             aria-selected={position === index}
+            data-profile={item.color}
             onpointermove={() => (index = position)}
             onclick={() => choose(item)}
           >
@@ -278,6 +281,9 @@
     }
     & > :global(svg) {
       color: var(--muted);
+    }
+    &[data-profile] > :global(svg) {
+      color: var(--profile);
     }
     & span,
     & small {

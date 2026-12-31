@@ -71,6 +71,8 @@ export interface Library {
   profiles: Profile[];
   problems: string[];
   trash: Trash;
+  /** Couleurs choisies, par tag. */
+  colors: Record<string, string>;
 }
 
 export interface Trash {

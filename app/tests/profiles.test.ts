@@ -43,6 +43,7 @@ const library: Library = {
   ],
   problems: [],
   trash: { notes: [], notebooks: [], days: 30 },
+  colors: {},
 };
 
 const saved: Note[] = [];

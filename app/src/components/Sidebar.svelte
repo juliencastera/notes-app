@@ -4,6 +4,7 @@
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
 
+  import { tagColors } from "../lib/colors.svelte";
   import { shortDate } from "../lib/dates";
   import { edgeSpeed } from "../lib/drop";
   import { menu } from "../lib/menu.svelte";
@@ -168,13 +169,13 @@
     <ul>
       <li>
         <button aria-current={current({ kind: "all" }) || undefined} onclick={() => store.show({ kind: "all" })}>
-          <NotebookText size={16} /><span>Toutes les notes</span>
+          <i class="tint" data-profile="blue"><NotebookText size={16} /></i><span>Toutes les notes</span>
           <small>{store.notes?.length ?? ""}</small>
         </button>
       </li>
       <li>
         <button aria-current={store.view === "todos" || undefined} onclick={() => (store.view = "todos")}>
-          <ListTodo size={16} /><span>Todos</span>
+          <i class="tint" data-profile="green"><ListTodo size={16} /></i><span>Todos</span>
           <small>{store.openTodos || ""}</small>
         </button>
       </li>
@@ -184,7 +185,7 @@
             aria-current={current({ kind: "conflicts" }) || undefined}
             onclick={() => store.show({ kind: "conflicts" })}
           >
-            <GitCompareArrows size={16} /><span>Conflits</span>
+            <i class="tint" data-profile="orange"><GitCompareArrows size={16} /></i><span>Conflits</span>
             <small>{store.conflicts.length}</small>
           </button>
         </li>
@@ -292,7 +293,7 @@
               onclick={() => store.show(scope)}
               oncontextmenu={(event) => menu.show(event, `#${tag}`, () => tagMenu(tag))}
             >
-              <Hash size={16} /><span>{tag}</span><small>{count}</small>
+              <i class="tint" data-profile={tagColors.of(tag)}><Hash size={16} /></i><span>{tag}</span><small>{count}</small>
             </button>
           </li>
         {/each}

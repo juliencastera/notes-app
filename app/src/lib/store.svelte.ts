@@ -3,6 +3,7 @@ import { SvelteMap } from "svelte/reactivity";
 
 import { api } from "./api";
 import { AutoSync, type Outcome } from "./autosync";
+import { COLORS, tagColors } from "./colors.svelte";
 import { newId } from "./links";
 import { nameOf, UNTITLED } from "./names";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
@@ -24,15 +25,6 @@ export interface Toast {
 
 /** Profil des notes qui n'en nomment aucun ; il existe toujours. */
 export const DEFAULT_PROFILE = "perso";
-
-/** Teintes proposées, définies dans `app.css`. */
-export const COLORS = [
-  ["teal", "Canard"],
-  ["violet", "Violet"],
-  ["green", "Vert"],
-  ["blue", "Bleu"],
-  ["pink", "Rose"],
-] as const;
 
 /** La note qui recueille les todos ajoutés depuis leur liste. */
 const INBOX = "À trier";
@@ -230,6 +222,7 @@ class Store {
       if (read && read.id !== this.previewing && this.view === "trash") this.say(`« ${nameOf(read)} » n'est plus dans la corbeille`);
       this.cards = library.profiles;
       this.problems = library.problems;
+      tagColors.receive(library.colors);
       this.everyTodo = todos;
       const rows = new Map(library.notes.filter((row) => !this.removing.has(row.id)).map((row) => [row.id, row]));
       // Ce qui n'est pas encore enregistré prime sur ce que le disque vient de répondre.
@@ -1034,6 +1027,13 @@ class Store {
       edits.reduce((known, [slug, edit]) => (slug === known.slug ? { ...known, ...edit } : known), notebook),
     );
     void this.write(() => api.editNotebooks(edits), "Carnet non modifié");
+  }
+
+  /** `null` : la couleur d'office. */
+  setTagColor(tag: string, color: string | null): void {
+    const { [tag]: _, ...others } = tagColors.chosen;
+    tagColors.chosen = color ? { ...others, [tag]: color } : others;
+    void this.write(() => api.setTagColor(tag, color), "Couleur non enregistrée");
   }
 
   /** Un geste déjà à l'écran, enregistré dans l'ordre. Rend `false` si le disque l'a refusé : on relit alors tout. */
