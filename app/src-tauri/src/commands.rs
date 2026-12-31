@@ -312,3 +312,9 @@ pub async fn dress_window(window: WebviewWindow, color: (u8, u8, u8), scheme: Op
     window.set_theme(scheme)?;
     Ok(())
 }
+
+/// La page est peinte : la fenêtre, créée cachée, peut paraître.
+#[tauri::command]
+pub async fn show_window(window: WebviewWindow) -> Answer<()> {
+    Ok(window.show()?)
+}

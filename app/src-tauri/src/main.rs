@@ -4,7 +4,9 @@ mod commands;
 mod net;
 mod state;
 
-use tauri::Manager;
+use std::time::Duration;
+
+use tauri::{Manager, webview::PageLoadEvent};
 
 fn main() {
     tauri::Builder::default()
@@ -21,6 +23,17 @@ fn main() {
             let window = app.config().app.windows.first().expect("fenêtre principale");
             tauri::WebviewWindowBuilder::from_config(app.handle(), window)?
                 .enable_clipboard_access()
+                // `show_window` la montre une fois la page peinte : sinon on verrait d'abord le fond du moteur web.
+                .visible(false)
+                .on_page_load(|window, page| {
+                    if page.event() == PageLoadEvent::Finished {
+                        // Une page en panne se montre quand même.
+                        std::thread::spawn(move || {
+                            std::thread::sleep(Duration::from_secs(1));
+                            let _ = window.show();
+                        });
+                    }
+                })
                 .build()?;
             Ok(())
         })
@@ -59,6 +72,7 @@ fn main() {
             commands::set_server,
             commands::newer_version,
             commands::dress_window,
+            commands::show_window,
         ])
         .run(tauri::generate_context!())
         .expect("démarrage de l'application");

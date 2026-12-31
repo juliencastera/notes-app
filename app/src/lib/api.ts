@@ -66,4 +66,5 @@ export const api = {
   setServer: (server: Server | null) => invoke<void>("set_server", { server }),
   newerVersion: () => invoke<Update | null>("newer_version"),
   dressWindow: (color: number[], scheme: "light" | "dark" | null) => invoke<void>("dress_window", { color, scheme }),
+  showWindow: () => invoke<void>("show_window"),
 };
