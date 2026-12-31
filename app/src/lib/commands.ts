@@ -44,6 +44,13 @@ function findHere(): void {
   requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#find")?.select());
 }
 
+/** Le bouton n'existe que pour une note qui a assez de titres. */
+function showOutline(): void {
+  const button = document.querySelector<HTMLElement>("#outline");
+  if (button) button.click();
+  else store.say("Un sommaire apparaît à partir de trois titres dans la note");
+}
+
 /** Depuis la liste ou les carnets, on cherche une note ; depuis une note, un passage. */
 function findAround(): void {
   if (document.activeElement?.closest(".note-pane")) findHere();
@@ -71,6 +78,7 @@ const RUN: Readonly<Record<CommandId, () => void>> = {
   "note.new": () => void store.create(),
   "search.all": focusSearch,
   "search.note": findHere,
+  outline: showOutline,
   palette: () => (ui.palette = "open"),
   back: () => store.go(-1),
   forward: () => store.go(1),

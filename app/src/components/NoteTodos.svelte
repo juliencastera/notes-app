@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronDown, ListChecks, ListTodo } from "@lucide/svelte";
 
+  import { placeUnder } from "../lib/popup";
   import { store } from "../lib/store.svelte";
   import { leftOf, leftLabel } from "../lib/todos";
   import { formatDue } from "../lib/tokens";
@@ -15,12 +16,8 @@
   let panel = $state<HTMLElement>();
   const left = $derived(leftOf(todos));
 
-  /** Sous le bouton, sans sortir de la fenêtre. */
   function place(panel: HTMLElement) {
-    const anchor = trigger!.getBoundingClientRect();
-    panel.style.maxHeight = `${innerHeight - anchor.bottom - 14}px`;
-    panel.style.top = `${anchor.bottom + 6}px`;
-    panel.style.left = `${Math.max(8, Math.min(anchor.left, innerWidth - panel.offsetWidth - 8))}px`;
+    placeUnder(panel, trigger!);
     panel.querySelector<HTMLElement>("input:not(:checked), input")?.focus();
   }
 

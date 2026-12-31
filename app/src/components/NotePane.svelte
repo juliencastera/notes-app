@@ -28,6 +28,7 @@
   import { menu } from "../lib/menu.svelte";
   import { nameOf, UNTITLED } from "../lib/names";
   import { editorMenu, tagMenu } from "../lib/menus";
+  import { outline } from "../lib/outline";
   import type { NoteSession } from "../lib/session.svelte";
   import { store } from "../lib/store.svelte";
   import { type Mode, ui } from "../lib/ui.svelte";
@@ -38,6 +39,7 @@
   import Keys from "./Keys.svelte";
   import NoteTodos from "./NoteTodos.svelte";
   import NotebookMark from "./NotebookMark.svelte";
+  import Outline from "./Outline.svelte";
   import Prose from "./Prose.svelte";
   import Tag from "./Tag.svelte";
   import TableTools from "./TableTools.svelte";
@@ -65,6 +67,8 @@
   /** Pendant le chargement, la liste connaît déjà le titre : seul le texte attend. */
   const row = $derived(store.notes?.find((note) => note.id === store.selectedId));
   const heading = $derived(session?.draft.meta.title ?? row?.title ?? "");
+  const body = $derived(session?.draft.body ?? "");
+  const headings = $derived(outline(body));
   const status = $derived(
     session && {
       // Rien n'est écrit tant que la note est vierge.
@@ -118,6 +122,20 @@
 
   function revealLine(editor: NoteEditor, line: number) {
     editor.reveal(line > 1 ? editor.body().split("\n", line - 1).join("\n").length + 1 : 0);
+  }
+
+  /** Un titre se lit avec ce qui le suit : il vient en haut de la page. */
+  function revealHeading(line: number) {
+    const { editor } = ui;
+    if (!editor) return;
+    revealLine(editor, line);
+    // Le mode Markdown ne met en page qu'à l'image suivante.
+    requestAnimationFrame(() => {
+      if (ui.editor !== editor || !scroller) return;
+      const { activeElement } = document;
+      const at = activeElement instanceof HTMLTextAreaElement ? activeElement.getBoundingClientRect() : editor.caret();
+      scroller.scrollBy(0, at.top - scroller.getBoundingClientRect().top - 24);
+    });
   }
 
   /** Monte l'éditeur d'une note. Il est recréé à chaque note : l'historique d'annulation ne passe pas de l'une à l'autre. */
@@ -257,6 +275,9 @@
           <button class="button" aria-pressed={ui.mode === "rich"} onclick={() => ui.setMode("rich")}>Texte</button>
           <button class="button" aria-pressed={ui.mode === "source"} onclick={() => ui.setMode("source")}>Markdown</button>
         </div>
+        {#if headings.length}
+          {#key store.selectedId}<Outline {headings} refresh={() => session?.collect()} reveal={revealHeading} />{/key}
+        {/if}
         <button
           class={["button icon focus", { on: ui.focus }]}
           title={keymap.tip(ui.focus ? "Quitter le mode concentration" : "Mode concentration", "focus")}

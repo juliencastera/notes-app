@@ -58,6 +58,7 @@ export const SHORTCUTS = [
     key: "Mod+F",
     why: "Depuis une note, il trouve un passage. Depuis la liste, il cherche dans toutes les notes.",
   },
+  { id: "outline", label: "Sommaire de la note", category: "Se déplacer", context: "global", key: null },
   {
     id: "back",
     label: "Revenir à la note d'avant",

@@ -56,6 +56,8 @@ Au premier lancement, choisis un dossier vide et, si tu veux synchroniser, l'adr
   9h ». Cocher un todo répété écrit le suivant ; coché en retard, il saute les jours manqués.
 - **Todos d'une note** : son en-tête dit combien il en reste. Un clic les montre tous, à cocher sur place, même ceux que
   l'éditeur laisse en texte (HTML). La liste des notes affiche le même compte.
+- **Sommaire** : à partir de trois titres, un bouton en haut de la note les liste ; un clic y mène, et ils viennent en haut
+  de la page. Aussi par Ctrl+K, « Sommaire de la note ».
 - **Todos numérotés** : dans une liste numérotée, le bouton Todo ajoute une case à la ligne, ou `[ ]` puis Espace au début.
   Le bouton Liste numérotée numérote des todos sans perdre leurs cases. Dans le fichier, c'est `1. [ ] texte`.
 - **Corbeille** : notes et carnets supprimés y attendent, sur tous les PC. Un carnet part avec ses notes, ou sans elles. Le
