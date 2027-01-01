@@ -47,7 +47,7 @@ compte Notes, ni service Notes.
 
 ## Brand Commitments
 
-- Le nom « Notes », l'icône (une feuille au coin plié et une coche), le tutoiement, des phrases courtes et factuelles.
+- Le nom « Notes », l'icône (une case coupée en deux, traversée par une coche ; voir `brand/`), le tutoiement, des phrases courtes et factuelles.
 - Le propriétaire a refusé la première page : trop « générée », pas assez professionnelle. Ni gadget, ni effet gratuit.
 
 ## Evidence on Hand

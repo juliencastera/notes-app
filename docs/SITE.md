@@ -40,8 +40,8 @@ les notes ouvertes par un lien (`page.css`). Change une valeur là, pas dans une
 `pnpm images <dossier>` refait `public/img` et `src/images.json` depuis des captures PNG de l'application, prises à
 l'échelle 2 avec un coffre d'exemple. Les noms attendus et les cadrages sont dans `scripts/images.ts` ; un nombre à la fin
 d'un nom est la largeur de la fenêtre (`hero-375` : 375 px). `hero` est prise à 1360 × 860, `partage` est une note ouverte
-par un lien, à 390 px. Ne prends jamais de capture avec de vraies notes. `pnpm icons` refait les icônes depuis celle de
-l'application.
+par un lien, à 390 px. Ne prends jamais de capture avec de vraies notes. `pnpm icons` refait toutes les
+icônes, application comprise, depuis `brand/icon.svg`.
 
 | Source | Auteur | Licence |
 |---|---|---|

@@ -274,7 +274,7 @@
 
 <footer>
   <div class="wrap">
-    <p class="brand"><Mark />Notes</p>
+    <p class="brand"><Mark night />Notes</p>
     <ul>
       <li><a href={REPO}>Code source</a></li>
       <li><a href={`${REPO}/releases`}>Versions</a></li>

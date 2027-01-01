@@ -11,9 +11,10 @@ use notes_core::html::escape;
 use sha2::{Digest, Sha256};
 
 const CSS: &str = concat!(include_str!("../assets/tokens.css"), include_str!("../assets/page.css"));
-/// La marque, à l'encre de la page : la feuille de l'icône, sans son fond.
-const MARK: &str = "<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" \
-                    stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M4 3h11l5 5v13H4zM15 3v5h5M8 14l3 3 5.5-6\"/></svg>";
+/// Le symbole de `brand/`, d'une seule couleur : celle du texte. Le même que sur le site (`Mark.svelte`).
+const MARK: &str = "<svg viewBox=\"0 0 224 224\" width=\"28\" height=\"28\" fill=\"currentColor\" aria-hidden=\"true\">\
+                    <path fill-rule=\"evenodd\" d=\"M0 0H224V224H0ZM24 24V200H112V184L46 118 76 88 112 124V24Z\
+                    M112 124 176 60 206 90 112 184Z\"/></svg>";
 const PROJECT: &str = "https://github.com/juliencastera/notes-app";
 
 /// Rien ne s'exécute, et seule cette feuille de style s'applique : même une note piégée resterait du texte.
