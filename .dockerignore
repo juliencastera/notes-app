@@ -6,3 +6,7 @@
 !app/src-tauri/Cargo.toml
 !app/src-tauri/build.rs
 !app/src-tauri/src
+!app/src/lib
+!site
+site/node_modules
+site/dist

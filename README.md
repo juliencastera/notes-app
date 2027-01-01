@@ -7,6 +7,7 @@ Notes Markdown locales, synchronisées entre plusieurs PC par un dépôt GitHub 
 - [Architecture, choix techniques et plan](docs/ARCHITECTURE.md)
 - [Format du dépôt de notes](docs/FORMAT.md)
 - [Partage web](docs/PARTAGE.md)
+- [Page de présentation](docs/SITE.md)
 
 ## État
 
@@ -197,6 +198,7 @@ clé de déploiement GitHub, et un proxy HTTPS devant le port 8080. Une clé en 
 | `GITHUB_WEBHOOK_SECRET` | secret du webhook GitHub ; `openssl rand -hex 32` |
 | `TZ`, `POLL_SECONDS` | `Europe/Paris` ; 300, si un webhook se perd |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | bot créé avec @BotFather, conversation qui reçoit les rappels |
+| `NOTES_SITE` | facultatif : `/usr/share/notes-site` montre la [page de présentation](docs/SITE.md) à la racine ; sans lui, elle répond 404 |
 | `GOOGLE_KEY_FILE`, `GOOGLE_CALENDAR_ID` | facultatif : clé d'un compte de service, agenda partagé avec lui en écriture |
 
 `TELEGRAM_CHAT_ID_PRO` et `GOOGLE_CALENDAR_ID_PRO` donnent au profil `pro` sa propre destination. Sans la variable générale,
@@ -214,6 +216,7 @@ seuls les profils nommés sont servis.
 ```powershell
 cargo test
 cd app; pnpm check; pnpm test
+cd ../site; pnpm check; pnpm build
 ```
 
 ## Commits et versions
@@ -241,6 +244,7 @@ crates/cli/         binaire `notes`
 crates/server/      `notes-server` : rappels Telegram, Google Agenda, webhook, nouvelles en direct, notes partagées
 app/src-tauri/      fenêtre Tauri v2 et commandes appelées par l'interface
 app/src/            interface Svelte 5 ; `lib/editor/` contient les deux éditeurs
+site/               page de présentation, construite en HTML statique
 docs/
 .github/workflows/  tests, builds et releases
 ```

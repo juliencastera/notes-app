@@ -66,7 +66,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
+          cache-dependency-path: |
+            app/pnpm-lock.yaml
+            site/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -76,6 +78,11 @@ jobs:
         working-directory: app
       - run: pnpm check && pnpm test
         working-directory: app
+
+      # La page de présentation ne dépend pas du système : une fois suffit.
+      - if: matrix.bundle == 'deb'
+        run: pnpm install --frozen-lockfile && pnpm check && pnpm build
+        working-directory: site
 
       # Les tests de synchro font de vrais commits.
       - run: |
