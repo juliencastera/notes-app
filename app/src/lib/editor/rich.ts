@@ -10,7 +10,7 @@ import { askRich, finding, richFinding } from "./finding";
 import { LosslessDocument } from "./lossless";
 import { dropBoxes, isTodo, toggleBoxes, toggleNumbers } from "./numbered";
 import { editTable, insertTable, tableState } from "./table";
-import { type Action, type EditorEvents, imagesIn, INLINE, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
+import { type Action, type EditorEvents, imagesIn, INLINE, isBlank, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 import { t } from "../lang";
 
 const ACTIVE: [Action, string, object?][] = [
@@ -57,7 +57,11 @@ export function createRichEditor(
         events.openLink(href);
         return true;
       },
-      handlePaste(_, event) {
+      handlePaste(_, event, slice) {
+        if (isBlank(event.clipboardData) && !slice.size) {
+          events.blankPaste();
+          return true;
+        }
         // Excel joint une photo des cellules copiées : on veut les cellules.
         if (event.clipboardData?.getData("text/html").includes("<table")) return false;
         const files = imagesIn(event.clipboardData);

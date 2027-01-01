@@ -13,6 +13,7 @@ const events: EditorEvents = {
   openLink: nothing,
   editTokens: nothing,
   images: nothing,
+  blankPaste: nothing,
   found: nothing,
 };
 // Absent de jsdom, qui ne met rien en page.

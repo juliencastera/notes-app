@@ -9,7 +9,7 @@ import { readTokens, replaceTokens } from "../tokens";
 import { askSource, sourceFinding } from "./finding";
 import { blankTable } from "./table";
 import { tickedByHand } from "./ticking";
-import { type Action, type EditorEvents, imagesIn, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
+import { type Action, type EditorEvents, imagesIn, isBlank, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 import { t } from "../lang";
 
 const highlight = HighlightStyle.define([
@@ -87,7 +87,11 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       Prec.highest(
         EditorView.domEventHandlers({
           keydown: (event) => events.mentionKey(event),
-          paste: (event) => images(event.clipboardData, event),
+          paste(event) {
+            if (!isBlank(event.clipboardData)) return images(event.clipboardData, event);
+            events.blankPaste();
+            return true;
+          },
           drop: (event) => images(event.dataTransfer, event),
           mousedown(event, view) {
             if (!event.ctrlKey && !event.metaKey) return false;
@@ -207,7 +211,8 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       const { text, files } = await readClipboard();
       view.focus();
       if (files.length && !text) events.images(files);
-      else view.dispatch(view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
+      // Rien à coller : la sélection reste.
+      else if (text) view.dispatch(view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
     },
     // Le lien se lit et se modifie dans le texte même.
     unlink: () => undefined,

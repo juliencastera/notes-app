@@ -65,6 +65,8 @@ export interface EditorEvents {
   openLink: (href: string) => void;
   editTokens: () => void;
   images: (files: File[]) => void;
+  /** Un collage arrivé vide : voir [`isBlank`]. */
+  blankPaste: () => void;
   /** Passages surlignés, et celui qu'on montre. */
   found: (found: Found) => void;
 }
@@ -132,6 +134,12 @@ export async function readClipboard(): Promise<{ html: string; text: string; fil
 }
 
 export const OPEN_MENTION = /\[\[([^[\]\n]{0,60})$/;
+
+/**
+ * Sous Linux, une image collée au clavier n'est pas dans l'événement : seul `readClipboard` la donne. Le texte d'un
+ * terminal, lui, y est, mais sans être annoncé.
+ */
+export const isBlank = (data: DataTransfer | null): boolean => data?.types.length === 0 && !data.getData("text/plain");
 
 export function imagesIn(data: DataTransfer | null): File[] {
   return [...(data?.files ?? [])].filter((file) => file.type.startsWith("image/"));

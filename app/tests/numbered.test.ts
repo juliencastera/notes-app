@@ -113,7 +113,7 @@ test("copier puis coller garde la case", () => {
   const { host: other, note } = open("");
   note.focus();
   const event = new Event("paste", { bubbles: true, cancelable: true });
-  Object.assign(event, { clipboardData: { getData: (type: string) => (type === "text/html" ? copied : ""), items: [], files: [] } });
+  Object.assign(event, { clipboardData: { types: ["text/html"], getData: (type: string) => (type === "text/html" ? copied : ""), items: [], files: [] } });
   other.querySelector(".tiptap")!.dispatchEvent(event);
   expect(note.body().trim()).toBe("1. [x] un\n2. deux");
 });

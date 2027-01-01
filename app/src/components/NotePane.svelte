@@ -97,6 +97,8 @@
       const { total, current } = ui.found;
       if (next.total !== total || next.current !== current) ui.found = next;
     },
+    blankPaste: () =>
+      void ui.editor?.paste().catch(() => store.say(t("Le presse-papiers n'a pas répondu", "The clipboard didn't respond"), "error")),
     async images(files) {
       for (const file of files) {
         const path = await attachImage(file);
