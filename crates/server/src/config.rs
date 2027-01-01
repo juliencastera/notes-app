@@ -20,6 +20,8 @@ pub struct Config {
     pub webhook_secret: String,
     pub telegram: Option<Telegram>,
     pub google: Option<Google>,
+    /// Le dossier de la page de présentation, s'il faut la montrer.
+    pub site: Option<PathBuf>,
 }
 
 pub struct Telegram {
@@ -97,6 +99,11 @@ impl Config {
         let calendars = routes("GOOGLE_CALENDAR_ID", "GOOGLE_KEY_FILE")?;
         let data = PathBuf::from(get("NOTES_DATA").unwrap_or("/data"));
         let url = need("NOTES_REPO")?;
+        let site = get("NOTES_SITE").map(PathBuf::from);
+        if let Some(site) = &site {
+            let page = site.join("index.html");
+            ensure!(page.is_file(), "NOTES_SITE : {} manque", page.display());
+        }
 
         Ok(Config {
             repository: repository(url).context("NOTES_REPO est illisible")?,
@@ -131,6 +138,7 @@ impl Config {
                 time_zone: get("TZ").unwrap_or("Europe/Paris").to_owned(),
                 calendars,
             }),
+            site,
         })
     }
 }
@@ -183,6 +191,7 @@ mod tests {
             ("TELEGRAM_BOT_TOKEN", "t"),
             ("GOOGLE_CALENDAR_ID_PRO", "a@b"),
             ("GOOGLE_KEY_FILE", "k"),
+            ("NOTES_SITE", "nulle-part"),
         ] {
             assert!(config(&[change]).is_err(), "{change:?}");
         }

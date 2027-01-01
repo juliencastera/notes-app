@@ -12,6 +12,7 @@ pub mod page;
 pub mod picture;
 pub mod reminders;
 pub mod shares;
+pub mod site;
 pub mod telegram;
 pub mod web;
 pub mod worker;
@@ -29,6 +30,7 @@ use config::{Config, Routes};
 use google::{Google, GoogleCalendar};
 use journal::Journal;
 use shares::Shares;
+use site::Site;
 use telegram::Bot;
 
 /// Sans signe de vie de la boucle depuis plus longtemps, le serveur se dit malade.
@@ -45,6 +47,7 @@ pub struct Server {
     google: Option<(Google, Routes)>,
     journal: Journal,
     shares: Shares,
+    site: Option<Site>,
     /// Le dépôt a bougé : le relire sans attendre.
     wake: Notify,
     /// La copie a changé sans passer par GitHub : la relire même si elle est à jour.
@@ -78,6 +81,7 @@ impl Server {
             google,
             journal: Journal::open(&config.data.join("journal.db"))?,
             shares: Shares::open(&config.data.join("shares.db"))?,
+            site: config.site.as_deref().map(Site::new),
             wake: Notify::new(),
             dirty: AtomicBool::new(false),
             news: broadcast::channel(16).0,

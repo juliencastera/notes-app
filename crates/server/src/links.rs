@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use anyhow::Result;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Form, Path, Request, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch};
@@ -43,8 +43,8 @@ pub fn router(server: &Arc<Server>) -> Router<Arc<Server>> {
             "/icon.png",
             get(async || icon("image/png", include_bytes!("../assets/icon.png"))),
         )
-        .fallback(lost)
-        .layer(CompressionLayer::new());
+        .layer(CompressionLayer::new())
+        .fallback(lost);
     app.merge(public).layer(DefaultBodyLimit::max(16 * 1024))
 }
 
@@ -326,12 +326,14 @@ fn icon(kind: &'static str, bytes: &'static [u8]) -> Response {
     (headers, bytes).into_response()
 }
 
-/// Un lien abîmé en route mérite une explication ; le reste n'est qu'une adresse inconnue.
-async fn lost(uri: Uri, headers: HeaderMap) -> Response {
-    if uri.path().starts_with("/p/") {
-        closed(&Visitor::new(&headers), &Notice::Missing)
-    } else {
-        StatusCode::NOT_FOUND.into_response()
+/// Un lien abîmé en route mérite une explication ; le reste va à la page de présentation, s'il y en a une.
+async fn lost(State(server): State<Arc<Server>>, request: Request) -> Response {
+    if request.uri().path().starts_with("/p/") {
+        return closed(&Visitor::new(request.headers()), &Notice::Missing);
+    }
+    match &server.site {
+        Some(site) => site.serve(request).await,
+        None => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
