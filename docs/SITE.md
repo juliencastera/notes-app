@@ -15,26 +15,38 @@ pnpm preview   # http://localhost:5185
 
 ## Direction
 
-- **Idée** : la page se coche. Chaque partie est un todo, avec sa case dans la marge ; elle se coche à la lecture. Le
-  dernier, « Installer Notes », reste à faire.
-- **Couleurs** : le pétrole, la feuille et le rabat de l'icône. Le jaune est réservé à ce que Notes a compris et à l'action
-  à faire : ne l'utilise pour rien d'autre.
-- **Caractères** : Anybody, large et carré comme l'icône, pour l'écran ; Commit Mono pour ce qui est écrit dans le fichier.
-- **Grille** : tout part de la gauche, les cases pendent dans une colonne à elles.
-- **Mouvement** : le pli. Une feuille s'ouvre depuis son coin plié. Le défilement reste celui du navigateur, et rien
-  n'attend JavaScript pour être lisible. Avec « réduire les animations », tout est en place dès le départ.
+- **Idée** : ce qu'il y a à faire reste dans les notes et se lit dans une seule liste. La page montre l'application et, à
+  côté, ce qu'elle écrit dans le fichier.
+- **Textes** : chaque titre part d'une situation ou de ce qu'on y gagne, jamais du mécanisme. Rien qui ne se vérifie dans
+  le code. L'accroche est aussi dans `content.ts`, `page.ts`, le README et `public/partage.jpg`.
+- **Couleurs** : l'orange pour la couverture et l'installation, toujours avec un texte à l'encre ; le blanc pour lire ;
+  l'encre pour ce qui vit dans le dépôt.
+- **Caractères** : Radio Canada Big pour tout le texte. Commit Mono seulement pour un vrai contenu de fichier, une commande
+  ou une touche.
+- **Grille** : douze colonnes, tout part de la gauche, des filets plutôt que des cartes. Seules les fenêtres de
+  l'application et ses pastilles ont des coins arrondis.
+- **Mouvement** : rien ne bouge sans qu'on le demande. Un exemple choisi dans la démo s'écrit lettre à lettre ; avec
+  « réduire les animations », il apparaît d'un coup. Sans JavaScript, tout se lit.
+
+Les couleurs, les tailles, les espaces et les filets sont dans `crates/server/assets/tokens.css`, que la page partage avec
+les notes ouvertes par un lien (`page.css`). Change une valeur là, pas dans une règle. Les polices sont à côté, dans
+`crates/server/assets/fonts`.
+
+`404.html` est construite avec la page : le serveur la montre, avec le code 404, pour toute adresse inconnue.
 
 ## Images
 
 `pnpm images <dossier>` refait `public/img` et `src/images.json` depuis des captures PNG de l'application, prises à
-1280 × 800 et 554 × 700, à l'échelle 2, avec un coffre d'exemple. Les noms attendus sont dans `scripts/images.ts`. Ne prends
-jamais de capture avec de vraies notes. `pnpm icons` refait les icônes depuis celle de l'application.
+l'échelle 2 avec un coffre d'exemple. Les noms attendus et les cadrages sont dans `scripts/images.ts` ; un nombre à la fin
+d'un nom est la largeur de la fenêtre (`hero-375` : 375 px). `hero` est prise à 1360 × 860, `partage` est une note ouverte
+par un lien, à 390 px. Ne prends jamais de capture avec de vraies notes. `pnpm icons` refait les icônes depuis celle de
+l'application.
 
 | Source | Auteur | Licence |
 |---|---|---|
 | Captures de l'application | ce dépôt | |
 | [Lake Annecy, France](https://commons.wikimedia.org/wiki/File:Lake_Annecy,_France_(Unsplash).jpg), dans la note d'exemple | Aurélien, Dare Pixel | CC0 1.0 |
-| [Anybody](https://github.com/Etcetera-Type-Co/Anybody), [Commit Mono](https://github.com/eigilnikolajsen/commit-mono) | The Anybody Project Authors, Eigil Nikolajsen | OFL 1.1, dans `public/fonts` |
+| [Radio Canada Big](https://fonts.google.com/specimen/Radio+Canada+Big), [Commit Mono](https://github.com/eigilnikolajsen/commit-mono) | voir les fichiers `-OFL.txt` | OFL 1.1, dans `crates/server/assets/fonts` |
 
 ## Mise en ligne
 

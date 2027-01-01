@@ -1,8 +1,10 @@
 # Notes
 
-**Ouvre, écris, c'est noté : la prise de note n'a jamais été aussi simple.**
+**Ne recopie plus tes notes dans une todo-list.**
 
-Notes Markdown locales, synchronisées entre plusieurs PC par un dépôt GitHub privé.
+Notes réunit les cases à cocher de toutes tes notes dans une seule liste, rangée par date. Coche d'un côté, c'est fait des
+deux. Tape « Rappeler le menuisier demain 9h » : la date est comprise, et la ligne s'écrit dans un fichier Markdown à toi,
+synchronisé entre tes PC par ton dépôt GitHub privé.
 
 - [Architecture, choix techniques et plan](docs/ARCHITECTURE.md)
 - [Format du dépôt de notes](docs/FORMAT.md)
