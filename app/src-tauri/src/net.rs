@@ -3,7 +3,7 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
 use notes_core::tr;
 use reqwest::{StatusCode, Url};
 use serde::Serialize;
@@ -94,8 +94,14 @@ async fn follow(app: &AppHandle, server: &Server, failures: &mut usize) -> Resul
 
 /// Le jeton ne part en clair que sur le réseau de la maison.
 pub fn address(url: &str) -> Result<Url> {
-    let url = Url::parse(&format!("{}/", url.trim().trim_end_matches('/')))
-        .with_context(|| tr!("adresse illisible", "unreadable address"))?;
+    let scheme = || {
+        tr!(
+            "l'adresse doit commencer par https://",
+            "the address must start with https://"
+        )
+    };
+    // Le plus souvent, « notes.exemple.fr » tout court.
+    let url = Url::parse(&format!("{}/", url.trim().trim_end_matches('/'))).map_err(|_| anyhow::anyhow!(scheme()))?;
     let host = url.host_str().unwrap_or_default();
     let home = host == "localhost"
         || host.ends_with(".local")
@@ -105,10 +111,7 @@ pub fn address(url: &str) -> Result<Url> {
     match url.scheme() {
         "https" => Ok(url),
         "http" if home => Ok(url),
-        _ => bail!(tr!(
-            "l'adresse doit commencer par https://",
-            "the address must start with https://"
-        )),
+        _ => bail!(scheme()),
     }
 }
 
@@ -149,7 +152,11 @@ mod tests {
             "",
             "file:///c:/x",
         ] {
-            assert!(address(url).is_err(), "{url}");
+            assert_eq!(
+                address(url).unwrap_err().to_string(),
+                "l'adresse doit commencer par https://",
+                "{url}"
+            );
         }
         assert_eq!(
             address("https://a.fr/notes/").unwrap().join("events").unwrap().as_str(),
