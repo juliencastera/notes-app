@@ -1,0 +1,116 @@
+{
+  "note": {
+    "width": 2560,
+    "height": 1600,
+    "avif": "/img/note-640.9663eb75.avif 640w, /img/note-960.51f4abce.avif 960w, /img/note-1280.58dbf0ac.avif 1280w, /img/note-1920.a591c9dd.avif 1920w, /img/note-2560.825c0479.avif 2560w",
+    "webp": "/img/note-640.ceccda5d.webp 640w, /img/note-960.d4987279.webp 960w, /img/note-1280.7b7863f7.webp 1280w, /img/note-1920.1bd909f8.webp 1920w, /img/note-2560.c41abd4c.webp 2560w"
+  },
+  "week-note": {
+    "width": 1646,
+    "height": 1219,
+    "avif": "/img/week-note-640.6ca3071c.avif 640w, /img/week-note-845.0ab8e95a.avif 845w, /img/week-note-1280.053ae8d4.avif 1280w, /img/week-note-1646.9667e34d.avif 1646w",
+    "webp": "/img/week-note-640.66e99133.webp 640w, /img/week-note-845.a0f32263.webp 845w, /img/week-note-1280.17f567fa.webp 1280w, /img/week-note-1646.90635770.webp 1646w"
+  },
+  "week-markdown": {
+    "width": 1646,
+    "height": 1219,
+    "avif": "/img/week-markdown-640.f282cfdd.avif 640w, /img/week-markdown-845.958bda58.avif 845w, /img/week-markdown-1280.75c617d3.avif 1280w, /img/week-markdown-1646.2b21d9f0.avif 1646w",
+    "webp": "/img/week-markdown-640.db8ace4e.webp 640w, /img/week-markdown-845.94735855.webp 845w, /img/week-markdown-1280.af64068a.webp 1280w, /img/week-markdown-1646.c0971a85.webp 1646w"
+  },
+  "week-todos": {
+    "width": 2160,
+    "height": 1600,
+    "avif": "/img/week-todos-640.0f2d783b.avif 640w, /img/week-todos-845.b3e04c38.avif 845w, /img/week-todos-1280.4ee013eb.avif 1280w, /img/week-todos-1646.6ca81154.avif 1646w",
+    "webp": "/img/week-todos-640.87e11775.webp 640w, /img/week-todos-845.7c52cdb3.webp 845w, /img/week-todos-1280.153d70fe.webp 1280w, /img/week-todos-1646.0b660888.webp 1646w"
+  },
+  "week-partage": {
+    "width": 2160,
+    "height": 1600,
+    "avif": "/img/week-partage-640.bc164b8b.avif 640w, /img/week-partage-845.ceeae203.avif 845w, /img/week-partage-1280.76b3b128.avif 1280w, /img/week-partage-1646.68566706.avif 1646w",
+    "webp": "/img/week-partage-640.811d9374.webp 640w, /img/week-partage-845.b5ca1cb4.webp 845w, /img/week-partage-1280.e3d54cec.webp 1280w, /img/week-partage-1646.ff94da56.webp 1646w"
+  },
+  "aller": {
+    "width": 1108,
+    "height": 800,
+    "avif": "/img/aller-420.aa98d751.avif 420w, /img/aller-640.8b3e3e28.avif 640w, /img/aller-828.1081a144.avif 828w, /img/aller-1108.f548a6e6.avif 1108w",
+    "webp": "/img/aller-420.c2c0041a.webp 420w, /img/aller-640.7ac70c70.webp 640w, /img/aller-828.f3437bd0.webp 828w, /img/aller-1108.1eddbc67.webp 1108w"
+  },
+  "comparer": {
+    "width": 1646,
+    "height": 790,
+    "avif": "/img/comparer-640.88c227c8.avif 640w, /img/comparer-845.23a7a7b5.avif 845w, /img/comparer-1280.a8a3040d.avif 1280w, /img/comparer-1646.43373953.avif 1646w",
+    "webp": "/img/comparer-640.82589bcb.webp 640w, /img/comparer-845.a08b3552.webp 845w, /img/comparer-1280.da445896.webp 1280w, /img/comparer-1646.83026fee.webp 1646w"
+  },
+  "theme-notes-light": {
+    "width": 2560,
+    "height": 1600,
+    "avif": "/img/theme-notes-light-640.9663eb75.avif 640w, /img/theme-notes-light-960.51f4abce.avif 960w, /img/theme-notes-light-1280.58dbf0ac.avif 1280w, /img/theme-notes-light-1920.a591c9dd.avif 1920w",
+    "webp": "/img/theme-notes-light-640.ceccda5d.webp 640w, /img/theme-notes-light-960.d4987279.webp 960w, /img/theme-notes-light-1280.7b7863f7.webp 1280w, /img/theme-notes-light-1920.1bd909f8.webp 1920w"
+  },
+  "theme-papier": {
+    "width": 2560,
+    "height": 1600,
+    "avif": "/img/theme-papier-640.e0e5a8ee.avif 640w, /img/theme-papier-960.dfcba9cf.avif 960w, /img/theme-papier-1280.061adf61.avif 1280w, /img/theme-papier-1920.3344f5b9.avif 1920w",
+    "webp": "/img/theme-papier-640.78d2e1cc.webp 640w, /img/theme-papier-960.3d7a0380.webp 960w, /img/theme-papier-1280.acc22c5c.webp 1280w, /img/theme-papier-1920.ff0d0e0d.webp 1920w"
+  },
+  "theme-brume": {
+    "width": 2560,
+    "height": 1600,
+    "avif": "/img/theme-brume-640.56bdcafa.avif 640w, /img/theme-brume-960.9b0d467d.avif 960w, /img/theme-brume-1280.d80dd616.avif 1280w, /img/theme-brume-1920.79e31428.avif 1920w",
+    "webp": "/img/theme-brume-640.ae82dbc3.webp 640w, /img/theme-brume-960.5f6f1cc1.webp 960w, /img/theme-brume-1280.4e16f008.webp 1280w, /img/theme-brume-1920.6a3262f6.webp 1920w"
+  },
+  "theme-notes-dark": {
+    "width": 2560,
+    "height": 1600,
+    "avif": "/img/theme-notes-dark-640.cd90ca17.avif 640w, /img/theme-notes-dark-960.8af47cfd.avif 960w, /img/theme-notes-dark-1280.718a8b6e.avif 1280w, /img/theme-notes-dark-1920.b4203045.avif 1920w",
+    "webp": "/img/theme-notes-dark-640.0f779340.webp 640w, /img/theme-notes-dark-960.eab0b442.webp 960w, /img/theme-notes-dark-1280.e08944ab.webp 1280w, /img/theme-notes-dark-1920.04ea1b71.webp 1920w"
+  },
+  "theme-one-dark": {
+    "width": 2560,
+    "height": 1600,
+    "avif": "/img/theme-one-dark-640.55106eec.avif 640w, /img/theme-one-dark-960.44050126.avif 960w, /img/theme-one-dark-1280.f0109ec1.avif 1280w, /img/theme-one-dark-1920.ddbf7e27.avif 1920w",
+    "webp": "/img/theme-one-dark-640.4fcf9ec0.webp 640w, /img/theme-one-dark-960.207e3849.webp 960w, /img/theme-one-dark-1280.01368afb.webp 1280w, /img/theme-one-dark-1920.fed51ef2.webp 1920w"
+  },
+  "theme-terracotta": {
+    "width": 2560,
+    "height": 1600,
+    "avif": "/img/theme-terracotta-640.daa065b1.avif 640w, /img/theme-terracotta-960.aef96f97.avif 960w, /img/theme-terracotta-1280.ef6d0e31.avif 1280w, /img/theme-terracotta-1920.14da9d58.avif 1920w",
+    "webp": "/img/theme-terracotta-640.5a56f9a4.webp 640w, /img/theme-terracotta-960.b1870ed0.webp 960w, /img/theme-terracotta-1280.970fcc98.webp 1280w, /img/theme-terracotta-1920.8857c434.webp 1920w"
+  },
+  "theme-foret": {
+    "width": 2560,
+    "height": 1600,
+    "avif": "/img/theme-foret-640.178c7faa.avif 640w, /img/theme-foret-960.61be5e9b.avif 960w, /img/theme-foret-1280.8e580009.avif 1280w, /img/theme-foret-1920.ca33bb36.avif 1920w",
+    "webp": "/img/theme-foret-640.9e4dd6ad.webp 640w, /img/theme-foret-960.92346e21.webp 960w, /img/theme-foret-1280.5a562cfe.webp 1280w, /img/theme-foret-1920.a8efcbc9.webp 1920w"
+  },
+  "note-m": {
+    "width": 1108,
+    "height": 1400,
+    "avif": "/img/note-m-420.180aff7f.avif 420w, /img/note-m-640.ec0f7ce7.avif 640w, /img/note-m-828.2c2fa7b7.avif 828w, /img/note-m-1108.c8740927.avif 1108w",
+    "webp": "/img/note-m-420.075f7162.webp 420w, /img/note-m-640.136ac744.webp 640w, /img/note-m-828.92f06090.webp 828w, /img/note-m-1108.96b688e9.webp 1108w"
+  },
+  "markdown-m": {
+    "width": 1108,
+    "height": 1400,
+    "avif": "/img/markdown-m-420.44a4158c.avif 420w, /img/markdown-m-640.c8d8cdd0.avif 640w, /img/markdown-m-828.bb002555.avif 828w, /img/markdown-m-1108.8e5fe713.avif 1108w",
+    "webp": "/img/markdown-m-420.828d721c.webp 420w, /img/markdown-m-640.0d7ed615.webp 640w, /img/markdown-m-828.d8bd28ff.webp 828w, /img/markdown-m-1108.c01b7e6f.webp 1108w"
+  },
+  "todos-m": {
+    "width": 1108,
+    "height": 1400,
+    "avif": "/img/todos-m-420.983daddc.avif 420w, /img/todos-m-640.462e2f7d.avif 640w, /img/todos-m-828.580f8f88.avif 828w, /img/todos-m-1108.432033eb.avif 1108w",
+    "webp": "/img/todos-m-420.c111c55e.webp 420w, /img/todos-m-640.9eaf56a3.webp 640w, /img/todos-m-828.65edbb3e.webp 828w, /img/todos-m-1108.c6626a67.webp 1108w"
+  },
+  "comparer-m": {
+    "width": 1281,
+    "height": 830,
+    "avif": "/img/comparer-m-420.cae669db.avif 420w, /img/comparer-m-640.6858a20d.avif 640w, /img/comparer-m-828.6ff91893.avif 828w, /img/comparer-m-1108.02984c76.avif 1108w",
+    "webp": "/img/comparer-m-420.ffb6bdf0.webp 420w, /img/comparer-m-640.a5cce9cd.webp 640w, /img/comparer-m-828.2a95c9a1.webp 828w, /img/comparer-m-1108.927f7c0b.webp 1108w"
+  },
+  "partage-tel": {
+    "width": 780,
+    "height": 1180,
+    "avif": "/img/partage-tel-360.5a08c6d2.avif 360w, /img/partage-tel-540.d54df2f6.avif 540w, /img/partage-tel-780.adedcbc4.avif 780w",
+    "webp": "/img/partage-tel-360.bd691fea.webp 360w, /img/partage-tel-540.8ebc0ed6.webp 540w, /img/partage-tel-780.925eeb07.webp 780w"
+  }
+}
