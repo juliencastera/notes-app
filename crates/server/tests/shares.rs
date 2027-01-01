@@ -401,7 +401,7 @@ async fn droits_echeance_et_redemarrage() {
         .await
         .unwrap();
     let header = |name: &str| reply.headers()[name].to_str().unwrap().to_owned();
-    assert_eq!(header("cache-control"), "private, no-store");
+    assert_eq!(header("cache-control"), "private, no-store, no-transform");
     assert_eq!(header("referrer-policy"), "no-referrer");
     assert_eq!(header("content-encoding"), "gzip");
     assert!(header("x-robots-tag").contains("noindex"));

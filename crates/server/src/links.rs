@@ -367,7 +367,8 @@ fn html(status: StatusCode, page: String) -> Response {
 fn shy(mut response: Response) -> Response {
     let headers = response.headers_mut();
     for (name, value) in [
-        (header::CACHE_CONTROL, "private, no-store"),
+        // `no-transform` : sans lui, Cloudflare remplace les adresses e-mail par « [email protected] » et ajoute ses scripts.
+        (header::CACHE_CONTROL, "private, no-store, no-transform"),
         (header::REFERRER_POLICY, "no-referrer"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (

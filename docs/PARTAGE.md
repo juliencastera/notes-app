@@ -65,4 +65,5 @@ note telle qu'elle est aujourd'hui, et ses modifications suivantes en rechargean
 19. Une image non citée par la note, ou un autre fichier du dépôt, ne s'obtient pas par le lien.
 20. HTML, scripts, liens `javascript:` et caractères spéciaux d'une note s'affichent comme du texte.
 21. Dix mots de passe faux bloquent les essais un quart d'heure. Changer le mot de passe ferme les pages déjà ouvertes.
-22. La page n'est gardée par aucun cache, n'envoie son adresse à aucun site, et ne s'affiche pas dans le cadre d'un autre.
+22. La page n'est gardée par aucun cache, n'est réécrite par aucun proxy, n'envoie son adresse à aucun site, et ne
+    s'affiche pas dans le cadre d'un autre.
