@@ -15,7 +15,7 @@ const common = [
   `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
   `<link rel="apple-touch-icon" href="/apple-touch-icon.png" />`,
   `<link rel="manifest" href="/site.webmanifest" />`,
-  meta("theme-color", "#ff6b1f"),
+  meta("theme-color", "#e2763f"),
 ];
 
 /** L'apostrophe qui s'imprime. Le code, lui, garde la sienne. */

@@ -204,7 +204,7 @@ enum Look {
 fn page(visitor: &Visitor, look: &Look, title: &str, summary: &str, content: &str) -> String {
     let (class, color) = match look {
         Look::Reading => ("reading", "#ffffff"),
-        Look::Cover => ("cover", "#ff6b1f"),
+        Look::Cover => ("cover", "#e2763f"),
     };
     let (title, summary) = (escape(title), escape(summary));
     let image = visitor.origin.as_ref().map_or_else(String::new, |origin| {

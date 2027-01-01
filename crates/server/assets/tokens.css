@@ -2,8 +2,8 @@
    aucune taille, couleur ou arrondi ne s'écrit ailleurs. */
 :root {
   /* Couleurs. La couverture orange ne porte que de l'encre : du blanc n'y serait pas lisible. */
-  --orange: #ff6b1f;
-  --orange-wash: #ffe9dd;
+  --orange: #e2763f;
+  --orange-wash: #fce9e0;
   --ink: #0c1e22;
   --ink-raised: #16303a;
   --ink-line: #35505a;

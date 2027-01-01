@@ -2,8 +2,8 @@
 name: Notes
 description: Le site public de Notes et les pages des notes partagées
 colors:
-  orange: "#ff6b1f"
-  orange-wash: "#ffe9dd"
+  orange: "#e2763f"
+  orange-wash: "#fce9e0"
   ink: "#0c1e22"
   ink-raised: "#16303a"
   ink-line: "#35505a"
@@ -168,7 +168,7 @@ Le système couvre la page d'accueil et la page 404 (`site/src`), ainsi que les 
 Le site est toujours clair. Les pages partagées suivent le réglage clair ou sombre du système.
 
 **Key Characteristics:**
-- Un orange franc en grandes surfaces, avec du texte à l'encre.
+- Un orange sourd en grandes surfaces, avec du texte à l'encre.
 - Une grille de douze colonnes, tout part de la gauche.
 - Des filets et des angles droits. Ni cartes, ni ombres.
 - De vraies captures de l'application et de vrais contenus de fichier.
@@ -179,8 +179,8 @@ Le site est toujours clair. Les pages partagées suivent le réglage clair ou so
 Une seule couleur vive, une encre bleu-vert très sombre, du blanc pour lire, et des gris froids de la même famille que l'encre.
 
 ### Primary
-- **Orange de couverture** (#ff6b1f) : fond de la couverture, du bloc d'installation, de la page 404, des pages partagées sans note à lire et du pied d'une note partagée. Sert aussi au soulignement des liens, à la sélection et, sur l'encre, aux jetons d'un todo et au fichier ouvert.
-- **Orange lavé** (#ffe9dd) : ligne survolée dans la démo, bouton enfoncé, message d'erreur, priorité P2 d'une note partagée.
+- **Orange de couverture** (#e2763f) : fond de la couverture, du bloc d'installation, de la page 404, des pages partagées sans note à lire et du pied d'une note partagée. Sert aussi au soulignement des liens, à la sélection et, sur l'encre, aux jetons d'un todo et au fichier ouvert.
+- **Orange lavé** (#fce9e0) : ligne survolée dans la démo, bouton enfoncé, message d'erreur, priorité P2 d'une note partagée.
 
 ### Neutral
 - **Encre** (#0c1e22) : texte, boutons, filets forts, et fond de ce qui vit dans les fichiers ou le dépôt. C'est aussi le fond du pied de page du site, et celui des pages partagées la nuit.
@@ -196,7 +196,7 @@ Une seule couleur vive, une encre bleu-vert très sombre, du blanc pour lire, et
 Les pastilles du site reprennent les teintes du thème clair de l'application : une teinte, deux tons, un pour le texte et un pour le fond. Violet pour une date, un rappel ou une répétition. Bleu-vert pour un tag. Rouge, ambre et bleu pour les priorités 1, 2 et 3.
 
 ### Named Rules
-**Règle de l'encre sur l'orange.** Un texte posé sur l'orange est à l'encre, jamais en blanc : l'encre y atteint un contraste de 6,0:1, le blanc seulement 2,85:1. Un bouton à l'encre peut porter du texte blanc, même sur un bloc orange.
+**Règle de l'encre sur l'orange.** Un texte posé sur l'orange est à l'encre, jamais en blanc : l'encre y atteint un contraste de 5,6:1, le blanc seulement 3,0:1. Un bouton à l'encre peut porter du texte blanc, même sur un bloc orange.
 
 **Règle du dépôt.** Un grand bloc d'encre dans le contenu montre ce qui vit dans un fichier ou dans le dépôt. L'encre sert aussi aux boutons, aux cases cochées et au pied de page.
 
@@ -258,7 +258,7 @@ Les angles sont droits : boutons, champs, cases, cadres, photos. Trois arrondis 
 
 Le bouton radio des thèmes est rond, comme un bouton radio. Les touches du tableau des raccourcis n'ont ni fond, ni cadre, ni arrondi. Sur téléphone, les captures qui vont d'un bord à l'autre perdent leur arrondi.
 
-La marque est une feuille au coin plié et une coche, au trait de 2px, à la couleur du texte voisin.
+La marque est une case coupée en deux, la liste à gauche et le fichier à droite, traversée par une seule coche. Sur l'orange et sur les notes partagées, elle est d'une seule couleur, celle du texte voisin. Sur l'encre du site, le papier est blanc et la branche longue de la coche est orange. Les fichiers et leurs règles sont dans `brand/`.
 
 ## Components
 
@@ -305,7 +305,7 @@ Les changements de couleur durent 0.16s. Changer de thème découvre la nouvelle
 ## Do's and Don'ts
 
 ### Do:
-- **Do** : mettre le texte à l'encre (#0c1e22) sur l'orange (#ff6b1f).
+- **Do** : mettre le texte à l'encre (#0c1e22) sur l'orange (#e2763f).
 - **Do** : changer une couleur, une taille ou un espacement dans `tokens.css`, puis reporter la valeur ici.
 - **Do** : montrer une vraie capture ou un vrai contenu de fichier, avec des notes d'exemple.
 - **Do** : aligner à gauche et séparer par un filet.
