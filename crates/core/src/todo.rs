@@ -209,7 +209,7 @@ pub(crate) fn postpone(source: &str, to: NaiveDate, now: NaiveDateTime) -> Resul
     })
 }
 
-struct Moment(NaiveDate, Option<NaiveTime>);
+pub(crate) struct Moment(pub NaiveDate, pub Option<NaiveTime>);
 
 impl Moment {
     /// Une échéance sans heure vaut 9 h pour le calcul des rappels.
@@ -286,7 +286,7 @@ fn parse_priority(value: &str) -> Option<u8> {
     value.parse().ok().filter(|p| (1..=3).contains(p))
 }
 
-fn parse_moment(value: &str) -> Option<Moment> {
+pub(crate) fn parse_moment(value: &str) -> Option<Moment> {
     if let Ok(at) = NaiveDateTime::parse_from_str(value, MINUTE) {
         return Some(Moment(at.date(), Some(at.time())));
     }

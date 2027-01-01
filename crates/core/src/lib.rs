@@ -6,6 +6,7 @@ mod choices;
 mod edit;
 mod git;
 mod history;
+pub mod html;
 pub mod index;
 pub mod joplin;
 mod keymap;
