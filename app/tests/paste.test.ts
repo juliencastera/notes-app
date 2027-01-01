@@ -75,3 +75,8 @@ test("un bout de ligne se colle dans la phrase, et Maj+Ctrl+V garde le texte tel
   const raw = pasteText("", "# a\n- b", true);
   expect([raw.shown, raw.again]).toEqual(["P P", "P P"]);
 });
+
+test("ce qui suit une note citée n'entre pas dans son lien", () => {
+  expect(pasteText("[Cible](01.md)", " et la suite", true).saved).toBe("[Cible](01.md) et la suite");
+  expect(pasteText("[Cible](01.md)", " et la suite").saved).toBe("[Cible](01.md) et la suite");
+});

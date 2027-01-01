@@ -64,6 +64,14 @@ const RawBlock = Node.create({
   },
 });
 
+const Kit = StarterKit.extend({
+  addExtensions() {
+    const all = this.parent?.() ?? [];
+    // Ce qu'on tape juste après une note citée n'en fait pas partie.
+    return all.map((extension) => (extension.name === "link" ? extension.extend({ inclusive: () => false }) : extension));
+  },
+});
+
 export interface RichOptions {
   /** Traduit le chemin d'une pièce jointe en URL affichable. */
   resolveImage?: (src: string) => string;
@@ -73,7 +81,7 @@ export function richExtensions({ resolveImage = (src) => src }: RichOptions = {}
   return [
     // Pas de souligné : le Markdown ne sait pas l'écrire.
     // Une adresse tapée devient un lien ; `notes.md` ou `exemple.fr`, non.
-    StarterKit.configure({
+    Kit.configure({
       underline: false,
       orderedList: false,
       listItem: false,
