@@ -576,13 +576,16 @@ impl Vault {
 /// Sous Windows, un fichier qu'un autre programme lit (l'antivirus, une sauvegarde) ou qu'on vient d'effacer se refuse :
 /// un instant plus tard, ça passe.
 pub(crate) fn patiently<T>(act: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
-    for _ in 0..if cfg!(windows) { 50 } else { 0 } {
+    let mut retries = if cfg!(windows) { 50 } else { 0 };
+    loop {
         match act() {
-            Err(error) if error.kind() == ErrorKind::PermissionDenied => std::thread::sleep(Duration::from_millis(10)),
+            Err(error) if error.kind() == ErrorKind::PermissionDenied && retries > 0 => {
+                retries -= 1;
+                std::thread::sleep(Duration::from_millis(10));
+            }
             result => return result,
         }
     }
-    act()
 }
 
 pub(crate) fn hostname() -> String {
