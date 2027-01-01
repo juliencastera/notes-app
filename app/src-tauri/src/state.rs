@@ -87,7 +87,10 @@ pub fn configure(app: &AppHandle, change: impl FnOnce(&mut Config)) -> Result<()
     change(&mut config);
     let path = config_path(app)?;
     std::fs::create_dir_all(path.parent().context("chemin de configuration")?)?;
-    std::fs::write(path, serde_json::to_string_pretty(&config)?)?;
+    // À côté, puis renommé : une coupure, ou une lecture au même instant, ferait oublier le coffre.
+    let draft = path.with_extension("new");
+    std::fs::write(&draft, serde_json::to_string_pretty(&config)?)?;
+    std::fs::rename(draft, path)?;
     Ok(())
 }
 
