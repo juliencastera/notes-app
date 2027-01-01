@@ -142,3 +142,17 @@ test("le focus vient tout de suite : la frappe qui suit Entrée dans le titre va
   note.focus();
   expect(document.activeElement).toBe(host.querySelector(".tiptap"));
 });
+
+test("écrire dans une note faite d'un bloc HTML ou d'un trait garde ce qu'elle contient", () => {
+  for (const source of ['<div align="center">a</div>', "---", '<div align="center">a</div>\n\n---']) {
+    const begin = open(source);
+    begin.note.insertLink("b", "b.md");
+    expect(begin.markdown()).toBe(`${source}\n\n[b](b.md)`);
+
+    // Revenir à sa place, ou aller à une ligne, ne choisit pas le bloc non plus.
+    const back = open(source);
+    back.note.place(0, 0, false);
+    back.note.insertLink("b", "b.md");
+    expect(back.markdown()).toBe(`${source}\n\n[b](b.md)`);
+  }
+});

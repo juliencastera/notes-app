@@ -1,7 +1,7 @@
 import { Editor } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
-import type { Slice } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
+import type { Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 
 import { readTokens, staleRanges, writeTokens } from "../tokens";
 import { FILLER, keepReminder, tokenChips } from "./chips";
@@ -33,6 +33,12 @@ const ITEM = /^[\s>]*([-*+]|\d+[.)])\s/;
 
 function stayHere(_: unknown, event: MouseEvent): void {
   if ((event.target as Element).closest("a")) event.preventDefault();
+}
+
+/** Un curseur dans du texte : un bloc HTML ou un trait resté choisi serait remplacé par la première lettre tapée. */
+function caretNear(doc: ProseMirrorNode, at: number): Selection {
+  const $at = doc.resolve(at);
+  return Selection.findFrom($at, 1, true) ?? Selection.findFrom($at, -1, true) ?? Selection.near($at);
 }
 
 /** Rend `null` si la note ne peut s'ouvrir qu'en Markdown. */
@@ -92,7 +98,9 @@ export function createRichEditor(
     return null;
   }
   // Hors historique : « Annuler » ne doit pas ramener à une note vide.
-  editor.chain().setMeta("addToHistory", false).setContent(content, { emitUpdate: false }).setTextSelection(0).run();
+  editor.chain().setMeta("addToHistory", false).setContent(content, { emitUpdate: false }).run();
+  // Ensuite seulement : sous un bloc HTML ou un trait, TipTap vient d'ajouter la ligne où écrire.
+  editor.view.dispatch(editor.state.tr.setSelection(caretNear(editor.state.doc, 0)).setMeta("addToHistory", false));
 
   const mentionRange = () => {
     const { empty, $from } = editor.state.selection;
@@ -283,7 +291,7 @@ export function createRichEditor(
         area.scrollIntoView({ block: "nearest" });
         return;
       }
-      const selection = TextSelection.near(editor.state.doc.resolve(itemAt(target) + 1));
+      const selection = caretNear(editor.state.doc, itemAt(target) + 1);
       // Le focus d'abord : sans lui, ProseMirror ne fait pas défiler.
       editor.view.focus();
       editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView());
@@ -296,7 +304,7 @@ export function createRichEditor(
       const { doc, tr } = editor.state;
       const { position: start } = blockAt(offset);
       const size = doc.nodeAt(start)?.nodeSize ?? 2;
-      const selection = TextSelection.near(doc.resolve(start + 1 + Math.min(inner, Math.max(size - 2, 0))));
+      const selection = caretNear(doc, start + Math.min(1 + inner, Math.max(size - 1, 0)));
       editor.view.dispatch(tr.setSelection(selection).setMeta("addToHistory", false));
       // Celui de la vue : `editor.commands.focus` ferait défiler jusqu'au curseur.
       if (focus) editor.view.focus();
@@ -316,7 +324,7 @@ export function createRichEditor(
       if (range) {
         const { doc, tr } = editor.state;
         const ends = [doc.resolve(range.from), doc.resolve(range.to)] as const;
-        const selection = ends[0].parent.isTextblock ? TextSelection.between(...ends) : TextSelection.near(ends[0]);
+        const selection = ends[0].parent.isTextblock ? TextSelection.between(...ends) : caretNear(doc, range.from);
         editor.view.dispatch(tr.setSelection(selection));
       }
       editor.view.focus();
