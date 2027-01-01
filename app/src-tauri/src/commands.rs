@@ -1,16 +1,16 @@
 //! Commandes appelées par l'interface. Toutes en `async` : elles tournent hors du fil de la fenêtre, qui ne gèle jamais.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use anyhow::{Context, anyhow};
+use anyhow::{Context, anyhow, ensure};
 use notes_core::index::{Hit, NoteRow, TodoFilter, TodoRow};
 use notes_core::tr;
 use notes_core::vault::{Notebook, NotebookEdit, Profile};
 use notes_core::{Joplin, JoplinReport, Note, Saved, SyncReport, TodoEdit, Vault, Version, joplin};
 use serde::{Serialize, Serializer};
 use tauri::ipc::{Channel, InvokeBody, Request};
-use tauri::{AppHandle, State, Theme, WebviewWindow};
+use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
 
 use crate::net;
 use crate::state::{self, AppState, Server, remember_vault, remembered_vault};
@@ -83,7 +83,22 @@ pub fn create_vault(
     path: PathBuf,
     remote: Option<String>,
 ) -> Answer<VaultInfo> {
+    let path = full_path(path, &app.path().home_dir()?)?;
     adopt(&app, &state, Vault::init(&path, remote.as_deref())?)
+}
+
+/// `~/Notes` s'écrit couramment sous Linux. Un chemin relatif dépendrait, lui, d'où l'app a été lancée.
+fn full_path(path: PathBuf, home: &Path) -> anyhow::Result<PathBuf> {
+    let path = path.strip_prefix("~").map(|rest| home.join(rest)).unwrap_or(path);
+    ensure!(
+        path.is_absolute(),
+        tr!(
+            "« {} » : donne le chemin complet du dossier",
+            "“{}”: give the full path of the folder",
+            path.display()
+        )
+    );
+    Ok(path)
 }
 
 fn adopt(app: &AppHandle, state: &AppState, vault: Vault) -> Answer<VaultInfo> {
@@ -367,4 +382,19 @@ pub fn speak(language: &str) {
 #[tauri::command]
 pub async fn show_window(window: WebviewWindow) -> Answer<()> {
     Ok(window.show()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn le_dossier_des_notes_est_un_chemin_complet() {
+        let home = std::env::temp_dir();
+        let full = |path: &str| full_path(path.into(), &home).ok();
+        assert_eq!(full("~/Notes"), Some(home.join("Notes")));
+        assert_eq!(full(home.to_str().unwrap()), Some(home.clone()));
+        assert_eq!(full("Notes"), None);
+        assert_eq!(full("~autre/Notes"), None);
+    }
 }

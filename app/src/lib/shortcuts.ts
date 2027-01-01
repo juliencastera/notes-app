@@ -190,7 +190,7 @@ export const shortcutOf = (id: string): Shortcut => BY_ID.get(id)!;
 
 /* ——— Combinaisons ——— */
 
-const os = /Mac/i.test(navigator.userAgent) ? "mac" : /Windows/i.test(navigator.userAgent) ? "windows" : "linux";
+export const os = /Mac/i.test(navigator.userAgent) ? "mac" : /Windows/i.test(navigator.userAgent) ? "windows" : "linux";
 
 const NAMES: Readonly<Record<string, string>> = {
   Shift: t("Maj", "Shift"),

@@ -7,6 +7,7 @@
   import { server } from "../lib/server.svelte";
   import { store } from "../lib/store.svelte";
   import { t } from "../lib/lang";
+  import { os } from "../lib/shortcuts";
 
   let folder = $state("");
   let remote = $state("");
@@ -54,7 +55,7 @@
 
     <label for="folder">{t("Dossier vide", "Empty folder")}</label>
     <div class="line">
-      <input id="folder" class="field" required placeholder="C:\Notes" bind:value={folder} disabled={busy !== null} />
+      <input id="folder" class="field" required placeholder={os === "windows" ? "C:\\Notes" : "~/Notes"} bind:value={folder} disabled={busy !== null} />
       <button type="button" class="button" disabled={busy !== null} onclick={async () => (folder = (await pick()) ?? folder)}>
         <FolderOpen size={16} />{t("Choisir", "Choose")}
       </button>
