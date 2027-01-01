@@ -6,12 +6,13 @@ Notes Markdown locales, synchronisées entre plusieurs PC par un dépôt GitHub 
 
 - [Architecture, choix techniques et plan](docs/ARCHITECTURE.md)
 - [Format du dépôt de notes](docs/FORMAT.md)
+- [Partage web](docs/PARTAGE.md)
 
 ## État
 
 L'application de bureau, la CLI, les profils, la synchro automatique, le règlement des conflits et l'import Joplin
-fonctionnent. Le serveur envoie les rappels par Telegram et prévient les PC des nouveautés ; sans lui, un rappel
-s'affiche dans l'app, sans alerte. Google Agenda reste à essayer avec un vrai compte.
+fonctionnent. Le serveur envoie les rappels par Telegram, prévient les PC des nouveautés et montre les notes partagées par
+un lien ; sans lui, un rappel s'affiche dans l'app, sans alerte. Google Agenda reste à essayer avec un vrai compte.
 
 ## Installer
 
@@ -115,6 +116,10 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit êtr
   passage par passage, ou de garder deux notes ; le résultat s'annule.
 - **Joplin** : Ctrl+K puis « Importer depuis Joplin ». Tu choisis les carnets à ranger dans le profil affiché. Joplin
   n'est pas modifié, et relancer l'import n'ajoute que les nouvelles notes.
+- **Partager une note** : le bouton en haut de la note, le clic droit, Ctrl+Maj+E ou Ctrl+K, puis Entrée : le lien est
+  copié. Qui le reçoit lit la note dans son navigateur, sans compte, avec tes modifications suivantes. Le lien expire après
+  7 jours ; la même fenêtre change cette durée, ajoute un mot de passe ou arrête le partage, aussitôt. « Partagées », dans
+  la barre latérale, réunit ces notes. Il faut le serveur, relié par son adresse en `https://`.
 - **Mises à jour** : l'app signale une nouvelle version au démarrage, et dans les réglages sur demande. « Installer » la
   télécharge, vérifie sa signature, enregistre les notes, l'installe et redémarre. Sous Linux, le système demande le mot de
   passe.
@@ -141,6 +146,7 @@ Les touches d'origine, avant tes changements :
 | Ctrl+Alt+C | Bloc de code |
 | Maj+Entrée | Aller à la ligne sans nouveau paragraphe |
 | Ctrl+S | Synchroniser |
+| Ctrl+Maj+E | Partager la note par un lien |
 | Ctrl+Maj+P | Profil suivant, en boucle |
 | F1 | Guide des raccourcis |
 | F11 | Mode concentration : ne garder que la page |
@@ -172,7 +178,8 @@ Sans `--remote`, le coffre reste local. L'app et la CLI peuvent travailler en m�
 ## Serveur
 
 Facultatif. Il lit le dépôt de notes et envoie les rappels même PC éteints. Sous chaque rappel Telegram, « +15 min » et
-« Demain » le redemandent plus tard, et « Fait » coche le todo dans la note.
+« Demain » le redemandent plus tard, et « Fait » coche le todo dans la note. Il montre aussi les notes partagées, et elles
+seules, à l'adresse `/p/<jeton>`.
 
 ```powershell
 docker build -f crates/server/Dockerfile -t notes-server .
@@ -186,7 +193,7 @@ clé de déploiement GitHub, et un proxy HTTPS devant le port 8080. Une clé en 
 |---|---|
 | `NOTES_REPO` | `git@github.com:<compte>/<depot-prive>.git` |
 | `NOTES_DEPLOY_KEY` | chemin de la clé de déploiement |
-| `NOTES_API_TOKEN` | jeton à coller dans l'app (Ctrl+,) ; `openssl rand -hex 32` |
+| `NOTES_API_TOKEN` | jeton à coller dans l'app (Ctrl+,) ; il ouvre aussi les partages, garde-le pour toi ; `openssl rand -hex 32` |
 | `GITHUB_WEBHOOK_SECRET` | secret du webhook GitHub ; `openssl rand -hex 32` |
 | `TZ`, `POLL_SECONDS` | `Europe/Paris` ; 300, si un webhook se perd |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | bot créé avec @BotFather, conversation qui reçoit les rappels |
@@ -195,6 +202,9 @@ clé de déploiement GitHub, et un proxy HTTPS devant le port 8080. Une clé en 
 `TELEGRAM_CHAT_ID_PRO` et `GOOGLE_CALENDAR_ID_PRO` donnent au profil `pro` sa propre destination. Sans la variable générale,
 seuls les profils nommés sont servis.
 
+- Le volume `/data` garde les partages (`shares.db`) : l'effacer coupe les liens déjà envoyés.
+- Devant le port 8080, le proxy doit laisser passer toutes les adresses sans page de connexion : sinon, les destinataires
+  d'un lien la verraient à la place de la note.
 - Webhook GitHub : `https://<adresse>/webhook/github`, type `application/json`, événement *push*.
 - `notes-server check`, dans le conteneur, essaie chaque réglage, et dit si « Fait » pourra écrire. Il n'envoie
   rien sur Telegram, sauf avec `--message`.
@@ -228,7 +238,7 @@ qu'ils soient verts avant de fusionner.
 ```
 crates/core/        format de note, todos, index SQLite, synchro : partagé par tout le reste
 crates/cli/         binaire `notes`
-crates/server/      `notes-server` : rappels Telegram, Google Agenda, webhook, nouvelles en direct
+crates/server/      `notes-server` : rappels Telegram, Google Agenda, webhook, nouvelles en direct, notes partagées
 app/src-tauri/      fenêtre Tauri v2 et commandes appelées par l'interface
 app/src/            interface Svelte 5 ; `lib/editor/` contient les deux éditeurs
 docs/

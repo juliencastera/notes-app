@@ -26,10 +26,12 @@
                           Bot Telegram      Google Agenda
 ```
 
+Le serveur montre aussi, à qui a le lien, les notes partagées : voir [Partage web](PARTAGE.md).
+
 ## Les trois décisions qui structurent le reste
 
 **1. Les PC parlent directement à GitHub ; le NAS n'est jamais sur le chemin des données.** NAS éteint, on perd les
-rappels et la synchro immédiate, pas la synchro.
+rappels, la synchro immédiate et les liens partagés, pas la synchro.
 
 **2. Pas de verrou sur le NAS.** GitHub n'accepte un push que s'il prolonge la branche : c'est déjà le verrou. Le PC
 qui perd la course récupère, fusionne et repousse. Un verrou central ajouterait une panne possible sans rien protéger
@@ -125,8 +127,10 @@ repris : la corbeille, les copies de conflit de Joplin et les notes encore chiff
 - **Boutons** : le serveur attend les appuis par *long polling*, donc sans adresse de plus à ouvrir, et ignore les
   conversations qui ne sont pas les siennes. Un report reste dans son journal et ne touche pas aux notes ; il tombe si le
   todo est coché ou son rappel changé.
-- **Droits** : « Fait » est la seule écriture. Il repart d'une copie fraîche, coche, commite et pousse ; si un PC a poussé
+- **Droits** : « Fait » est la seule écriture dans les notes. Il repart d'une copie fraîche, coche, commite et pousse ; si un PC a poussé
   entre-temps, il recommence. Avec une clé en lecture seule, Telegram affiche le refus et le reste marche.
+- **Partages** : le jeton donné à l'app ouvre l'annonce des nouveautés et la gestion des liens. Il ne permet de publier une
+  note qu'à qui en connaît l'identifiant, et de lire que celles déjà partagées.
 - **Déploiement** : image construite sur le PC et poussée dans un registre privé, secrets uniquement sur le NAS. Pas de
   bleu/vert ni de Postgres : deux planificateurs actifs doubleraient les rappels, et une coupure de quelques secondes
   ne se voit pas.
@@ -155,3 +159,4 @@ profil.
 | **2. CLI et conflits** | *Fait, à éprouver au quotidien.* Synchro automatique, écran de comparaison des conflits, import Joplin | Deux PC utilisés une semaine sans intervention |
 | **3. NAS et Telegram** | *Fait, à éprouver au quotidien.* `notes-server`, image Docker, webhook, rappels et leurs boutons | Un rappel arrive à l'heure, et une seule fois, même après un redémarrage |
 | **4. Finition** | *Fait, l'agenda reste à essayer avec un vrai compte.* Profils, installeurs, annonce des nouvelles versions, Google Agenda en sens unique | Décision prise sur l'agenda |
+| **5. Partage web** | *Fait.* Une note s'ouvre par un lien, avec échéance et mot de passe facultatif | Les critères de [PARTAGE.md](PARTAGE.md) sont remplis |

@@ -10,8 +10,9 @@ note telle qu'elle est aujourd'hui, et ses modifications suivantes en rechargean
 
 ## Décisions
 
-- **Il faut le serveur.** Sans lui, l'app ne montre aucune commande de partage ; une phrase dans *Réglages › Serveur* dit
-  ce qu'il apporte.
+- **Il faut le serveur.** Sans lui, l'app ne montre ni bouton ni menu de partage ; le raccourci et une phrase dans
+  *Réglages › Serveur* disent ce qu'il apporte. Relié par une adresse en `http://`, celle de la maison, l'app prévient que
+  le lien n'ira pas plus loin.
 - **Les partages vivent sur le serveur** (`shares.db`, à côté du journal), pas dans le dépôt : arrêter un partage vaut à la
   seconde, sans attendre de synchro. C'est la seule donnée du serveur qu'on ne peut pas reconstruire ; la perdre coupe les
   liens, rien d'autre.
@@ -22,10 +23,12 @@ note telle qu'elle est aujourd'hui, et ses modifications suivantes en rechargean
 - **Ce que voit le destinataire** : le titre, le texte, les images citées, la date de modification, les échéances et les
   priorités des todos. **Ce qu'il ne voit pas** : carnet, profil, tags de la note, rappels, répétitions, date de fin des
   todos, commentaires HTML, identifiants, et le contenu des autres notes, dont le lien devient un simple texte.
-- **Les photos partent sans leurs métadonnées** : une photo de téléphone dit où elle a été prise.
+- **Les photos partent sans leurs métadonnées** : une photo de téléphone dit où elle a été prise. Le serveur les retire des
+  JPEG, PNG et WebP. Il ne sait pas le faire d'un AVIF : s'il en porte, l'image n'est pas montrée.
 - **Pas de JavaScript sur la page**, et une politique de sécurité qui l'interdit : une note ne peut rien exécuter.
 - **Hors des moteurs de recherche**, toujours. L'aperçu d'une messagerie montre le titre et le début du texte ; avec un mot
   de passe, seulement qu'une note est protégée.
+- **Le jeton du serveur publie** : qui l'a peut lister, créer et arrêter des partages. Il reste sur les PC de l'auteur.
 - **Langue** : le français ou l'anglais, selon le navigateur du destinataire.
 - **Une note à la corbeille n'est plus lisible** ; restaurée, son lien remarche. Effacée, son partage disparaît.
 
