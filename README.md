@@ -1,4 +1,6 @@
-# notesapp
+# Notes
+
+**Ouvre, écris, c'est noté : la prise de note n'a jamais été aussi simple.**
 
 Notes Markdown locales, synchronisées entre plusieurs PC par un dépôt GitHub privé.
 
@@ -54,6 +56,11 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit êtr
   range dans un autre profil.
 - **Profil à l'ouverture** : dans les réglages, sur chaque PC, choisis le dernier utilisé, toujours le même, ou selon
   l'heure et le jour. Un choix fait à la main tient jusqu'au prochain changement d'heure.
+- **Texte ou Markdown** : Ctrl+E passe de l'un à l'autre, et ce que tu ne changes pas reste écrit tel quel dans le fichier.
+  Du Markdown collé se met en forme ; Ctrl+Maj+V colle le texte brut. Un bloc HTML se modifie sur place, en source.
+- **Images** : colle, dépose ou choisis-les avec le bouton de la barre. Elles sont copiées dans le coffre et synchronisées.
+- **Citer une note** : `[[` puis quelques lettres, ou Ctrl+L ; une note qui n'existe pas encore se crée au passage. En bas
+  d'une note, la liste de celles qui la citent.
 - **Tableaux** : le bouton de la barre ouvre une grille où choisir la taille. Dans le tableau, Tab avance, Entrée descend
   et les poignées ajoutent, déplacent, alignent ou suppriment lignes et colonnes.
 - **Largeur des volets** : tire le bord droit des carnets ou de la liste, ou choisis-le avec Tab puis ← et →. Un
@@ -66,8 +73,8 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit êtr
   « Toutes les notes », sur tous les PC.
 - **Listes à part** : une liste d'envies ou de courses encombre les todos ? Clic droit sur la note, « Ne pas montrer dans
   Todos ». Ses cases se cochent toujours dans la note ; seules celles qui ont une échéance ou un rappel restent dans Todos.
-- **Échéance et rappel** : dans le texte, une pastille qui se clique pour la régler et s'efface d'un bloc. Copier un todo
-  copie aussi son rappel. Le mode Markdown montre l'écriture d'origine (`due:`, `remind:`).
+- **Échéance et rappel** : dans le texte, une pastille qui se clique pour la régler. Suppr, le curseur juste avant,
+  l'efface d'un bloc. Copier un todo copie aussi son rappel. Le mode Markdown montre l'écriture d'origine (`due:`, `remind:`).
 - **Todos** : ce qui est fini aujourd'hui reste sous la liste, et l'onglet « Terminés » garde l'historique par jour. Le
   champ du haut ajoute à la note « À trier » du profil (« Inbox » si l'app l'a créée en anglais), et comprend les
   échéances dans la langue de l'interface : « Appeler Paul demain 9h ». Cocher un todo répété écrit le suivant ; coché en
@@ -102,9 +109,10 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit êtr
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
 - **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
-  cherche aussi des nouveautés chaque minute (5 min en arrière-plan). L'état s'affiche en bas à gauche.
+  cherche aussi des nouveautés chaque minute (5 min en arrière-plan) ; avec le serveur, elles arrivent tout de suite.
+  L'état s'affiche en bas à gauche.
 - **Conflits** : si le même passage change sur deux PC, les deux versions sont gardées. « Comparer » permet de choisir
-  passage par passage ; le résultat s'annule.
+  passage par passage, ou de garder deux notes ; le résultat s'annule.
 - **Joplin** : Ctrl+K puis « Importer depuis Joplin ». Tu choisis les carnets à ranger dans le profil affiché. Joplin
   n'est pas modifié, et relancer l'import n'ajoute que les nouvelles notes.
 - **Mises à jour** : l'app signale une nouvelle version au démarrage, et dans les réglages sur demande. « Installer » la
@@ -127,7 +135,11 @@ Les touches d'origine, avant tes changements :
 | Ctrl+R | Échéance, rappel, priorité |
 | Ctrl+L, ou `[[` dans le texte | Citer une note |
 | Ctrl+Maj+T | Insérer un tableau |
-| Ctrl+B, Ctrl+I | Gras, italique |
+| Ctrl+B, Ctrl+I, Ctrl+Maj+S | Gras, italique, barré |
+| Ctrl+Maj+7, 8, 9 | Liste numérotée, à puces, de todos |
+| Ctrl+Alt+1 à 6, Ctrl+Alt+0 | Titres, texte simple |
+| Ctrl+Alt+C | Bloc de code |
+| Maj+Entrée | Aller à la ligne sans nouveau paragraphe |
 | Ctrl+S | Synchroniser |
 | Ctrl+Maj+P | Profil suivant, en boucle |
 | F1 | Guide des raccourcis |
@@ -147,8 +159,9 @@ cargo build --release
 $env:NOTES_VAULT = "C:\Notes"
 .\target\release\notes.exe new "Courses" -n Maison -b "- [ ] pain due:2027-01-05 p:1"
 .\target\release\notes.exe todos
+.\target\release\notes.exe list                  # aussi : show, search, link ; `notes --help` les détaille
 .\target\release\notes.exe profiles
-.\target\release\notes.exe -P Pro todos          # un seul profil ; aussi par la variable NOTES_PROFILE
+.\target\release\notes.exe -P Pro todos          # un profil ajouté dans l'app ; aussi par la variable NOTES_PROFILE
 .\target\release\notes.exe -P Pro new "Réunion"
 .\target\release\notes.exe import-joplin
 .\target\release\notes.exe sync
