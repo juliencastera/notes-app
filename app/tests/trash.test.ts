@@ -452,3 +452,23 @@ test("ouvrir une note supprimée propose de la voir", async () => {
   await eventually(() => expect(store.selectedId).toBe("b"));
   expect(store.toasts.at(-1)!.text).toContain("« a » est dans la corbeille");
 });
+
+test("la corbeille ouverte au clavier se parcourt tout de suite aux flèches", async () => {
+  Element.prototype.scrollIntoView ??= () => {};
+  Element.prototype.checkVisibility ??= () => true;
+  disk.notes = [row("x", null, T0), row("y", null, "2027-01-09T08:00:00Z")];
+  disk.notebooks = [];
+  vi.resetModules();
+  const { store } = await import("../src/lib/store.svelte");
+  await store.start();
+  const { mount, tick, unmount } = await import("svelte");
+  const Trash = (await import("../src/components/Trash.svelte")).default;
+  const app = mount(Trash, { target: document.body });
+  await tick();
+  await tick();
+  const line = () => (document.activeElement as HTMLElement).dataset.line;
+  expect(line()).toBe("x");
+  document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  expect(line()).toBe("y");
+  await unmount(app);
+});

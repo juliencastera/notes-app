@@ -93,9 +93,13 @@
     });
   });
 
-  // On arrive par un lien vers une note supprimée.
   onMount(() => {
-    if (store.previewing) resume();
+    // On arrive par un lien vers une note supprimée.
+    if (store.previewing) return resume();
+    // Arrivé au clavier depuis une note, le focus est parti avec elle : les flèches doivent marcher tout de suite.
+    void tick().then(() => {
+      if (document.activeElement === document.body) resume();
+    });
   });
 
   /** La ligne où est le focus, sinon la note lue. */
