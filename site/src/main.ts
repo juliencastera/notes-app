@@ -1,4 +1,4 @@
-import { day, EXAMPLES, inFile, onScreen, PHRASE, START, understand, type Piece, type Todo } from "./todo.ts";
+import { day, EXAMPLES, HOOK, inFile, look, onScreen, START, understand, type Piece, type Todo } from "./todo.ts";
 
 const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -7,51 +7,47 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 const field = $<HTMLTextAreaElement>("#phrase");
 const echo = $<HTMLElement>(".echo");
-const screen = $<HTMLElement>("#lignes");
-const source = $<HTMLElement>("#source");
+const source = $<HTMLElement>("#brouillon");
+const lines = $<HTMLElement>("#lignes");
 const status = $<HTMLElement>("#compris");
 const KEPT = 4;
 
-let todos: Todo[] = [...START];
-/** La frappe automatique en cours. Toute action du visiteur l'arrête. */
+/** L'exemple en train de s'écrire. Toute action du visiteur l'arrête. */
 let typing = 0;
 let speaking = 0;
 
 const cut = (pieces: Piece[]) =>
-  pieces.map(({ text, kind }) => {
-    if (!kind) return text;
+  pieces.map((piece) => {
+    if (!look(piece)) return piece.text;
     const token = document.createElement("span");
-    token.className = `token ${kind}`;
-    token.textContent = text;
+    token.className = look(piece);
+    token.textContent = piece.text;
     return token;
   });
 
-function row(todo: Todo, draft: boolean): HTMLLIElement {
+/** Un todo, tel que Notes l'affiche puis tel qu'il l'enregistre. */
+function row(todo: Todo): HTMLLIElement {
   const item = document.createElement("li");
-  item.classList.toggle("draft", draft);
+  item.className = "row";
   item.classList.toggle("done", !!todo.done);
+  const seen = document.createElement("label");
+  seen.className = "seen";
   const box = document.createElement("input");
   box.type = "checkbox";
   box.checked = !!todo.done;
-  box.disabled = draft;
-  const label = document.createElement("span");
-  label.append(...cut(onScreen(todo)));
-  box.setAttribute("aria-label", label.textContent!);
+  const words = document.createElement("span");
+  words.append(...cut(onScreen(todo)));
   box.addEventListener("change", () => {
     todo.done = box.checked ? day() : null;
-    const at = todos.indexOf(todo);
-    show();
-    screen.querySelectorAll<HTMLInputElement>("li:not(.draft) input")[at]?.focus();
+    const fresh = row(todo);
+    item.replaceWith(fresh);
+    fresh.querySelector("input")!.focus({ preventScroll: true });
   });
-  item.append(box, label);
-  return item;
-}
-
-function line(todo: Todo, draft: boolean): HTMLElement {
+  seen.append(box, words);
   const code = document.createElement("code");
-  code.classList.toggle("draft", draft);
   code.append(...cut(inFile(todo)));
-  return code;
+  item.append(seen, code);
+  return item;
 }
 
 function show() {
@@ -60,9 +56,7 @@ function show() {
   const mark = document.createElement("mark");
   mark.textContent = phrase.slice(from, to);
   echo.replaceChildren(phrase.slice(0, from), ...(to ? [mark] : []), phrase.slice(to) || "\u200b");
-  const all = todo.text ? [todo, ...todos] : todos;
-  screen.replaceChildren(...all.map((each) => row(each, each === todo)));
-  source.replaceChildren(...all.map((each) => line(each, each === todo)));
+  source.replaceChildren(...cut(inFile(todo)));
 }
 
 /** Dit à voix haute ce que Notes a compris, une fois la frappe posée. */
@@ -99,8 +93,6 @@ field.addEventListener("input", () => {
   speak();
 });
 field.addEventListener("focus", () => {
-  // Pris en pleine frappe automatique : la phrase se finit d'un coup.
-  if (typing && PHRASE.startsWith(field.value) && field.value !== PHRASE) field.value = PHRASE;
   typing++;
   show();
 });
@@ -114,61 +106,40 @@ field.form!.addEventListener("submit", (event) => {
   typing++;
   const { todo } = understand(field.value);
   if (!todo.text) return field.focus();
-  todos = [todo, ...todos].slice(0, KEPT);
+  const added = row(todo);
+  added.classList.add("added");
+  lines.prepend(added);
+  while (lines.children.length > KEPT) lines.lastElementChild!.remove();
   field.value = "";
   show();
   status.textContent = "Todo ajouté.";
-  for (const added of [screen.firstElementChild!, source.firstElementChild!]) added.classList.add("added");
   field.focus({ preventScroll: true });
 });
 document.querySelectorAll<HTMLButtonElement>("[data-example]").forEach((button, i) => {
   button.addEventListener("click", () => {
-    void type(EXAMPLES[i]!);
-    speak();
+    void type(EXAMPLES[i]!).then(speak);
   });
 });
 
+// La page date de sa construction : « demain » se recalcule ici.
+const hook = understand(HOOK).todo;
+$("#exemple .listed span").replaceChildren(...cut(onScreen(hook)));
+$("#exemple code").replaceChildren(...cut(inFile(hook)));
+lines.replaceChildren(...START.map(row));
 show();
-// La phrase s'écrit toute seule la première fois qu'on la voit, sauf si elle est déjà à l'écran.
-if (!calm.matches && field.getBoundingClientRect().top > innerHeight) {
-  field.value = "";
-  show();
-  const seen = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry!.isIntersecting) return;
-      seen.disconnect();
-      if (!typing) void type(PHRASE);
-    },
-    { rootMargin: "0px 0px -25% 0px" },
-  );
-  seen.observe(field);
-}
-
-/* ---------- Le serveur, allumé ou éteint ---------- */
-
-const server = $<HTMLElement>("#serveur");
-const toggle = $<HTMLButtonElement>(".switch");
-toggle.addEventListener("click", () => {
-  const on = toggle.getAttribute("aria-checked") !== "true";
-  toggle.setAttribute("aria-checked", String(on));
-  server.classList.toggle("off", !on);
-  $("#effet").textContent = on
-    ? "Il tourne chez toi, avec Docker. Éteint, il n'arrête que ce qu'il ajoute."
-    : "Éteint : rappels, partages et arrivée immédiate s'arrêtent. Tes PC se synchronisent toujours.";
-});
 
 /* ---------- Les thèmes ---------- */
 
 const themes = $<HTMLElement>(".themes");
 const shot = () => themes.querySelector(`[data-shot="${themes.dataset.theme}"]`);
 function wear() {
-  const { value } = themes.querySelector<HTMLInputElement>("input:checked")!;
+  const { value, labels } = themes.querySelector<HTMLInputElement>("input:checked")!;
   if (value === themes.dataset.theme) return;
   themes.querySelector(".under")?.classList.remove("under");
-  // L'ancienne capture reste dessous, le temps que la nouvelle se déplie.
+  // L'ancienne capture reste dessous, le temps que la nouvelle la recouvre.
   shot()?.classList.add("under");
   themes.dataset.theme = value;
-  shot()?.classList.add("unfolds");
+  $("#theme").textContent = labels![0]!.textContent;
 }
 themes.addEventListener("change", wear);
 // Le navigateur garde le choix quand on recharge la page.
@@ -176,17 +147,3 @@ wear();
 // Les autres captures ne partent qu'au premier signe d'intérêt.
 const fetchAll = () => themes.querySelectorAll("img").forEach((image) => (image.loading = "eager"));
 for (const sign of ["pointerover", "focusin"]) $("fieldset").addEventListener(sign, fetchAll, { once: true });
-
-/* ---------- Boutons qui suivent le pointeur ---------- */
-
-if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
-  for (const button of document.querySelectorAll<HTMLElement>("[data-magnet]")) {
-    button.addEventListener("pointermove", ({ clientX, clientY }) => {
-      if (calm.matches) return;
-      const { left, top, width, height } = button.getBoundingClientRect();
-      const pull = (at: number, start: number, size: number) => Math.max(-9, Math.min(9, (at - start - size / 2) * 0.16));
-      button.style.translate = `${pull(clientX, left, width)}px ${pull(clientY, top, height)}px`;
-    });
-    button.addEventListener("pointerleave", () => (button.style.translate = ""));
-  }
-}

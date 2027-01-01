@@ -22,11 +22,11 @@ function prerender(): Plugin {
   return {
     name: "prerender",
     configureServer: (dev) => void (server = dev),
-    async transformIndexHtml(html) {
+    async transformIndexHtml(html, { path }) {
       const own = server ? undefined : await createServer({ server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
       try {
-        const { page } = (await (server ?? own)!.ssrLoadModule("/src/page.ts")) as typeof import("./src/page.ts");
-        const { head, body } = page();
+        const { page, lost } = (await (server ?? own)!.ssrLoadModule("/src/page.ts")) as typeof import("./src/page.ts");
+        const { head, body } = path.endsWith("/404.html") ? lost() : page();
         return html.replace("<!--head-->", () => head).replace("<!--page-->", () => body);
       } finally {
         await own?.close();
@@ -57,5 +57,5 @@ export default defineConfig({
   plugins: [svelte(), themes, prerender(), compressed],
   server: { port: 5184, strictPort: true, fs: { allow: [".."] } },
   preview: { port: 5185, strictPort: true },
-  build: { target: "es2022", modulePreload: { polyfill: false }, assetsInlineLimit: 0 },
+  build: { target: "es2022", modulePreload: { polyfill: false }, assetsInlineLimit: 0, rolldownOptions: { input: ["index.html", "404.html"] } },
 });

@@ -8,9 +8,11 @@ export interface Todo {
   done: string | null;
 }
 
-export type Piece = { text: string; kind?: TokenKind };
+export type Piece = { text: string; kind?: TokenKind; value?: string; words?: boolean };
 
-export const PHRASE = "Rappeler le menuisier demain 9h";
+/** L'exemple à côté du titre, puis celui de l'essai. */
+export const HOOK = "Rappeler le menuisier demain 9h";
+export const PHRASE = "Appeler le dentiste lundi 9h";
 export const EXAMPLES = ["Arroser les plantes dans 3 jours", "Dîner chez Léa samedi 20h", "Renouveler le passeport le 12 mars"];
 
 export const day = (ago = 0) => localMinute(new Date(Date.now() - ago * 86_400_000)).slice(0, 10);
@@ -29,14 +31,24 @@ function pieces(text: string, label: (kind: TokenKind, value: string) => string)
   let at = 0;
   for (const { kind, value, from, to } of findTokens(text)) {
     if (from > at) list.push({ text: text.slice(at, from) });
-    list.push({ text: label(kind, value), kind });
+    list.push({ text: label(kind, value), kind, value });
     at = to;
   }
   if (at < text.length) list.push({ text: text.slice(at) });
   return list;
 }
 
-export const onScreen = (todo: Todo) => pieces(whole(todo), (kind, value) => tokenLabel({ kind, value }));
+/** La classe d'un morceau ; aucune pour le reste de la ligne. Dans l'application, chaque priorité a sa teinte. */
+export const look = ({ kind, value, words }: Piece) =>
+  !kind ? (words ? "words" : "") : `token ${kind}${kind === "priority" ? ` p${value}` : ""}`;
+
+/** L'espace avant une pastille reste à part : un todo coché ne la raye pas. */
+export const onScreen = (todo: Todo) =>
+  pieces(whole(todo), (kind, value) => tokenLabel({ kind, value })).flatMap((piece): Piece[] => {
+    if (piece.kind) return [piece];
+    const words = piece.text.trim();
+    return words ? [{ text: words, words: true }, { text: " " }] : [piece];
+  });
 
 export function inFile(todo: Todo): Piece[] {
   const names: Partial<Record<TokenKind, string>> = { priority: "p:", tag: "#" };
@@ -44,6 +56,7 @@ export function inFile(todo: Todo): Piece[] {
 }
 
 export const START: readonly Todo[] = [
-  { text: "Acheter les équerres #maison", done: null },
+  { text: `Payer le loyer due:${day(-4)} every:month remind:-1d`, done: null },
+  { text: `Confirmer la chambre p:1 due:${day(-3)}T18:00 #famille`, done: null },
   { text: "Mesurer le mur", done: day(1) },
 ];

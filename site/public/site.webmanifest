@@ -1,13 +1,13 @@
 {
   "name": "Notes",
   "short_name": "Notes",
-  "description": "Tes notes et tes todos en Markdown, synchronisés par ton dépôt GitHub privé.",
+  "description": "Les cases à cocher de toutes tes notes, dans une seule liste rangée par date.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",
   "display": "browser",
-  "background_color": "#0d5c6b",
-  "theme_color": "#0d5c6b",
+  "background_color": "#ff6b1f",
+  "theme_color": "#ff6b1f",
   "icons": [
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

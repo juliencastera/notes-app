@@ -4,22 +4,61 @@ export const SITE = "https://notes.blinks.dev";
 export const REPO = "https://github.com/juliencastera/notes-app";
 export const DOWNLOAD = `${REPO}/releases/latest`;
 
-export const TITLE = "Notes : tes notes et todos en Markdown, dans ton GitHub";
+export const TITLE = "Notes : ne recopie plus tes notes dans une todo-list";
 export const DESCRIPTION =
-  "Application de bureau pour Windows, Debian et Ubuntu. Tes notes et tes todos sont des fichiers Markdown, synchronisés entre tes PC par ton dépôt GitHub privé.";
+  "Notes réunit les cases à cocher de toutes tes notes dans une liste rangée par date. Pour Windows, Debian et Ubuntu, synchronisé entre tes PC par ton GitHub.";
 
-/** La page est une liste de todos : chaque partie se coche quand on y arrive. */
-export const PARTS = [
-  ["ecrire", "Écrire une ligne"],
-  ["week-end", "Préparer un week-end"],
-  ["chez-soi", "Garder ses notes chez soi"],
-  ["couleurs", "Choisir ses couleurs"],
-  ["oublier", "Ne rien oublier"],
-  ["questions", "Poser ses questions"],
-  ["installer", "Installer Notes"],
-] as const;
+/** Les touches d'origine, telles que les liste F1. */
+export const KEYS: readonly (readonly [keys: string, effect: string])[] = [
+  ["Ctrl+N", "Une nouvelle note"],
+  ["[[", "Faire un lien vers une autre note, ou la créer au passage"],
+  ["Ctrl+T", "Faire de la ligne un todo"],
+  ["Ctrl+R", "Donner une date, un rappel ou une priorité"],
+  ["Ctrl+E", "Voir la note en Markdown, et revenir"],
+  ["Ctrl+Maj+F", "Chercher dans toutes les notes"],
+  ["Ctrl+Maj+P", "Changer de profil : perso et pro ne se mélangent pas à l'écran"],
+  ["F11", "Masquer tout, sauf la page"],
+  ["F1", "Toutes les touches. Chacune se change, et te suit sur tes autres PC"],
+];
 
-export type Part = (typeof PARTS)[number][0];
+/** Les jetons d'un todo, détaillés dans docs/FORMAT.md. */
+export const TOKENS: readonly (readonly [token: string, meaning: string])[] = [
+  ["due:", "pour quand, avec ou sans heure"],
+  ["remind:", "le rappel, une heure avant ou à une date"],
+  ["every:", "chaque jour, semaine ou mois"],
+  ["p:1", "la priorité, de 1 à 3"],
+  ["#", "un tag"],
+  ["done:", "le jour où c'est fait"],
+];
+
+/** Un vrai coffre de démonstration : chemins et contenu suivent docs/FORMAT.md. */
+export const TREE: readonly (readonly [path: string, meaning: string, open?: boolean])[] = [
+  ["meta/vault.yml", "la version du format"],
+  ["profiles/pro.yml", "un profil"],
+  ["notebooks/maison.yml", "un carnet"],
+  ["notes/2026/01MB1EFY20E6Z97V6V455W2E29.md", "une note", true],
+  ["assets/d6/d6ce84b1d9ca947a….jpg", "une image"],
+];
+export const FILE = `---
+id: 01MB1EFY20E6Z97V6V455W2E29
+title: Étagère du salon
+notebook: maison
+tags:
+- travaux
+created: 2026-12-29T17:45:12Z
+updated: 2026-12-29T17:45:12Z
+---
+
+Trois planches de chêne, 120 × 25 cm, entre les deux fenêtres.
+
+- [x] Mesurer le mur done:2026-12-29
+- [ ] Rappeler le menuisier p:1 due:2027-01-02T09:00 remind:-15m
+- [ ] Acheter les équerres due:2027-01-05
+
+| Devis | Bois | Pose | Total |
+|:--|--:|--:|--:|
+| Atelier du coin | 180 € | 90 € | 270 € |
+| Scierie | 145 € | – | 145 € |`;
 
 export const QUESTIONS: readonly (readonly [question: string, answer: string])[] = [
   [
@@ -83,7 +122,8 @@ export const structured = () => ({
       inLanguage: ["fr", "en"],
       featureList: [
         "Éditeur Markdown, en texte mis en forme ou en source",
-        "Todos avec échéance, rappel, priorité et répétition",
+        "Todos de toutes les notes réunis dans une liste, par échéance",
+        "Échéance, rappel, priorité et répétition pour chaque todo",
         "Synchronisation entre PC par un dépôt GitHub privé",
         "Comparaison des conflits passage par passage",
         "Partage d'une note par un lien",

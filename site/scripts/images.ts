@@ -9,9 +9,6 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp, { type Region } from "sharp";
 
-const WIDE = [640, 960, 1280, 1920];
-const NARROW = [420, 640, 828, 1108];
-
 interface Shot {
   /** Nom de la capture, s'il diffère. */
   from?: string;
@@ -19,30 +16,27 @@ interface Shot {
   crop?: Region;
 }
 
-// Les quatre étapes du week-end : la même fenêtre, cadrée au même format.
-const NOTE_PANE = { left: 914, top: 0, width: 1646, height: 1219 };
-const STEP = [640, 845, 1280, 1646];
+// Captures prises à l'échelle 2. Chacune est cadrée pour s'afficher à sa vraie taille, et rester lisible.
+const NARROW = [375, 560, 750];
+const THEMES = ["notes-light", "papier", "brume", "notes-dark", "one-dark", "terracotta", "foret"];
+const theme = (id: string): [string, Shot][] => [
+  // La liste et la note, sans la barre des carnets.
+  [`theme-${id}`, { widths: [1155, 1732, 2310], crop: { left: 410, top: 0, width: 2310, height: 1240 } }],
+  // Le texte seul : sur un écran étroit, la barre d'outils le repousserait.
+  [`theme-m-${id}`, { widths: NARROW, crop: { left: 0, top: 236, width: 750, height: 640 } }],
+];
 
 const SHOTS: Record<string, Shot> = {
-  note: { widths: [...WIDE, 2560] },
-  "week-note": { from: "note", widths: STEP, crop: NOTE_PANE },
-  "week-markdown": { from: "markdown", widths: STEP, crop: NOTE_PANE },
-  "week-todos": { from: "todos-dit", widths: STEP, crop: { left: 400, top: 0, width: 2160, height: 1600 } },
-  "week-partage": { from: "partage-pc", widths: STEP, crop: { left: 200, top: 0, width: 2160, height: 1600 } },
-  aller: { from: "aller-m", widths: NARROW, crop: { left: 0, top: 0, width: 1108, height: 800 } },
-  comparer: { widths: STEP, crop: { left: 914, top: 0, width: 1646, height: 790 } },
-  "theme-notes-light": { from: "note", widths: WIDE },
-  "theme-papier": { widths: WIDE },
-  "theme-brume": { widths: WIDE },
-  "theme-notes-dark": { widths: WIDE },
-  "theme-one-dark": { widths: WIDE },
-  "theme-terracotta": { widths: WIDE },
-  "theme-foret": { widths: WIDE },
-  "note-m": { widths: NARROW },
-  "markdown-m": { widths: NARROW },
-  "todos-m": { widths: NARROW },
-  "comparer-m": { widths: NARROW, crop: { left: 0, top: 0, width: 1281, height: 830 } },
-  "partage-tel": { widths: [360, 540, 780], crop: { left: 0, top: 62, width: 780, height: 1180 } },
+  note: { from: "hero", widths: [700, 1000, 1360, 1980, 2720] },
+  "note-m": { from: "hero-375", widths: NARROW, crop: { left: 0, top: 268, width: 730, height: 820 } },
+  todos: { widths: [774, 1160, 1548], crop: { left: 412, top: 0, width: 1548, height: 1180 } },
+  "todos-m": { from: "todos-400", widths: [400, 600, 800], crop: { left: 0, top: 0, width: 800, height: 746 } },
+  aller: { widths: [375, 644, 966, 1376], crop: { left: 412, top: 92, width: 1376, height: 500 } },
+  "aller-m": { from: "aller-400", widths: [400, 600, 800], crop: { left: 0, top: 88, width: 800, height: 400 } },
+  comparer: { widths: [716, 1074, 1432], crop: { left: 928, top: 0, width: 1432, height: 810 } },
+  "comparer-m": { from: "comparer-850", widths: [436, 654, 872], crop: { left: 828, top: 0, width: 872, height: 1110 } },
+  partage: { widths: [300, 390, 585, 780] },
+  ...Object.fromEntries(THEMES.flatMap(theme)),
 };
 
 const source = process.argv[2];
