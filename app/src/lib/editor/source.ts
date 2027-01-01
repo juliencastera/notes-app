@@ -1,5 +1,5 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { markdown, markdownKeymap, markdownLanguage, pasteURLAsLink } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorSelection, EditorState, Prec } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
@@ -11,6 +11,9 @@ import { blankTable } from "./table";
 import { tickedByHand } from "./ticking";
 import { type Action, type EditorEvents, imagesIn, isBlank, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 import { t } from "../lang";
+
+// Sans ce que `markdown()` ajoute pour le HTML : il fermerait les balises pendant qu'on les tape, `</div>` en double.
+const { language } = markdown({ base: markdownLanguage });
 
 const highlight = HighlightStyle.define([
   { tag: tags.heading, color: "var(--heading)", fontWeight: "650" },
@@ -80,7 +83,9 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       sourceFinding,
       drawSelection(),
       EditorView.lineWrapping,
-      markdown({ base: markdownLanguage }),
+      language,
+      pasteURLAsLink,
+      Prec.high(keymap.of(markdownKeymap)),
       syntaxHighlighting(highlight),
       placeholder(t("Écris en Markdown. « [[ » pour citer une autre note.", "Write in Markdown. “[[” to link to another note.")),
       EditorView.contentAttributes.of({ "aria-label": t("Texte de la note en Markdown", "Note text in Markdown") }),
