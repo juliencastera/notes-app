@@ -117,10 +117,18 @@ impl Vault {
 
     pub fn open(root: &Path) -> Result<Self> {
         ensure!(
+            root.is_dir(),
+            tr!(
+                "le dossier {} est introuvable",
+                "the folder {} can't be found",
+                root.display()
+            )
+        );
+        ensure!(
             root.join(MARKER).is_file() && root.join(".git").is_dir(),
             tr!(
-                "{} n'est pas un coffre (lance `notes init`)",
-                "{} is not a vault (run `notes init`)",
+                "le dossier {} n'est pas un coffre de notes",
+                "the folder {} is not a notes vault",
                 root.display()
             )
         );
@@ -633,6 +641,14 @@ mod tests {
         assert_eq!(slugify("../../etc"), "etc");
         assert_eq!(slugify("CON"), "n-con");
         assert_eq!(slugify("日本").len(), 26);
+    }
+
+    #[test]
+    fn un_dossier_qui_ne_s_ouvre_pas_dit_pourquoi() {
+        let dir = tempfile::tempdir().unwrap();
+        let refusal = |path: &Path| Vault::open(path).err().unwrap().to_string();
+        assert!(refusal(dir.path()).ends_with("n'est pas un coffre de notes"));
+        assert!(refusal(&dir.path().join("parti")).ends_with("est introuvable"));
     }
 
     #[test]

@@ -118,7 +118,10 @@ impl Note {
     pub fn plain(&self, limit: usize) -> (String, String) {
         let mut text = String::new();
         let mut hidden = String::new();
-        for event in Parser::new_ext(&self.body, Options::ENABLE_TASKLISTS | Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH) {
+        for event in Parser::new_ext(
+            &self.body,
+            Options::ENABLE_TASKLISTS | Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+        ) {
             match event {
                 Event::Text(part) | Event::Code(part) => text.push_str(&part),
                 // Fin d'un bloc seulement : après un lien ou du gras, la phrase continue.
