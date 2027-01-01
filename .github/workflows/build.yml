@@ -1,5 +1,5 @@
 # Teste puis construit l'installeur Windows et le paquet Debian/Ubuntu.
-# Sur une branche : simple vérification. Depuis release.yml : les fichiers partent dans la release.
+# À chaque push, `main` compris : simple vérification. Depuis release.yml : les fichiers partent dans la release.
 name: build
 
 on:
@@ -12,15 +12,15 @@ on:
       TAURI_SIGNING_PRIVATE_KEY:
         required: false
   push:
-    branches-ignore: [main, "release-please--**"]
+    branches-ignore: ["release-please--**"]
 
 permissions:
   contents: read
 
 # Un nouveau push rend inutile la vérification du précédent ; une release, elle, va toujours au bout.
 concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: build-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ !inputs.ref }}
 
 jobs:
   package:
@@ -85,7 +85,7 @@ jobs:
           cargo clippy --locked --workspace --all-targets -- -D warnings
           cargo test --locked --workspace
 
-      # Seule une release est signée : les branches se construisent sans la clé.
+      # Seule une release est signée : les vérifications se construisent sans la clé.
       - run: pnpm tauri build --bundles ${{ matrix.bundle }} ${{ inputs.ref && '--config src-tauri/tauri.release.conf.json' || '' }} -- --locked
         working-directory: app
         env:

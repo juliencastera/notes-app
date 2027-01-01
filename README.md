@@ -199,8 +199,9 @@ Les messages suivent [Conventional Commits](https://www.conventionalcommits.org/
 `docs: …`. `pnpm commit`, depuis `app/`, les compose avec commitizen.
 
 À chaque push sur `main`, release-please met à jour une PR « release » : numéro de version et `CHANGELOG.md`. La
-fusionner publie la release, puis GitHub Actions y ajoute l'installeur Windows et le paquet Debian/Ubuntu. Sur les autres
-branches, les mêmes tests et les mêmes builds tournent sans rien publier.
+fusionner publie la release, puis GitHub Actions y ajoute l'installeur Windows et le paquet Debian/Ubuntu. À chaque
+push, sur `main` comme ailleurs, les mêmes tests et les mêmes builds tournent sans rien publier : attends qu'ils soient
+verts avant de fusionner.
 
 À régler une fois dans GitHub :
 
