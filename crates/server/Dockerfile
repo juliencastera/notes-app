@@ -7,13 +7,14 @@ COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target \
     cargo build --release --locked -p notes-server && cp target/release/notes-server /notes-server
 
-# La page de présentation ; elle reprend du code et les thèmes de l'application.
+# La page de présentation ; elle reprend du code et les thèmes de l'application, les jetons et les polices du serveur.
 FROM node:24-slim AS site
 RUN npm install --global pnpm@10.34.10
 WORKDIR /src/site
 COPY site/package.json site/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY app/src/lib /src/app/src/lib
+COPY crates/server/assets /src/crates/server/assets
 COPY site .
 RUN pnpm build
 

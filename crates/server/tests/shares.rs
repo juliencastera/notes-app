@@ -226,9 +226,7 @@ async fn du_partage_a_l_arret() {
         .await;
     world.edit(id, "");
     world
-        .until(&path, "la note vide", |_, page| {
-            page.contains("vide pour l&#39;instant") || page.contains("vide pour l'instant")
-        })
+        .until(&path, "la note vide", |_, page| page.contains("vide pour l’instant"))
         .await;
 
     // À la corbeille, elle ne se lit plus ; restaurée, le même lien remarche.

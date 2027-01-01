@@ -7,18 +7,24 @@ use std::path::Path;
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use tower_http::services::ServeDir;
+use tower_http::services::{ServeDir, ServeFile};
+use tower_http::set_status::SetStatus;
 
 /// Tout vient d'ici : ni script, ni image, ni police d'ailleurs.
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; \
                       connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-pub struct Site(ServeDir);
+/// Une adresse inconnue répond `404.html`, avec le bon code.
+pub struct Site(ServeDir<SetStatus<ServeFile>>);
 
 impl Site {
     pub fn new(dir: &Path) -> Self {
         // Les copies compressées sont prêtes à côté de chaque fichier.
-        Site(ServeDir::new(dir).precompressed_br().precompressed_gzip())
+        let lost = ServeFile::new(dir.join("404.html"))
+            .precompressed_br()
+            .precompressed_gzip();
+        let files = ServeDir::new(dir).precompressed_br().precompressed_gzip();
+        Site(files.not_found_service(lost))
     }
 
     pub async fn serve(&self, request: Request) -> Response {

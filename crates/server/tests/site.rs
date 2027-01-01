@@ -17,6 +17,7 @@ async fn start(site: bool) -> (String, tempfile::TempDir) {
     for (name, text) in [
         ("index.html", "<h1>Notes</h1>"),
         ("index.html.br", "br"),
+        ("404.html", "<h1>Perdu</h1>"),
         ("assets/a.1234.js", "1"),
         ("icon.svg", "celle du site"),
     ] {
@@ -65,7 +66,8 @@ async fn la_page_vit_a_cote_du_serveur() {
     assert_eq!(get("/events").await.status(), StatusCode::UNAUTHORIZED);
     let share = get("/p/inconnu").await;
     assert_eq!(share.status(), StatusCode::NOT_FOUND);
-    assert!(share.text().await.unwrap().contains("<html"));
+    // « Découvrir Notes » mène alors à la page de présentation.
+    assert!(share.text().await.unwrap().contains("<a href=\"/\""));
     for missing in [
         "/assets/b.js",
         "/%2e%2e/data/shares.db",
@@ -75,12 +77,16 @@ async fn la_page_vit_a_cote_du_serveur() {
         let reply = get(missing).await;
         assert_eq!(reply.status(), StatusCode::NOT_FOUND, "{missing}");
         assert!(!reply.headers()["cache-control"].to_str().unwrap().contains("immutable"));
+        assert!(reply.headers().contains_key("content-security-policy"));
+        assert_eq!(reply.text().await.unwrap(), "<h1>Perdu</h1>", "{missing}");
     }
 }
 
 #[tokio::test]
 async fn sans_reglage_pas_de_page() {
     let (url, _dir) = start(false).await;
+    let share = reqwest::get(format!("{url}/p/inconnu")).await.unwrap();
+    assert!(share.text().await.unwrap().contains("<a href=\"https://github.com/"));
     for path in ["/", "/index.html", "/assets/a.1234.js"] {
         let reply = reqwest::get(format!("{url}{path}")).await.unwrap();
         assert_eq!(reply.status(), StatusCode::NOT_FOUND, "{path}");

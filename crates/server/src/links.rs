@@ -37,11 +37,19 @@ pub fn router(server: &Arc<Server>) -> Router<Arc<Server>> {
         .route("/p/{token}/{file}", get(picture))
         .route(
             "/icon.svg",
-            get(async || icon("image/svg+xml", include_bytes!("../assets/icon.svg"))),
+            get(async || asset("image/svg+xml", include_bytes!("../assets/icon.svg"))),
         )
         .route(
             "/icon.png",
-            get(async || icon("image/png", include_bytes!("../assets/icon.png"))),
+            get(async || asset("image/png", include_bytes!("../assets/icon.png"))),
+        )
+        .route(
+            "/fonts/radio-canada-big.woff2",
+            get(async || asset("font/woff2", include_bytes!("../assets/fonts/radio-canada-big.woff2"))),
+        )
+        .route(
+            "/fonts/commit-mono.woff2",
+            get(async || asset("font/woff2", include_bytes!("../assets/fonts/commit-mono.woff2"))),
         )
         .layer(CompressionLayer::new())
         .fallback(lost);
@@ -185,8 +193,14 @@ fn gate(server: &Server, token: &str, headers: &HeaderMap) -> Gate {
     }
 }
 
+fn visitor(server: &Server, headers: &HeaderMap) -> Visitor {
+    let mut visitor = Visitor::new(headers);
+    visitor.presented = server.site.is_some();
+    visitor
+}
+
 async fn read(State(server): State<Arc<Server>>, Path(token): Path<String>, headers: HeaderMap) -> Response {
-    let visitor = Visitor::new(&headers);
+    let visitor = visitor(&server, &headers);
     match gate(&server, &token, &headers) {
         Gate::Open(shown) => html(StatusCode::OK, page::note(&visitor, &shown.sheet)),
         Gate::Locked(_) => html(StatusCode::OK, page::password(&visitor, &token, None)),
@@ -205,7 +219,7 @@ async fn unlock(
     headers: HeaderMap,
     given: Result<Form<Given>, axum::extract::rejection::FormRejection>,
 ) -> Response {
-    let visitor = Visitor::new(&headers);
+    let visitor = visitor(&server, &headers);
     let hash = match gate(&server, &token, &headers) {
         Gate::Open(_) => return to_note(&token, None),
         Gate::Locked(hash) => hash,
@@ -318,7 +332,7 @@ async fn picture(
     response
 }
 
-fn icon(kind: &'static str, bytes: &'static [u8]) -> Response {
+fn asset(kind: &'static str, bytes: &'static [u8]) -> Response {
     let headers = [
         (header::CONTENT_TYPE, kind),
         (header::CACHE_CONTROL, "public, max-age=86400"),
@@ -329,7 +343,7 @@ fn icon(kind: &'static str, bytes: &'static [u8]) -> Response {
 /// Un lien abîmé en route mérite une explication ; le reste va à la page de présentation, s'il y en a une.
 async fn lost(State(server): State<Arc<Server>>, request: Request) -> Response {
     if request.uri().path().starts_with("/p/") {
-        return closed(&Visitor::new(request.headers()), &Notice::Missing);
+        return closed(&visitor(&server, request.headers()), &Notice::Missing);
     }
     match &server.site {
         Some(site) => site.serve(request).await,

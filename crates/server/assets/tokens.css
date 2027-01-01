@@ -1,0 +1,118 @@
+/* Les jetons de Notes sur le web. Le site (`site/src/site.css`) et les notes partagées (`page.css`) n'ont que ceux-ci :
+   aucune taille, couleur ou arrondi ne s'écrit ailleurs. */
+:root {
+  /* Couleurs. La couverture orange ne porte que de l'encre : du blanc n'y serait pas lisible. */
+  --orange: #ff6b1f;
+  --orange-wash: #ffe9dd;
+  --ink: #0c1e22;
+  --ink-raised: #16303a;
+  --ink-line: #35505a;
+  --ice: #b0c4c9;
+  --paper: #ffffff;
+  --mist: #eef3f4;
+  --slate: #475a5f;
+  --line: #c6d1d3;
+
+  /* Les pastilles de l'application, dans son thème clair (`app/src/lib/themes.ts`) : une teinte, deux tons. */
+  --chip-ink: 0.42 0.11;
+  --chip-wash: 0.925 0.05;
+  --teal: 212;
+  --violet: 300;
+  --red: 25;
+  --amber: 55;
+  --blue: 258;
+
+  /* Lettres. */
+  --sans: "Radio Canada Big", "Radio Canada Big de secours", system-ui, sans-serif;
+  --mono: "Commit Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --regular: 400;
+  --medium: 500;
+  --bold: 600;
+
+  /* Échelle : du titre de couverture à la mention. */
+  --t-cover: clamp(2.5rem, min(12.5vw, 1.6rem + 6.9vw), 6rem);
+  /* Le titre de couverture, quand il partage la ligne avec un texte. */
+  --t-cover-beside: min(7.5vw, 6rem);
+  --t-title: clamp(2.125rem, 1.45rem + 2.9vw, 3.75rem);
+  --t-sub: clamp(1.75rem, 1.35rem + 1.7vw, 2.75rem);
+  --t-phrase: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  --t-head: clamp(1.3125rem, 1.2rem + 0.5vw, 1.625rem);
+  --t-lead: clamp(1.1875rem, 1.12rem + 0.3vw, 1.375rem);
+  --t-body: 1.0625rem;
+  --t-small: 0.9375rem;
+  --t-code: 0.875rem;
+  --lh-cover: 0.96;
+  --lh-title: 1.06;
+  --lh-head: 1.22;
+  --lh-phrase: 1.3;
+  --lh-body: 1.55;
+  --track-cover: -0.035em;
+  --track-title: -0.025em;
+
+  /* Espacements. */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --s7: 3rem;
+  --s8: 4rem;
+  --s9: 6rem;
+  --s10: clamp(4.5rem, 2.5rem + 7.5vw, 9rem);
+  /* Ce que la fenêtre recouvre de la couverture. */
+  --lap: clamp(9rem, 24vw, 24rem);
+  --gutter: clamp(1.25rem, 4.5vw, 4rem);
+  --measure: 40rem;
+  --page-width: 90rem;
+  /* Une colonne étroite : une marge, un libellé, un texte à côté d'un bouton. */
+  --aside: 14rem;
+  --label: 5.5rem;
+  /* La fenêtre de l'application, quand elle garde sa vraie taille. */
+  --window: 68.75rem;
+  --window-wide: 72.1875rem;
+  --window-tall: 38.75rem;
+
+  /* Angles droits partout, sauf les fenêtres de l'application, ses pastilles et le code dans une note. */
+  --r-window: 0.625rem;
+  --r-key: 0.1875rem;
+  --r-chip: 0.3125rem;
+  --hair: 1px;
+  --rule: 2px;
+  --target: 3rem;
+  --box: 1.25rem;
+  --dot: 1rem;
+  --dot-rule: 0.3125rem;
+  --icon: 1.75rem;
+  /* La coche, selon la case. */
+  --tick: 64%;
+  /* Le soulignement et les pastilles suivent la taille du texte. */
+  --under: 0.2em;
+  --pill: 0.1em 0.4em;
+  /* Aligne la chasse fixe sur la première ligne du texte voisin. */
+  --nudge: 0.2rem;
+
+  --quick: 0.16s;
+  --slow: 0.5s;
+  --land: 0.9s;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Mêmes largeurs et hauteurs que la vraie : rien ne bouge quand elle arrive. */
+@font-face {
+  font-family: "Radio Canada Big de secours";
+  src: local("Arial");
+  size-adjust: 99.5%;
+  ascent-override: 100.5%;
+  descent-override: 31.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Radio Canada Big de secours";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 600;
+  size-adjust: 93.9%;
+  ascent-override: 106.5%;
+  descent-override: 33%;
+  line-gap-override: 0%;
+}
