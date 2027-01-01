@@ -57,6 +57,7 @@ struct Content {
 type Chats = HashMap<String, Backoff>;
 
 pub async fn run(server: Arc<Server>) -> ! {
+    show(server.clone()).await;
     // `None` : pas encore lu. Ne jamais confondre avec « aucun todo », qui viderait l'agenda.
     let mut content: Option<Content> = None;
     let mut next_read = Instant::now();
@@ -121,6 +122,17 @@ pub async fn run(server: Arc<Server>) -> ! {
     }
 }
 
+/// Les notes partagées s'ouvrent dès le démarrage, même si GitHub ne répond pas : la copie d'hier vaut mieux que rien.
+async fn show(server: Arc<Server>) {
+    let shown = tokio::task::spawn_blocking(move || match server.mirror().vault()? {
+        Some(vault) => server.shares.refresh(&vault),
+        None => Ok(()),
+    });
+    if let Err(error) = shown.await.map_err(Into::into).flatten() {
+        eprintln!("partages : {error:#}");
+    }
+}
+
 /// Les notes si le dépôt a changé (ou si `always`).
 async fn read(server: Arc<Server>, always: bool) -> Result<Option<Content>> {
     tokio::task::spawn_blocking(move || {
@@ -130,7 +142,7 @@ async fn read(server: Arc<Server>, always: bool) -> Result<Option<Content>> {
             if !(changed || always || dirty) {
                 return Ok(None);
             }
-            load(&mirror).map(Some)
+            load(&server, &mirror).map(Some)
         });
         if read.is_err() {
             server.dirty.fetch_or(dirty, Ordering::Relaxed);
@@ -140,10 +152,11 @@ async fn read(server: Arc<Server>, always: bool) -> Result<Option<Content>> {
     .await?
 }
 
-fn load(mirror: &Mirror) -> Result<Content> {
+fn load(server: &Server, mirror: &Mirror) -> Result<Content> {
     let Some(vault) = mirror.vault()? else {
         return Ok(Content::default());
     };
+    server.shares.refresh(&vault)?;
     let mut index = notes_core::Index::open(&vault)?;
     for problem in index.refresh(&vault)? {
         eprintln!("note illisible : {problem}");

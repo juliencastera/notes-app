@@ -7,9 +7,12 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+argon2 = "0.6"
 axum = "0.8"
+base64 = "0.22"
 chrono.workspace = true
 futures-util = { version = "0.3", default-features = false }
+getrandom = "0.4"
 hmac = "0.12"
 jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
 notes-core.workspace = true
@@ -20,6 +23,7 @@ serde_json.workspace = true
 sha2.workspace = true
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.7", features = ["compression-gzip"] }
 
 [dev-dependencies]
 aws-lc-rs = "1"

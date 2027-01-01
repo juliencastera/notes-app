@@ -1,4 +1,4 @@
-//! Ce que le serveur a déjà fait. C'est sa seule donnée qui ne soit pas dans GitHub.
+//! Ce que le serveur a déjà fait. Avec les partages, c'est sa seule donnée qui ne soit pas dans GitHub.
 
 use std::collections::HashMap;
 use std::path::Path;

@@ -1,4 +1,4 @@
-//! Serveur du NAS : prévient les PC qu'il y a du nouveau, envoie les rappels, remplit l'agenda.
+//! Serveur du NAS : prévient les PC qu'il y a du nouveau, envoie les rappels, remplit l'agenda, montre les notes partagées.
 //!
 //! Il n'écrit dans les notes que pour cocher un todo, quand on appuie sur « Fait » dans Telegram. S'il s'arrête, les PC continuent de se synchroniser entre eux par GitHub.
 
@@ -7,7 +7,11 @@ pub mod calendar;
 pub mod config;
 pub mod google;
 pub mod journal;
+pub mod links;
+pub mod page;
+pub mod picture;
 pub mod reminders;
+pub mod shares;
 pub mod telegram;
 pub mod web;
 pub mod worker;
@@ -24,6 +28,7 @@ use tokio::sync::{Notify, broadcast};
 use config::{Config, Routes};
 use google::{Google, GoogleCalendar};
 use journal::Journal;
+use shares::Shares;
 use telegram::Bot;
 
 /// Sans signe de vie de la boucle depuis plus longtemps, le serveur se dit malade.
@@ -39,6 +44,7 @@ pub struct Server {
     telegram: Option<(Bot, Routes)>,
     google: Option<(Google, Routes)>,
     journal: Journal,
+    shares: Shares,
     /// Le dépôt a bougé : le relire sans attendre.
     wake: Notify,
     /// La copie a changé sans passer par GitHub : la relire même si elle est à jour.
@@ -71,6 +77,7 @@ impl Server {
             telegram,
             google,
             journal: Journal::open(&config.data.join("journal.db"))?,
+            shares: Shares::open(&config.data.join("shares.db"))?,
             wake: Notify::new(),
             dirty: AtomicBool::new(false),
             news: broadcast::channel(16).0,

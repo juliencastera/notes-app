@@ -1,4 +1,5 @@
-//! Les trois adresses du serveur : le webhook de GitHub, le fil des nouveautés pour les PC, la sonde de santé.
+//! Les adresses du serveur : le webhook de GitHub, le fil des nouveautés pour les PC, la sonde de santé. Celles du partage
+//! sont dans `links`.
 
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -17,7 +18,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio_stream::wrappers::BroadcastStream;
 
-use crate::Server;
+use crate::{Server, links};
 
 pub fn router(server: Arc<Server>) -> Router {
     Router::new()
@@ -25,6 +26,7 @@ pub fn router(server: Arc<Server>) -> Router {
         .route("/events", get(events))
         .route("/health", get(health))
         .layer(DefaultBodyLimit::max(5 * 1024 * 1024))
+        .merge(links::router(&server))
         .with_state(server)
 }
 
@@ -57,29 +59,35 @@ async fn webhook(State(server): State<Arc<Server>>, headers: HeaderMap, body: By
 }
 
 fn signed(secret: &str, signature: &str, body: &[u8]) -> bool {
-    let Some(hex) = signature
-        .strip_prefix("sha256=")
-        .filter(|hex| hex.len() == 64 && hex.is_ascii())
-    else {
-        return false;
-    };
-    let bytes: Option<Vec<u8>> = (0..32)
-        .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
-        .collect();
+    let bytes = signature.strip_prefix("sha256=").and_then(from_hex);
     let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepte toute longueur de clé");
     mac.update(body);
     // Comparaison en temps constant.
     bytes.is_some_and(|bytes| mac.verify_slice(&bytes).is_ok())
 }
 
-/// Dit seulement qu'il y a du nouveau, jamais quoi.
-async fn events(State(server): State<Arc<Server>>, headers: HeaderMap) -> Response {
+/// Les 32 octets d'une signature.
+pub(crate) fn from_hex(hex: &str) -> Option<Vec<u8>> {
+    let digits = hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_hexdigit());
+    digits.then_some(())?;
+    (0..32)
+        .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
+        .collect()
+}
+
+/// Le jeton du serveur est-il présenté ?
+pub(crate) fn authorized(server: &Server, headers: &HeaderMap) -> bool {
     let given = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
     // Comparer les empreintes : le temps de réponse n'apprend rien sur le jeton.
-    if !given.is_some_and(|given| Sha256::digest(given) == Sha256::digest(&server.api_token)) {
+    given.is_some_and(|given| Sha256::digest(given) == Sha256::digest(&server.api_token))
+}
+
+/// Dit seulement qu'il y a du nouveau, jamais quoi.
+async fn events(State(server): State<Arc<Server>>, headers: HeaderMap) -> Response {
+    if !authorized(&server, &headers) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let alive = KeepAlive::new().interval(Duration::from_secs(25));
