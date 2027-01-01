@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.2.0](https://github.com/juliencastera/notes-app/compare/v1.1.2...v1.2.0) (2027-01-01)
+
+
+### Features
+
+* **app:** say what the app does for you, in plain words ([a6b6943](https://github.com/juliencastera/notes-app/commit/a6b6943a5aab92197b645c8fd658dd87a77b1ce6))
+* **app:** share a note with a link ([93cbd6e](https://github.com/juliencastera/notes-app/commit/93cbd6eb7ee91c1f5f9097ac0559fa0b16f4bc64))
+* **brand:** redraw the logo as one check across the list and the file ([8ee8e02](https://github.com/juliencastera/notes-app/commit/8ee8e0245b3f0ee3bd3a927f340853da48d30425))
+* **core:** render a note as safe HTML for a shared page ([fd2ee9b](https://github.com/juliencastera/notes-app/commit/fd2ee9b1e1d0b164e33c89f2262d9b213b0ab60a))
+* **server:** give shared pages the look of the site ([e06de81](https://github.com/juliencastera/notes-app/commit/e06de8142181e33368ae4b209042276368d39e5c))
+* **server:** serve a static site at the root when asked ([a5e3079](https://github.com/juliencastera/notes-app/commit/a5e3079fe959a06fbd29b41288be1ed8e9fc335f))
+* **server:** share a note by link, with an expiry and an optional password ([a345a66](https://github.com/juliencastera/notes-app/commit/a345a660b10b6b62cf249152f5426a248e234459))
+* **site:** open on the moment you forgot ([f97f2be](https://github.com/juliencastera/notes-app/commit/f97f2be188444225911bfca263f2da03dec7c61d))
+* **site:** present the app on a landing page ([7c9e2c9](https://github.com/juliencastera/notes-app/commit/7c9e2c9460797fe6353cabb75dc5c8a9651d319e))
+* **site:** redesign the landing page around one need ([82ddb1f](https://github.com/juliencastera/notes-app/commit/82ddb1f6c7f597ff4d8d4f570552c3793b564be8))
+
+
+### Bug Fixes
+
+* **app:** show our icon on Ubuntu instead of the theme's notepad ([9846a71](https://github.com/juliencastera/notes-app/commit/9846a716e5c9c508ed865062eb925f01e5f98888))
+* **server:** keep a proxy from rewriting a shared page ([8698b25](https://github.com/juliencastera/notes-app/commit/8698b25499328130e3b78caf3884c11055b20b85))
+* **site:** close the thin line under the header on scaled screens ([c4f2040](https://github.com/juliencastera/notes-app/commit/c4f2040ec14aaf02a798690c43b3c45d762b70ff))
+
 ## [1.1.2](https://github.com/juliencastera/notes-app/compare/v1.1.1...v1.1.2) (2027-01-01)
 
 
