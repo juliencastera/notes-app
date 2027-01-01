@@ -207,8 +207,10 @@ figure img {
 .lost {
   background: var(--orange);
 }
+/* Elle mord d'un pixel sur l'en-tête : à 125 ou 150 %, le blanc de la page passerait entre les deux. */
 .cover {
-  padding-bottom: var(--lap);
+  margin-top: -1px;
+  padding-block: 1px var(--lap);
 }
 .top {
   display: flex;
