@@ -36,7 +36,7 @@ pub fn due(todo: &TodoRow, now: NaiveDateTime) -> Due {
 
 /// `profile` : son nom, s'il y en a plusieurs. `late` : dire s'il part en retard.
 pub fn message(todo: &TodoRow, profile: Option<&str>, late: bool, now: NaiveDateTime) -> String {
-    let mut lines = vec![format!("<b>{}</b>", escape(&todo.text))];
+    let mut lines = vec![format!("<b>{}</b>", escape(&short(&todo.text, 3000)))];
     let due = todo.due.as_deref().and_then(|due| {
         let at = moment(due);
         let day = at.map(|at| at.date()).or_else(|| due.parse().ok())?;
@@ -57,10 +57,18 @@ pub fn message(todo: &TodoRow, profile: Option<&str>, late: bool, now: NaiveDate
     let origin: Vec<String> = profile
         .into_iter()
         .chain([todo.note_title.as_str()])
-        .map(escape)
+        .map(|name| escape(&short(name, 200)))
         .collect();
     lines.push(format!("<i>{}</i>", origin.join(" · ")));
     lines.join("\n")
+}
+
+/// Telegram refuse plus de 4096 caractères, et un rappel refusé retiendrait tous les suivants.
+fn short(text: &str, longest: usize) -> String {
+    match text.char_indices().nth(longest) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text.to_owned(),
+    }
 }
 
 /// « demain à 09:30 », « mardi 5 janvier à 09:30 ».
@@ -167,5 +175,16 @@ mod tests {
             moment("2027-01-07T08:00").unwrap(),
         );
         assert!(day.contains("Échéance : mercredi 1er mars 2028\n"), "{day}");
+    }
+
+    #[test]
+    fn un_todo_interminable_tient_dans_un_message() {
+        let row = TodoRow {
+            text: "é".repeat(9000),
+            note_title: "t".repeat(9000),
+            ..todo(None, None)
+        };
+        let text = message(&row, None, true, moment("2027-01-07T08:00").unwrap());
+        assert!(text.chars().count() < 4096 && text.contains("é…</b>"));
     }
 }
