@@ -61,6 +61,7 @@ test.each([
   ["# Titre\n- a\n- b\n1. un\nfin", "H1 UL OL P", "# Titre\n\n- a\n- b\n\n1. un\n\nfin"],
   ["Courses\n- [ ] pain\n- [x] lait\nVoilà", "P UL P", "Courses\n\n- [ ] pain\n- [x] lait\n\nVoilà"],
   ["avant\n```js\n# pas un titre\n\nx\n```\naprès", "P PRE P", "avant\n\n```js\n# pas un titre\n\nx\n```\n\naprès"],
+  ["# Titre\ndu <b>gras</b>\n- a", "H1 P UL", "# Titre\n\ndu &lt;b>gras&lt;/b>\n\n- a"],
   ["une ligne\nune autre", "P P", "une ligne\n\nune autre"],
 ])("du Markdown collé se voit tout de suite comme à la réouverture : %j", (text, shown, saved) => {
   const result = pasteText("", text);

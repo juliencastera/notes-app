@@ -1,4 +1,5 @@
 /** Un texte brut écrit en Markdown, collé : il s'affiche tout de suite comme la note rouverte le montrerait. */
+import type { JSONContent } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
 import { type ResolvedPos, Slice } from "@tiptap/pm/model";
 
@@ -33,8 +34,13 @@ export function markdownSlice(text: string, $at: ResolvedPos, manager: MarkdownM
   if (Array.from({ length: $at.depth }, (_, depth) => $at.node(depth + 1)).some(({ type }) => type.name === "table")) return null;
   const { schema } = $at.doc.type;
   const content = new LosslessDocument(manager, schema).parse(spaced(text.trim()))?.content;
-  if (!content || content.some(({ type }) => type === RAW_BLOCK)) return null;
+  if (!content) return null;
   // Le numéro de bloc ne vaut que dans le texte d'où il vient.
-  const fresh = content.map((node) => ({ ...node, attrs: { ...node.attrs, origin: null } }));
+  const fresh = content.flatMap(({ attrs, ...node }): JSONContent[] => {
+    if (node.type !== RAW_BLOCK) return [{ ...node, attrs: { ...attrs, origin: null } }];
+    // Du HTML : il reste du texte, comme dans tout collage.
+    const rows = (attrs!.source as string).split("\n").filter((row) => row.trim());
+    return rows.map((row) => ({ type: "paragraph", content: [{ type: "text", text: row }] }));
+  });
   return Slice.maxOpen(schema.nodeFromJSON({ type: "doc", content: fresh }).content);
 }
