@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
+use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -61,16 +62,7 @@ pub fn sync_quietly(vault: &Vault) -> Result<SyncReport> {
 }
 
 fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
-    let guard = File::create(vault.local("sync.lock"))?;
-    match guard.try_lock() {
-        Ok(()) => {}
-        Err(TryLockError::WouldBlock) => bail!(tr!(
-            "une synchronisation est déjà en cours sur ce PC",
-            "a sync is already running on this computer"
-        )),
-        Err(TryLockError::Error(error)) => return Err(error.into()),
-    }
-
+    let _alone = Alone::take(&vault.local("sync.lock"))?;
     drop_stale_lock(vault)?;
     let mut report = SyncReport::default();
     exchange(vault, env, &mut report)?;
@@ -80,6 +72,30 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
         report.received = true;
     }
     Ok(report)
+}
+
+/// Une seule synchronisation à la fois sur ce PC.
+struct Alone(File);
+
+impl Alone {
+    fn take(path: &Path) -> Result<Self> {
+        let file = File::create(path)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Self(file)),
+            Err(TryLockError::WouldBlock) => bail!(tr!(
+                "une synchronisation est déjà en cours sur ce PC",
+                "a sync is already running on this computer"
+            )),
+            Err(TryLockError::Error(error)) => Err(error.into()),
+        }
+    }
+}
+
+impl Drop for Alone {
+    /// Fermer le fichier ne suffit pas : sous Linux, un `git` que lance un autre fil en garde un instant la copie.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
 }
 
 fn exchange(vault: &Vault, env: &[(&str, &str)], report: &mut SyncReport) -> Result<()> {
@@ -334,5 +350,33 @@ pub(crate) fn merge_text(vault: &Vault, base: &str, ours: &str, theirs: &str) ->
         Some(0) => Ok(Some(String::from_utf8(output.stdout)?)),
         Some(1..=127) => Ok(None), // nombre de passages en conflit
         _ => bail!("git merge-file : {}", stderr(&output)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use super::Alone;
+
+    #[test]
+    fn la_place_est_libre_des_la_fin_meme_si_git_se_lance_ailleurs() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sync.lock");
+        let done = AtomicBool::new(false);
+        let refused = std::thread::scope(|scope| {
+            for _ in 0..3 {
+                scope.spawn(|| {
+                    while !done.load(Ordering::Relaxed) {
+                        Command::new("git").arg("--version").output().unwrap();
+                    }
+                });
+            }
+            let refused = (0..5_000).filter(|_| Alone::take(&path).is_err()).count();
+            done.store(true, Ordering::Relaxed);
+            refused
+        });
+        assert_eq!(refused, 0);
     }
 }
