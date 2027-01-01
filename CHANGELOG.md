@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/juliencastera/notes-app/compare/v1.1.0...v1.1.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **sync:** explain a missing repository in plain words on Linux too ([e0b6eba](https://github.com/juliencastera/notes-app/commit/e0b6ebacad080f7b2b28723b635f6366b6c70fa2))
+
 ## [1.1.0](https://github.com/juliencastera/notes-app/compare/v1.0.0...v1.1.0) (2026-12-31)
 
 
