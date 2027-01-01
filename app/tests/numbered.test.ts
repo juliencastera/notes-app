@@ -126,3 +126,19 @@ test("Tab et Maj+Tab gardent la case, même dans une liste mêlée", () => {
   opened.key("Tab", true);
   expect(opened.markdown()).toBe("1. un\n2. [ ] deux");
 });
+
+test("« Tout sélectionner » numérote les todos sans perdre leurs cases, ni numéroter la ligne vide du bas", () => {
+  const { host, note, markdown } = open("- [ ] un\n- [x] deux");
+  host.querySelector(".tiptap")!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }));
+  expect(note.selectedText()).toContain("un\ndeux");
+  run({ note }, "numbers");
+  expect(markdown()).toBe("1. [ ] un\n2. [x] deux");
+  run({ note }, "numbers");
+  expect(markdown()).toBe("- [ ] un\n- [x] deux");
+});
+
+test("le focus vient tout de suite : la frappe qui suit Entrée dans le titre va au texte", () => {
+  const { host, note } = open("texte");
+  note.focus();
+  expect(document.activeElement).toBe(host.querySelector(".tiptap"));
+});

@@ -140,6 +140,18 @@ export const NumberedItem = ListItem.extend({
   },
 });
 
+/** « Tout sélectionner » prend aussi la ligne vide en bas de la note : elle n'a pas à devenir un élément de liste. */
+export function tighten(editor: Editor): void {
+  const { doc, selection, tr } = editor.state;
+  if (selection.empty) return;
+  const ends: number[] = [];
+  doc.nodesBetween(selection.from, selection.to, (node, at) => {
+    if (node.isTextblock && node.content.size) ends.push(at + 1, at + 1 + node.content.size);
+  });
+  const [from, to] = [Math.max(selection.from, Math.min(...ends)), Math.min(selection.to, Math.max(...ends))];
+  if (from < to && (from !== selection.from || to !== selection.to)) editor.view.dispatch(tr.setSelection(TextSelection.create(doc, from, to)));
+}
+
 /** La liste la plus proche qui contient toute la sélection. */
 function listAround(editor: Editor): NodeRange | null {
   const { $from, $to } = editor.state.selection;

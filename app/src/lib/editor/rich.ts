@@ -8,7 +8,7 @@ import { ticking } from "./ticking";
 import { richExtensions } from "./extensions";
 import { askRich, finding, richFinding } from "./finding";
 import { LosslessDocument } from "./lossless";
-import { dropBoxes, isTodo, toggleBoxes, toggleNumbers } from "./numbered";
+import { dropBoxes, isTodo, tighten, toggleBoxes, toggleNumbers } from "./numbered";
 import { editTable, insertTable, tableState } from "./table";
 import { type Action, type EditorEvents, imagesIn, INLINE, isBlank, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 import { t } from "../lang";
@@ -174,10 +174,15 @@ export function createRichEditor(
   };
 
   return {
-    focus: () => void editor.commands.focus(),
+    focus() {
+      // Tout de suite : `editor.commands.focus` attend l'image suivante, et ce qu'on tape d'ici là irait ailleurs.
+      editor.view.focus();
+      editor.commands.scrollIntoView();
+    },
     body: () => lossless.serialize(editor.state.doc).markdown,
     run(action) {
       if (editor.isActive("table") && !INLINE.has(action)) return;
+      if (!INLINE.has(action)) tighten(editor);
       if (action === "todo" && toggleBoxes(editor)) return void editor.commands.focus();
       if (action === "numbers" && toggleNumbers(editor)) return void editor.commands.focus();
       const chain = editor.chain().focus();
