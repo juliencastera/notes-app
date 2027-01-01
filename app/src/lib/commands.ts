@@ -1,3 +1,5 @@
+import { flushSync } from "svelte";
+
 import type { TableAction } from "./editor/types";
 import { keymap } from "./keymap.svelte";
 import { combosOf, type CommandId, shortcutOf, SHORTCUTS } from "./shortcuts";
@@ -24,16 +26,22 @@ function backToNotes(): void {
   else showNotes();
 }
 
+/** Le champ, affiché tout de suite : à l'image suivante, les premières lettres tapées seraient allées dans la note. */
+function field(id: "search" | "find"): HTMLInputElement | null {
+  flushSync();
+  return document.querySelector<HTMLInputElement>(`#${id}`);
+}
+
 function focusSearch(): void {
   showNotes();
-  requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.select());
+  field("search")?.select();
 }
 
 /** Cherche dans le texte des notes, depuis la palette qui ne connaît que leurs titres. */
 export function searchNotes(query: string): void {
   showNotes();
   store.search(query);
-  requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.focus());
+  field("search")?.focus();
 }
 
 function findHere(): void {
@@ -42,7 +50,7 @@ function findHere(): void {
   const chosen = editor.selectedText();
   const query = chosen && chosen.length < 100 && !chosen.includes("\n") ? chosen : (find?.query ?? "");
   ui.find = { note: store.selectedId, query, words: false };
-  requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#find")?.select());
+  field("find")?.select();
 }
 
 /** Le bouton n'existe que pour une note qui a assez de titres. */
