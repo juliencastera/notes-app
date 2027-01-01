@@ -170,3 +170,21 @@ test("documents pris au hasard dans le corpus", () => {
     expect(fresh.serialize(doc).markdown).toBe(source);
   }
 });
+
+describe("un texte qui commence comme un titre ou une liste", () => {
+  test.each(["# dièse", "#", "- tiret", "+ 3 °C", "1. premier", "2) second", "---", "1. **gras**"])("reste du texte une fois rouvert : %s", (line) => {
+    const { editor, markdown } = open("avant\n");
+    const text = line.replaceAll("**", "");
+    editor.commands.setContent({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    const written = markdown();
+    editor.destroy();
+    const again = open(written).editor.state.doc;
+    expect([again.childCount, again.firstChild!.type.name, again.textContent]).toEqual([1, "paragraph", text]);
+  });
+
+  test("n'est pas échappé pour rien", () => {
+    const { editor, markdown } = open("avant\n");
+    editor.commands.insertContentAt(after(editor, "avant"), " #tag - 2.5 et 1.");
+    expect(markdown()).toBe("avant #tag - 2.5 et 1.\n");
+  });
+});

@@ -1,5 +1,6 @@
 import { Editor } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
+import type { Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 
 import { readTokens, staleRanges, writeTokens } from "../tokens";
@@ -9,6 +10,7 @@ import { richExtensions } from "./extensions";
 import { askRich, finding, richFinding } from "./finding";
 import { LosslessDocument } from "./lossless";
 import { dropBoxes, isTodo, tighten, toggleBoxes, toggleNumbers } from "./numbered";
+import { markdownSlice } from "./pasting";
 import { editTable, insertTable, tableState } from "./table";
 import { type Action, type EditorEvents, imagesIn, INLINE, isBlank, type NoteEditor, OPEN_MENTION, readClipboard } from "./types";
 import { t } from "../lang";
@@ -42,6 +44,8 @@ export function createRichEditor(
 ): NoteEditor | null {
   const extensions = [...richExtensions({ resolveImage }), tokenChips(events.editTokens), ticking, finding];
   const manager = new MarkdownManager({ extensions });
+  /** Coller par le menu : ProseMirror le prend pour un collage « sans mise en forme ». */
+  let fromMenu = false;
   const editor = new Editor({
     element: host,
     extensions,
@@ -70,6 +74,8 @@ export function createRichEditor(
         else queueMicrotask(() => !editor.isDestroyed && keepReminder(editor));
         return files.length > 0;
       },
+      // Maj+Ctrl+V colle le texte tel quel.
+      clipboardTextParser: (text, $at, plain) => ((!plain || fromMenu) && markdownSlice(text, $at, manager)) as Slice,
       handleDrop(_, event) {
         const files = imagesIn(event.dataTransfer);
         if (!files.length) return false;
@@ -235,7 +241,11 @@ export function createRichEditor(
       editor.view.focus();
       if (files.length && !html.includes("<table")) events.images(files);
       else if (html) editor.view.pasteHTML(html);
-      else if (text) editor.view.pasteText(text);
+      else if (text) {
+        fromMenu = true;
+        editor.view.pasteText(text);
+        fromMenu = false;
+      }
     },
     unlink: () => void editor.chain().focus().extendMarkRange("link").unsetLink().run(),
     tokens: () => readTokens(line().text),

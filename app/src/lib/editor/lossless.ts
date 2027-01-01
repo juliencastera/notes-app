@@ -101,16 +101,19 @@ export class LosslessDocument {
     } catch {
       return undefined;
     }
-    const back = this.simplify(this.manager.serialize({ type: "doc", content: [node] }).trim());
+    const back = this.write(node);
     const essence = (text: string) => skeleton(node.type === "table" ? bareRows(text) : text);
     return essence(back) === essence(block.text) ? node : undefined;
   }
 
   private toMarkdown(node: ProseMirrorNode): string {
     if (node.type.name === RAW_BLOCK) return node.attrs.source;
-    const json = node.toJSON() as JSONContent;
-    const text = this.manager.serialize({ type: "doc", content: [json] }).trim();
-    return this.simplify(node.type.name === "table" ? compactTable(text) : text);
+    return this.write(node.toJSON() as JSONContent);
+  }
+
+  private write(node: JSONContent): string {
+    const text = this.manager.serialize({ type: "doc", content: [guarded(node)] }).trim().replaceAll(GUARD, "\\");
+    return this.simplify(node.type === "table" ? compactTable(text) : text);
   }
 
   /**
@@ -133,6 +136,22 @@ export class LosslessDocument {
       return result;
     }, text);
   }
+}
+
+/** Tient la place d'une barre oblique : TipTap doublerait une vraie. */
+const GUARD = "\uE000";
+/** Un texte qui commence comme un titre, une liste ou un trait, et là où l'arrêter. */
+const MARKER = /^(\s*)(?:(?=#{1,6}(?:\s|$)|[-+*](?:\s|$)|[-=]+\s*$|~~~)|(\d{1,9})(?=[.)](?:\s|$)))/;
+
+/** TipTap n'échappe pas ces débuts de ligne : « 1. » laissé en texte deviendrait une liste à la réouverture. */
+function guarded(node: JSONContent): JSONContent {
+  if (!node.content) return node;
+  const content = node.content.map((child, index, all) => {
+    const starts = node.type === "paragraph" && (index === 0 || all[index - 1]!.type === "hardBreak");
+    if (!starts || child.type !== "text" || child.marks?.length) return guarded(child);
+    return { ...child, text: child.text!.replace(MARKER, (_, space: string, number = "") => space + number + GUARD) };
+  });
+  return { ...node, content };
 }
 
 const ESCAPED_CHARACTER = /\\[!-/:-@[-`{-~]|&(?:lt|gt|amp);/g;

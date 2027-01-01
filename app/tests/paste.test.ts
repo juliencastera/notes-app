@@ -37,3 +37,40 @@ test.each(["Texte", "Markdown"] as const)("une image collée arrive à la note, 
   expect(note.body()).toContain("du texte");
   note.destroy();
 });
+
+/** Colle du texte brut à la fin de `body`. */
+function pasteText(body: string, text: string, shiftKey = false) {
+  const host = document.body.appendChild(document.createElement("div"));
+  const events = new Proxy({}, { get: () => () => false }) as EditorEvents;
+  const note = createRichEditor(host, body, events, (src) => src)!;
+  const target = host.querySelector(".tiptap")!;
+  if (body) note.place(body.length, body.length, true);
+  if (shiftKey) target.dispatchEvent(new KeyboardEvent("keydown", { key: "V", keyCode: 86, ctrlKey: true, shiftKey, bubbles: true }));
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.assign(event, { clipboardData: { types: ["text/plain"], files: [], items: [], getData: (type: string) => (type === "text/plain" ? text : "") } });
+  target.dispatchEvent(event);
+  const [shown, saved] = [[...target.children].map(({ tagName }) => tagName).join(" "), note.body().trim()];
+  note.destroy();
+  const reopened = createRichEditor(host, `\n${saved}\n`, events, (src) => src)!;
+  const again = [...host.querySelector(".tiptap")!.children].map(({ tagName }) => tagName).join(" ");
+  reopened.destroy();
+  return { shown, saved, again };
+}
+
+test.each([
+  ["# Titre\n- a\n- b\n1. un\nfin", "H1 UL OL P", "# Titre\n\n- a\n- b\n\n1. un\n\nfin"],
+  ["Courses\n- [ ] pain\n- [x] lait\nVoilà", "P UL P", "Courses\n\n- [ ] pain\n- [x] lait\n\nVoilà"],
+  ["avant\n```js\n# pas un titre\n\nx\n```\naprès", "P PRE P", "avant\n\n```js\n# pas un titre\n\nx\n```\n\naprès"],
+  ["une ligne\nune autre", "P P", "une ligne\n\nune autre"],
+])("du Markdown collé se voit tout de suite comme à la réouverture : %j", (text, shown, saved) => {
+  const result = pasteText("", text);
+  expect(result.saved).toBe(saved);
+  expect(result.shown.replace(/ P$/, "")).toBe(shown.replace(/ P$/, ""));
+  expect(result.again.replace(/ P$/, "")).toBe(shown.replace(/ P$/, ""));
+});
+
+test("un bout de ligne se colle dans la phrase, et Maj+Ctrl+V garde le texte tel quel", () => {
+  expect(pasteText("prix", "- 20 %").saved).toBe("prix- 20 %");
+  const raw = pasteText("", "# a\n- b", true);
+  expect([raw.shown, raw.again]).toEqual(["P P", "P P"]);
+});
