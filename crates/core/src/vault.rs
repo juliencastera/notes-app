@@ -2,8 +2,9 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
 use chrono::{DateTime, Datelike, Utc};
@@ -117,8 +118,11 @@ impl Vault {
     pub fn open(root: &Path) -> Result<Self> {
         ensure!(
             root.join(MARKER).is_file() && root.join(".git").is_dir(),
-            "{} n'est pas un coffre (lance `notes init`)",
-            root.display()
+            tr!(
+                "{} n'est pas un coffre (lance `notes init`)",
+                "{} is not a vault (run `notes init`)",
+                root.display()
+            )
         );
         let root = root.to_owned();
         fs::create_dir_all(root.join(".git/notesapp"))?;
@@ -181,7 +185,8 @@ impl Vault {
 
     pub fn load(&self, id: &str) -> Result<Note> {
         let path = Self::note_path(id)?;
-        let source = fs::read_to_string(self.root.join(&path)).with_context(|| path.clone())?;
+        let _settled = self.settled()?;
+        let source = patiently(|| fs::read_to_string(self.root.join(&path))).with_context(|| path.clone())?;
         Note::parse(&source).context(path)
     }
 
@@ -218,8 +223,8 @@ impl Vault {
         let mut file = tempfile::NamedTempFile::new_in(self.local(""))?;
         file.write_all(content)?;
         file.as_file().sync_all()?;
-        file.persist(&target)
-            .with_context(|| tr!("écriture de {path}", "writing {path}"))?;
+        let file = file.into_temp_path();
+        patiently(|| fs::rename(&file, &target)).with_context(|| tr!("écriture de {path}", "writing {path}"))?;
         Ok(())
     }
 
@@ -361,7 +366,9 @@ impl Vault {
 
     /// À n'appeler que verrou d'écriture tenu.
     pub(crate) fn remove_card(&self, slug: &str) -> Result<()> {
-        Ok(fs::remove_file(self.root.join(format!("notebooks/{slug}.yml")))?)
+        Ok(patiently(|| {
+            fs::remove_file(self.root.join(format!("notebooks/{slug}.yml")))
+        })?)
     }
 
     pub(crate) fn every_notebook(&self) -> Result<Vec<Notebook>> {
@@ -480,12 +487,13 @@ impl Vault {
         {
             self.remove_card(&notebook.slug)?;
         }
-        fs::remove_file(self.root.join(format!("profiles/{slug}.yml")))?;
+        patiently(|| fs::remove_file(self.root.join(format!("profiles/{slug}.yml"))))?;
         Ok(())
     }
 
     /// Les fiches `<slug>.yml` d'un dossier. Une fiche abîmée ne fait pas disparaître ce qu'elle décrit.
     fn cards<T: Default + DeserializeOwned>(&self, folder: &str) -> Result<BTreeMap<String, T>> {
+        let _settled = self.settled()?;
         let mut cards = BTreeMap::new();
         let folder = self.root.join(folder);
         // Un coffre d'avant les profils n'a pas ce dossier.
@@ -496,10 +504,12 @@ impl Vault {
             let path = entry?.path();
             if path.extension().is_some_and(|extension| extension == "yml") {
                 let slug = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-                cards.insert(
-                    slug,
-                    serde_yaml_ng::from_str(&fs::read_to_string(&path)?).unwrap_or_default(),
-                );
+                let card = match patiently(|| fs::read_to_string(&path)) {
+                    // Supprimée depuis qu'on liste le dossier.
+                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                    card => card?,
+                };
+                cards.insert(slug, serde_yaml_ng::from_str(&card).unwrap_or_default());
             }
         }
         Ok(cards)
@@ -507,6 +517,20 @@ impl Vault {
 
     pub(crate) fn write_lock(&self) -> Result<File> {
         let file = File::create(self.local("write.lock"))?;
+        file.lock()?;
+        Ok(file)
+    }
+
+    /// Pendant une fusion, git retire des fichiers un instant avant de les réécrire : on attend qu'il ait fini pour lire.
+    pub(crate) fn settled(&self) -> Result<File> {
+        let file = File::create(self.local("tree.lock"))?;
+        file.lock_shared()?;
+        Ok(file)
+    }
+
+    /// À tenir pendant que git réécrit les fichiers, verrou d'écriture déjà pris.
+    pub(crate) fn unsettle(&self) -> Result<File> {
+        let file = File::create(self.local("tree.lock"))?;
         file.lock()?;
         Ok(file)
     }
@@ -539,6 +563,18 @@ impl Vault {
         }
         Ok(())
     }
+}
+
+/// Sous Windows, un fichier qu'un autre programme lit (l'antivirus, une sauvegarde) ou qu'on vient d'effacer se refuse :
+/// un instant plus tard, ça passe.
+pub(crate) fn patiently<T>(act: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 0..if cfg!(windows) { 50 } else { 0 } {
+        match act() {
+            Err(error) if error.kind() == ErrorKind::PermissionDenied => std::thread::sleep(Duration::from_millis(10)),
+            result => return result,
+        }
+    }
+    act()
 }
 
 pub(crate) fn hostname() -> String {
@@ -623,6 +659,50 @@ mod tests {
             vault.git().run(["config", "remote.origin.url", stored]).unwrap();
             assert_eq!(vault.remote().unwrap().as_deref(), Some(given));
         }
+    }
+
+    #[test]
+    fn une_note_en_cours_de_lecture_s_enregistre_quand_meme() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(&dir.path().join("v"), None).unwrap();
+        let mut note = Note::new("A", "un");
+        vault.save(&note).unwrap();
+        let path = vault.root().join(Vault::note_path(&note.meta.id).unwrap());
+        let reading = File::open(path).unwrap();
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                std::thread::sleep(Duration::from_millis(60));
+                drop(reading);
+            });
+            note.body = "deux".into();
+            vault.save(&note).unwrap();
+        });
+        assert_eq!(vault.load(&note.meta.id).unwrap().body, "deux");
+    }
+
+    #[test]
+    fn la_lecture_attend_que_git_ait_reecrit_les_fichiers() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(&dir.path().join("v"), None).unwrap();
+        let note = Note::new("A", "un");
+        vault.save(&note).unwrap();
+        let path = vault.root().join(Vault::note_path(&note.meta.id).unwrap());
+        let content = fs::read(&path).unwrap();
+        let rewriting = vault.unsettle().unwrap();
+        fs::remove_file(&path).unwrap();
+        std::thread::scope(|scope| {
+            let loaded = scope.spawn(|| vault.load(&note.meta.id));
+            let listed = scope.spawn(|| {
+                let mut index = crate::Index::open(&vault).unwrap();
+                index.refresh(&vault).unwrap();
+                index.notes(None, None, None).unwrap().len()
+            });
+            std::thread::sleep(Duration::from_millis(100));
+            fs::write(&path, content).unwrap();
+            drop(rewriting);
+            assert!(loaded.join().unwrap().is_ok());
+            assert_eq!(listed.join().unwrap(), 1);
+        });
     }
 
     #[test]

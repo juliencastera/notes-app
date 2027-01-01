@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::io::ErrorKind;
 use std::time::UNIX_EPOCH;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -9,7 +10,7 @@ use rusqlite::{Connection, Row, Transaction, params};
 use serde::Serialize;
 
 use crate::tr;
-use crate::vault::DEFAULT_PROFILE;
+use crate::vault::{DEFAULT_PROFILE, patiently};
 use crate::{Note, Vault, todo};
 
 /// À incrémenter à chaque changement de schéma ou d'extraction : l'index est alors reconstruit.
@@ -127,6 +128,7 @@ impl Index {
             .collect::<rusqlite::Result<_>>()?;
         let mut problems = Vec::new();
 
+        let _settled = vault.settled()?;
         for year in fs::read_dir(vault.root().join("notes"))? {
             let year = year?;
             if !year.file_type()?.is_dir() {
@@ -138,8 +140,16 @@ impl Index {
                 if path.extension().is_none_or(|ext| ext != "md") {
                     continue;
                 }
-                let stat = file.metadata()?;
-                let mtime = stat.modified()?.duration_since(UNIX_EPOCH)?.as_nanos() as i64;
+                let stat = match file.metadata() {
+                    // Supprimée depuis qu'on liste le dossier.
+                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                    stat => stat?,
+                };
+                let mtime = stat
+                    .modified()?
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos() as i64;
                 let stamp = (mtime, stat.len() as i64);
                 let id = path.file_stem().unwrap().to_string_lossy().into_owned();
                 if known.get(&id) == Some(&stamp) {
@@ -152,6 +162,7 @@ impl Index {
                         remove(&tx, &id)?;
                         insert(&tx, &note, stamp)?;
                     }
+                    Err(error) if is_gone(&error) => {}
                     Err(error) => problems.push(format!("{} : {error:#}", path.display())),
                 }
             }
@@ -329,8 +340,14 @@ fn json_list(row: &Row<'_>, column: usize) -> rusqlite::Result<Vec<String>> {
     Ok(serde_json::from_str(&json).unwrap_or_default())
 }
 
+fn is_gone(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<std::io::Error>()
+        .is_some_and(|error| error.kind() == ErrorKind::NotFound)
+}
+
 fn read_note(path: &std::path::Path, id: &str) -> Result<Note> {
-    let source = fs::read_to_string(path).with_context(|| {
+    let source = patiently(|| fs::read_to_string(path)).with_context(|| {
         tr!(
             "lecture impossible (UTF-8 attendu)",
             "couldn't read it (UTF-8 expected)"
@@ -339,7 +356,10 @@ fn read_note(path: &std::path::Path, id: &str) -> Result<Note> {
     let note = Note::parse(&source)?;
     ensure!(
         note.meta.id == id,
-        "l'id du frontmatter ne correspond pas au nom du fichier"
+        tr!(
+            "l'id du frontmatter ne correspond pas au nom du fichier",
+            "the frontmatter id doesn't match the file name"
+        )
     );
     Ok(note)
 }

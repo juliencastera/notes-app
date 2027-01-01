@@ -170,6 +170,7 @@ fn count(vault: &Vault, range: &str) -> Result<u64> {
 }
 
 fn merge(vault: &Vault, upstream: &str, report: &mut SyncReport) -> Result<()> {
+    let rewriting = vault.unsettle()?;
     let output = vault.git().output([
         // Git ne fusionne pas lui-même deux versions d'un fichier : il nous les laisse, sans marqueurs <<<<.
         "-c",
@@ -184,6 +185,7 @@ fn merge(vault: &Vault, upstream: &str, report: &mut SyncReport) -> Result<()> {
         "notes: fusion",
         upstream,
     ])?;
+    drop(rewriting);
     if output.status.success() {
         return Ok(());
     }

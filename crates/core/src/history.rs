@@ -85,7 +85,7 @@ impl Vault {
     pub fn version(&self, id: &str, commit: &str) -> Result<Note> {
         ensure!(
             !commit.is_empty() && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
-            "version inconnue"
+            tr!("version inconnue", "unknown version")
         );
         let path = Self::note_path(id)?;
         let content = self.git().run(["show", &format!("{commit}:{path}")])?;

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::Index;
 use crate::note::now;
 use crate::tr;
-use crate::vault::{Notebook, Vault};
+use crate::vault::{Notebook, Vault, patiently};
 
 pub(crate) const SETTING: &str = "meta/trash.yml";
 const DEFAULT_DAYS: u32 = 30;
@@ -130,7 +130,8 @@ impl Vault {
         let _guard = self.write_lock()?;
         for id in notes {
             if self.has_note(id)? && self.load(id)?.meta.deleted.is_some() {
-                fs::remove_file(self.root().join(Self::note_path(id)?))?;
+                let path = self.root().join(Self::note_path(id)?);
+                patiently(|| fs::remove_file(&path))?;
             }
         }
         for notebook in self.trashed_notebooks()? {
@@ -170,7 +171,8 @@ impl Vault {
         let mut changed = false;
         for row in index.trash()? {
             if self.has_note(&row.id)? && self.load(&row.id)?.meta.deleted.is_some_and(expired) {
-                fs::remove_file(self.root().join(Self::note_path(&row.id)?))?;
+                let path = self.root().join(Self::note_path(&row.id)?);
+                patiently(|| fs::remove_file(&path))?;
                 changed = true;
             }
         }
