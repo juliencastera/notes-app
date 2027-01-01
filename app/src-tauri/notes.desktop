@@ -1,0 +1,12 @@
+# Sous le nom du programme, « notes-app », Ubuntu montrerait sa propre icône de bloc-notes.
+[Desktop Entry]
+Categories={{categories}}
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon=dev.blinks.notes
+Name={{name}}
+Terminal=false
+Type=Application

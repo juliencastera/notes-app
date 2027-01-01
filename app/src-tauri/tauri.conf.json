@@ -37,7 +37,16 @@
     "targets": ["nsis", "deb"],
     "category": "Productivity",
     "shortDescription": "Les todos de toutes tes notes dans une seule liste",
-    "linux": { "deb": { "depends": ["git"] } },
+    "linux": {
+      "deb": {
+        "depends": ["git"],
+        "desktopTemplate": "notes.desktop",
+        "files": {
+          "/usr/share/icons/hicolor/scalable/apps/dev.blinks.notes.svg": "icons/icon.svg",
+          "/usr/share/icons/hicolor/128x128/apps/dev.blinks.notes.png": "icons/128x128.png"
+        }
+      }
+    },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"]
   }
 }
