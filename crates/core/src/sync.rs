@@ -23,7 +23,6 @@ use crate::vault::{Vault, hostname};
 use crate::{choices, keymap, tags, trash};
 
 const MAX_ROUNDS: u32 = 8;
-const STALE: Duration = Duration::from_secs(5 * 60);
 /// Abandonne un transfert figé (Wi-Fi perdu en route) au lieu d'attendre sans fin.
 const STALLED: [&str; 4] = ["-c", "http.lowSpeedLimit=100", "-c", "http.lowSpeedTime=20"];
 
@@ -63,7 +62,7 @@ pub fn sync_quietly(vault: &Vault) -> Result<SyncReport> {
 
 fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
     let _alone = Alone::take(&vault.local("sync.lock"))?;
-    drop_stale_lock(vault)?;
+    vault.git().drop_stale_locks()?;
     let mut report = SyncReport::default();
     exchange(vault, env, &mut report)?;
     // Le ménage de la corbeille part dans la foulée.
@@ -164,19 +163,6 @@ fn exchange(vault: &Vault, env: &[(&str, &str)], report: &mut SyncReport) -> Res
         "trop de synchronisations simultanées, réessaie dans un instant",
         "too many syncs at once, try again in a moment"
     ))
-}
-
-/// Une coupure de courant pendant une commande git laisse un verrou qui bloquerait toutes les synchros suivantes.
-fn drop_stale_lock(vault: &Vault) -> Result<()> {
-    let lock = vault.root().join(".git/index.lock");
-    let age = fs::metadata(&lock)
-        .and_then(|meta| meta.modified())
-        .ok()
-        .and_then(|time| time.elapsed().ok());
-    if age.is_some_and(|age| age > STALE) {
-        fs::remove_file(lock)?;
-    }
-    Ok(())
 }
 
 fn count(vault: &Vault, range: &str) -> Result<u64> {

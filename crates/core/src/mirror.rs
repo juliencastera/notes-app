@@ -89,12 +89,12 @@ impl Mirror {
     pub fn update(&self) -> Result<bool> {
         std::fs::create_dir_all(&self.dir)?;
         let git = Git(&self.dir);
-        if !self.dir.join(".git").is_dir() {
+        if !self.dir.join(".git/HEAD").is_file() {
             git.run(["init", "--quiet"])?;
-            git.run(["remote", "add", "origin", &self.url])?;
-        } else {
-            git.run(["remote", "set-url", "origin", &self.url])?;
         }
+        git.drop_stale_locks()?;
+        // Plutôt que `remote add` ou `set-url` : vaut aussi si la création a été interrompue.
+        git.run(["config", "remote.origin.url", &self.url])?;
         let ssh = self.ssh();
         let fetch = git.output_with(["fetch", "--quiet", "--depth", "1", "origin", "HEAD"], &network(&ssh))?;
         let error = stderr(&fetch);
@@ -176,6 +176,32 @@ pub fn repository(url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn une_copie_coupee_en_plein_travail_repart() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = Vault::init(&dir.path().join("pc"), None).unwrap();
+        let mirror = Mirror {
+            dir: dir.path().join("copie"),
+            url: source.root().to_str().unwrap().to_owned(),
+            key: None,
+            known_hosts: None,
+        };
+        // Arrêté juste après la création du dossier.
+        std::fs::create_dir(&mirror.dir).unwrap();
+        Git(&mirror.dir).run(["init", "--quiet"]).unwrap();
+        assert!(mirror.update().unwrap());
+        for name in ["shallow.lock", "index.lock"] {
+            source.save(&crate::Note::new(name, "x")).unwrap();
+            source.commit_all("essai").unwrap();
+            let lock = std::fs::File::create(mirror.dir.join(".git").join(name)).unwrap();
+            assert!(mirror.update().is_err(), "{name}");
+            let old = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+            lock.set_modified(old).unwrap();
+            drop(lock);
+            assert!(mirror.update().unwrap(), "{name}");
+        }
+    }
 
     #[test]
     fn meme_depot_sous_toutes_ses_ecritures() {

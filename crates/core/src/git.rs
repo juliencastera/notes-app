@@ -2,9 +2,11 @@
 //! l'application n'a donc aucun secret GitHub à stocker.
 
 use std::ffi::OsStr;
+use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+use std::time::Duration;
 
 use crate::tr;
 use anyhow::{Context, Result, bail};
@@ -32,6 +34,8 @@ fn unknown() -> String {
         )
     }
 }
+
+const STALE: Duration = Duration::from_secs(5 * 60);
 
 pub struct Git<'a>(pub &'a Path);
 
@@ -107,13 +111,39 @@ impl Git<'_> {
     pub fn ok<const N: usize>(&self, args: [&str; N]) -> Result<bool> {
         Ok(self.output(args)?.status.success())
     }
+
+    /// Une coupure de courant pendant une commande git laisse un verrou qui bloquerait toutes les suivantes.
+    pub fn drop_stale_locks(&self) -> Result<()> {
+        let git = self.0.join(".git");
+        let head = fs::read_to_string(git.join("HEAD"))?;
+        let branch = head.trim().strip_prefix("ref: ").map(|branch| format!("{branch}.lock"));
+        let names = ["index.lock", "HEAD.lock", "shallow.lock"];
+        for name in names.into_iter().chain(branch.as_deref()) {
+            let lock = git.join(name);
+            let age = fs::metadata(&lock)
+                .and_then(|meta| meta.modified())
+                .ok()
+                .and_then(|time| time.elapsed().ok());
+            if age.is_some_and(|age| age > STALE) {
+                fs::remove_file(lock)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Un autre a poussé entre notre fetch et notre push : il suffit de recommencer.
 pub fn raced(error: &str) -> bool {
-    ["[rejected]", "cannot lock ref", "failed to update ref"]
-        .iter()
-        .any(|sign| error.contains(sign))
+    [
+        "[rejected]",
+        "cannot lock ref",
+        "failed to update ref",
+        // Depuis git 2.50.
+        "incorrect old value provided",
+        "reference already exists",
+    ]
+    .iter()
+    .any(|sign| error.contains(sign))
 }
 
 /// Pourquoi un échange avec le dépôt distant a échoué, en clair. Une erreur inconnue garde les mots de git.
