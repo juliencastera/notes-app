@@ -7,7 +7,7 @@ fn a_refusal_is_told_in_the_chosen_language() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("x"), "").unwrap();
     let refusal = || Vault::init(dir.path(), None).err().unwrap().to_string();
-    assert!(refusal().ends_with("existe déjà et n'est pas vide"));
+    assert!(refusal().contains("n'est pas vide : choisis-en un autre"));
     speak_english(true);
-    assert!(refusal().ends_with("already exists and isn't empty"));
+    assert!(refusal().contains("isn't empty: choose another one"));
 }

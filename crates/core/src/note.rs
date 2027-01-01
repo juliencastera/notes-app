@@ -77,16 +77,21 @@ impl Note {
         let source = source.strip_prefix('\u{feff}').unwrap_or(source).replace("\r\n", "\n");
         let rest = source.strip_prefix("---\n").with_context(|| {
             tr!(
-                "frontmatter absent (la note doit commencer par ---)",
-                "missing frontmatter (the note must start with ---)"
+                "il manque l'en-tête de la note, qui commence par ---",
+                "the note's header is missing, it starts with ---"
             )
         })?;
         let (yaml, body) = rest
             .split_once("\n---\n")
             .or_else(|| rest.strip_suffix("\n---").map(|yaml| (yaml, "")))
-            .with_context(|| tr!("frontmatter non fermé", "unclosed frontmatter"))?;
-        let meta: Meta =
-            serde_yaml_ng::from_str(yaml).with_context(|| tr!("frontmatter invalide", "invalid frontmatter"))?;
+            .with_context(|| {
+                tr!(
+                    "l'en-tête de la note n'est pas fermé par ---",
+                    "the note's header isn't closed with ---"
+                )
+            })?;
+        let meta: Meta = serde_yaml_ng::from_str(yaml)
+            .with_context(|| tr!("en-tête de la note illisible", "unreadable note header"))?;
         // L'identifiant sert à construire un chemin : rien d'autre qu'un ULID canonique n'est accepté.
         match Ulid::from_string(&meta.id) {
             Ok(id) if id.to_string() == meta.id => {}

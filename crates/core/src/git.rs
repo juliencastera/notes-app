@@ -13,8 +13,8 @@ use anyhow::{Context, Result, bail};
 
 fn absent() -> String {
     tr!(
-        "impossible de lancer git : est-il installé et dans le PATH ?",
-        "couldn't run git: is it installed and in the PATH?"
+        "Git est introuvable sur ce PC : installe-le depuis git-scm.com, puis relance Notes",
+        "Git can't be found on this computer: install it from git-scm.com, then restart Notes"
     )
 }
 
@@ -163,8 +163,8 @@ pub fn reason(error: &str) -> String {
         "' does not exist",
     ]) {
         tr!(
-            "aucun dépôt à cette adresse, ou pas le droit de le voir",
-            "no repository at this address, or no permission to see it"
+            "aucun dépôt à cette adresse, ou ton compte GitHub n'y a pas accès",
+            "no repository at this address, or your GitHub account can't access it"
         )
     } else if says(&[
         "Could not resolve host",
@@ -203,7 +203,7 @@ mod tests {
         let absent = "remote: Repository not found.\nfatal: repository 'https://github.com/a/b/' not found";
         assert_eq!(
             reason(absent),
-            "aucun dépôt à cette adresse, ou pas le droit de le voir"
+            "aucun dépôt à cette adresse, ou ton compte GitHub n'y a pas accès"
         );
         // Un dossier absent : git ne le dit pas pareil sous Linux et sous Windows.
         for missing in [
@@ -212,7 +212,7 @@ mod tests {
         ] {
             assert_eq!(
                 reason(missing),
-                "aucun dépôt à cette adresse, ou pas le droit de le voir"
+                "aucun dépôt à cette adresse, ou ton compte GitHub n'y a pas accès"
             );
         }
         assert_eq!(reason("hint: x\nfatal: bad object HEAD"), "bad object HEAD");

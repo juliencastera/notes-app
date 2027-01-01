@@ -272,10 +272,10 @@
         <p>{t("Tous les conflits sont réglés.", "All conflicts are resolved.")}</p>
         <button class="button" onclick={() => store.show({ kind: "all" })}>{t("Voir toutes les notes", "See all notes")}</button>
       {:else if store.scope.kind === "shared"}
-        <p>{t("Aucune note n'est partagée par un lien.", "No note is shared with a link.")}</p>
+        <p>{t("Aucune note partagée. Pour en envoyer une par un lien, ouvre-la et clique sur « Partager ».", "No shared notes. To send one with a link, open it and click “Share”.")}</p>
         <button class="button" onclick={() => store.show({ kind: "all" })}>{t("Voir toutes les notes", "See all notes")}</button>
       {:else}
-        <p>{t("Aucune note ici.", "No notes here.")}</p>
+        <p>{t("Pas encore de note ici.", "No notes here yet.")}</p>
         <button class="button primary" onclick={() => store.create()}>{t("Écrire une note", "Write a note")}<Hint id="note.new" /></button>
         {#if store.notes?.length === 0}
           <button class="button" onclick={() => (ui.joplin = true)}>{t("Importer depuis Joplin", "Import from Joplin")}</button>

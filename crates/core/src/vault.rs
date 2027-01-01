@@ -77,8 +77,8 @@ impl Vault {
     pub fn init(root: &Path, remote: Option<&str>) -> Result<Self> {
         if root.exists() && fs::read_dir(root)?.next().is_some() {
             bail!(tr!(
-                "{} existe déjà et n'est pas vide",
-                "{} already exists and isn't empty",
+                "le dossier {} n'est pas vide : choisis-en un autre, ou crée-en un",
+                "the folder {} isn't empty: choose another one, or create one",
                 root.display()
             ));
         }
@@ -127,8 +127,8 @@ impl Vault {
         ensure!(
             root.join(MARKER).is_file() && root.join(".git").is_dir(),
             tr!(
-                "le dossier {} n'est pas un coffre de notes",
-                "the folder {} is not a notes vault",
+                "le dossier {} n'a pas été créé par Notes",
+                "the folder {} wasn't created by Notes",
                 root.display()
             )
         );
@@ -650,7 +650,7 @@ mod tests {
     fn un_dossier_qui_ne_s_ouvre_pas_dit_pourquoi() {
         let dir = tempfile::tempdir().unwrap();
         let refusal = |path: &Path| Vault::open(path).err().unwrap().to_string();
-        assert!(refusal(dir.path()).ends_with("n'est pas un coffre de notes"));
+        assert!(refusal(dir.path()).ends_with("n'a pas été créé par Notes"));
         assert!(refusal(&dir.path().join("parti")).ends_with("est introuvable"));
     }
 
@@ -660,7 +660,10 @@ mod tests {
         let root = dir.path().join("v");
         let absent = dir.path().join("absent");
         let error = Vault::init(&root, absent.to_str()).err().unwrap().to_string();
-        assert_eq!(error, "aucun dépôt à cette adresse, ou pas le droit de le voir");
+        assert_eq!(
+            error,
+            "aucun dépôt à cette adresse, ou ton compte GitHub n'y a pas accès"
+        );
         assert!(Vault::init(&root, None).is_ok(), "le dossier reste vide");
     }
 

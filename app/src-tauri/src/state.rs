@@ -46,7 +46,7 @@ impl AppState {
     pub fn get(&self) -> Result<Arc<Open>> {
         self.slot()
             .clone()
-            .with_context(|| tr!("aucun coffre ouvert", "no vault open"))
+            .with_context(|| tr!("aucun dossier de notes ouvert", "no notes folder open"))
     }
 
     pub fn open(&self, app: &AppHandle, vault: Vault) -> Result<()> {

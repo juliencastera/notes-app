@@ -50,16 +50,17 @@
       void attempt("create", () => api.createVault(folder, pairing?.remote ?? (remote.trim() || null)));
     }}
   >
-    <h1>{t("Où ranger tes notes ?", "Where should your notes go?")}</h1>
-    <p>{t("Elles restent des fichiers Markdown dans un dossier de ce PC.", "They stay Markdown files in a folder on this computer.")}</p>
+    <h1>{t("Tes todos restent dans tes notes.", "Your todos stay in your notes.")}</h1>
+    <p>{t("Et Notes les réunit dans une seule liste, par date : rien à recopier. Pour commencer, choisis où garder tes notes.", "And Notes gathers them in one list, by date: nothing to copy. To begin, choose where to keep your notes.")}</p>
 
-    <label for="folder">{t("Dossier vide", "Empty folder")}</label>
+    <label for="folder">{t("Dossier de tes notes", "Folder for your notes")}</label>
     <div class="line">
-      <input id="folder" class="field" required placeholder={os === "windows" ? "C:\\Notes" : "~/Notes"} bind:value={folder} disabled={busy !== null} />
+      <input id="folder" class="field" required aria-describedby="folder-hint" placeholder={os === "windows" ? "C:\\Notes" : "~/Notes"} bind:value={folder} disabled={busy !== null} />
       <button type="button" class="button" disabled={busy !== null} onclick={async () => (folder = (await pick()) ?? folder)}>
         <FolderOpen size={16} />{t("Choisir", "Choose")}
       </button>
     </div>
+    <p id="folder-hint" class="hint">{t("Un dossier vide de ce PC. Chaque note y sera un fichier, lisible sans Notes.", "An empty folder. Each note will be a file in it, readable without Notes.")}</p>
 
     <label for="code">{t("Code d'un autre PC", "Code from another computer")} <span>{t("(facultatif)", "(optional)")}</span></label>
     <input
@@ -79,7 +80,7 @@
       {:else if wrong}
         {t("Ce code est incomplet ou n'en est pas un. Copie-le de nouveau sur l'autre PC.", "This code is incomplete or isn't one. Copy it again from the other computer.")}
       {:else}
-        {t("Notes est déjà sur un autre PC ? Copie-y le code dans Réglages, « Relier un autre PC ».", "Notes is already on another computer? Copy the code there in Settings, “Set up another computer”.")}
+        {t("Il se copie là-bas, dans Réglages, « Relier un autre PC ».", "Copy it there, in Settings, “Set up another computer”.")}
       {/if}
     </p>
 
@@ -92,16 +93,16 @@
         bind:value={remote}
         disabled={busy !== null}
       />
-      <p class="hint">{t("Pour retrouver tes notes sur tes autres PC. S'il en contient déjà, elles seront récupérées.", "To have your notes on your other computers. If it already contains some, they will be fetched.")}</p>
+      <p class="hint">{t("Pour retrouver les mêmes notes sur tes autres PC. Si le dépôt en contient déjà, elles arrivent ici.", "To find the same notes on your other computers. If the repository already has some, they come here.")}</p>
     {/if}
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="line end">
       <button type="button" class="button" disabled={busy !== null} onclick={openExisting}>
-        {busy === "open" ? t("Ouverture…", "Opening…") : t("Ouvrir un coffre existant", "Open an existing vault")}
+        {busy === "open" ? t("Ouverture…", "Opening…") : t("J'ai déjà un dossier", "I already have a folder")}
       </button>
       <button class="button primary" disabled={busy !== null || wrong}>
-        {busy !== "create" ? t("Commencer", "Get started") : pairing ? t("Récupération…", "Fetching…") : t("Création…", "Creating…")}
+        {busy !== "create" ? (pairing ? t("Récupérer mes notes", "Fetch my notes") : t("Créer mon dossier de notes", "Create my notes folder")) : pairing ? t("Récupération…", "Fetching…") : t("Création…", "Creating…")}
       </button>
     </div>
   </form>

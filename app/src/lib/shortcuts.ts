@@ -112,7 +112,7 @@ export const SHORTCUTS = [
     category: "write",
     context: "global",
     key: "Mod+R",
-    why: t("Sur n'importe quelle ligne : choisis « 30 min » ou « Demain matin », et Telegram te prévient.", "On any line: pick “30 min” or “Tomorrow morning”, and Telegram lets you know."),
+    why: t("Sur n'importe quelle ligne : choisis « 30 min » ou « Demain matin ». Avec ton serveur, Telegram te prévient.", "On any line: pick “30 min” or “Tomorrow morning”. With your server, Telegram lets you know."),
   },
   {
     id: "link",

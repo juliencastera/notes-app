@@ -87,7 +87,7 @@ export function createSourceEditor(host: HTMLElement, body: string, events: Edit
       pasteURLAsLink,
       Prec.high(keymap.of(markdownKeymap)),
       syntaxHighlighting(highlight),
-      placeholder(t("Écris en Markdown. « [[ » pour citer une autre note.", "Write in Markdown. “[[” to link to another note.")),
+      placeholder(t("Écris en Markdown. « - [ ] » pour une chose à faire, « [[ » pour citer une autre note.", "Write in Markdown. “- [ ]” for something to do, “[[” to link to another note.")),
       EditorView.contentAttributes.of({ "aria-label": t("Texte de la note en Markdown", "Note text in Markdown") }),
       Prec.highest(
         EditorView.domEventHandlers({

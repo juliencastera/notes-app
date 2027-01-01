@@ -85,7 +85,7 @@
         ? t("Connexion…", "Connecting…")
         : server.link.state === "failed"
           ? t(`Pas de liaison (${server.link.reason}). Nouvel essai automatique, la synchro continue sans lui.`, `Not connected (${server.link.reason}). It will try again by itself, and syncing goes on without it.`)
-          : t("Facultatif. Avec lui, les changements faits sur un autre PC arrivent tout de suite, et une note se partage par un lien.", "Optional. With it, changes made on another computer arrive right away, and you can share a note with a link."),
+          : t("Facultatif. Il t'envoie tes rappels sur Telegram, partage une note par un lien et fait arriver tout de suite ce que tu écris sur un autre PC.", "Optional. It sends your reminders on Telegram, shares a note with a link and brings in right away what you write on another computer."),
   );
 
   $effect(() => {
@@ -335,7 +335,7 @@
       <section aria-labelledby="settings-pairing">
         <h2 id="settings-pairing">{t("Relier un autre PC", "Set up another computer")}</h2>
         {#if remote === null}
-          <p>{t("Ce coffre n'a pas de dépôt GitHub : un autre PC n'aurait rien à récupérer.", "This vault has no GitHub repository: another computer would have nothing to fetch.")}</p>
+          <p>{t("Tes notes ne sont que sur ce PC, sans dépôt GitHub : un autre PC n'aurait rien à récupérer.", "Your notes are only on this computer, with no GitHub repository: another computer would have nothing to fetch.")}</p>
         {:else}
           <p>
             {t(`Copie ce code, puis colle-le au premier lancement de Notes sur l'autre PC. Il contient l'adresse de ton dépôt${server.saved ? " et le jeton du serveur : garde-le pour toi" : ""}. L'autre PC devra aussi être connecté à GitHub.`, `Copy this code, then paste it the first time you open Notes on the other computer. It contains the address of your repository${server.saved ? " and the server token: keep it to yourself" : ""}. The other computer must also be connected to GitHub.`)}

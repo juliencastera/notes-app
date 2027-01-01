@@ -36,7 +36,7 @@ const RawBlock = Node.create({
       area.spellcheck = false;
       area.setAttribute("aria-label", t("Bloc Markdown", "Markdown block"));
       area.readOnly = !editor.isEditable;
-      if (editor.isEditable) area.title = t("Ce bloc n'existe pas en texte riche : il se modifie en Markdown", "This block doesn't exist in rich text: edit it in Markdown");
+      if (editor.isEditable) area.title = t("Ce passage ne peut pas être mis en forme ici : modifie directement son code", "This passage can't be formatted here: edit its code directly");
       area.value = node.attrs.source;
       const fit = () => (area.rows = area.value.split("\n").length);
       fit();
@@ -97,7 +97,7 @@ export function richExtensions({ resolveImage = (src) => src }: RichOptions = {}
         return ["img", { ...HTMLAttributes, src: resolveImage(HTMLAttributes.src ?? ""), loading: "lazy" }];
       },
     }).configure({ inline: true }),
-    Placeholder.configure({ placeholder: t("Écris ici. « [[ » pour citer une autre note.", "Write here. “[[” to link to another note.") }),
+    Placeholder.configure({ placeholder: t("Écris ici. « [ ] » puis Espace pour une chose à faire, « [[ » pour citer une autre note.", "Write here. “[ ]” then Space for something to do, “[[” to link to another note.") }),
     RawBlock,
     Origin,
   ];

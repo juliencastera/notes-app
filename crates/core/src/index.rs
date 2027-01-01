@@ -357,8 +357,8 @@ fn read_note(path: &std::path::Path, id: &str) -> Result<Note> {
     ensure!(
         note.meta.id == id,
         tr!(
-            "l'id du frontmatter ne correspond pas au nom du fichier",
-            "the frontmatter id doesn't match the file name"
+            "le fichier a changé de nom : il ne correspond plus à l'id écrit dans la note",
+            "the file was renamed: it no longer matches the id written in the note"
         )
     );
     Ok(note)

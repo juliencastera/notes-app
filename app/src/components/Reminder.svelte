@@ -130,7 +130,7 @@
   <p>
     {server.saved
       ? t("L'alerte arrivera sur Telegram, même PC éteint.", "The alert will arrive on Telegram, even with this computer off.")
-      : t("L'alerte part du serveur, sur Telegram : elle n'arrivera que s'il est installé.", "The alert is sent by the server, on Telegram: it only arrives if the server is set up.")}
+      : t("Pour être prévenu sur Telegram, il faut ton serveur. Sans lui, le rappel s'affiche dans Notes, sans alerte.", "To be alerted on Telegram, you need your server. Without it, the reminder shows in Notes, with no alert.")}
   </p>
   <div class="actions">
     {#if initial.due || initial.priority || initial.remind}

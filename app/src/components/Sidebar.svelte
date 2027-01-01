@@ -48,7 +48,7 @@
     const { running, at, error, local } = store.sync;
     if (running) return { label: t("Synchronisation…", "Syncing…"), detail: "" };
     if (error) return { label: t("Non synchronisé", "Not synced"), detail: error };
-    if (local) return { label: t("Sur ce PC", "On this computer"), detail: t("Aucun dépôt GitHub n'est relié à ce coffre", "No GitHub repository is connected to this vault") };
+    if (local) return { label: t("Sur ce PC", "On this computer"), detail: t("Tes notes ne sont que sur ce PC : aucun dépôt GitHub n'est relié", "Your notes are only on this computer: no GitHub repository is connected") };
     if (store.unsent) return { label: t("À envoyer", "To send"), detail: t("Partira tout seul dans quelques secondes", "Will be sent by itself in a few seconds") };
     if (!at) return { label: t("Synchroniser", "Sync"), detail: "" };
     return { label: t("À jour", "Up to date"), detail: t(`Synchronisé à ${shortDate(at.toISOString())}`, `Synced ${shortDate(at.toISOString())}`) };

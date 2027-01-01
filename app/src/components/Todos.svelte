@@ -304,7 +304,7 @@
     <form class="add" onsubmit={add}>
       <Plus size={16} />
       <input
-        placeholder={t("Ajouter un todo", "Add a todo")}
+        placeholder={t("Ajouter un todo, ex. : Appeler Paul demain 9h", "Add a todo, e.g. Call Paul tomorrow 9am")}
         aria-label={t("Ajouter un todo à la note « À trier »", "Add a todo to the inbox note")}
         title={t("Entrée pour l'ajouter à la note « À trier »", "Enter to add it to the inbox note")}
         autocomplete="off"
@@ -366,10 +366,10 @@
               <p>{t("Aucun todo ne correspond à ces filtres.", "No todo matches these filters.")}</p>
               <button class="button" onclick={clear}>{t("Effacer les filtres", "Clear the filters")}</button>
             {:else if status === "done"}
-              <p>{t("Rien de terminé pour l'instant. Les todos cochés se rangeront ici, jour par jour.", "Nothing done yet. Checked todos will line up here, day by day.")}</p>
+              <p>{t("Rien de terminé pour l'instant. Coche un todo : tu retrouveras ici ce que tu as fait, jour par jour.", "Nothing done yet. Check a todo: you'll find here what you did, day by day.")}</p>
             {:else}
               <p>{t("Rien à faire pour l'instant.", "Nothing to do for now.")}</p>
-              <p>{t("Écris un todo ci-dessus, ou coche « Todo » dans une note : la ligne apparaîtra ici.", "Write a todo above, or click “Todo” in a note: the line will show up here.")}</p>
+              <p>{t("Écris un todo ci-dessus. Ou, dans une note, clique sur « Todo » : la ligne viendra aussi ici, sans la recopier.", "Write a todo above. Or click “Todo” in a note: the line will show up here too, no copying needed.")}</p>
             {/if}
           </div>
         {/each}

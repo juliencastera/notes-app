@@ -205,7 +205,7 @@ class Store {
       else this.phase = "welcome";
     } catch (error) {
       this.phase = "welcome";
-      this.fail(t("Le dernier coffre ne s'ouvre pas", "Couldn't open the last vault"), error);
+      this.fail(t("Ton dossier de notes ne s'ouvre pas", "Couldn't open your notes folder"), error);
     }
   }
 
@@ -250,7 +250,7 @@ class Store {
     } catch (error) {
       this.rows ??= [];
       this.everyTodo ??= [];
-      this.fail(t("Lecture du coffre impossible", "Couldn't read the vault"), error);
+      this.fail(t("Tes notes n'ont pas pu être lues", "Couldn't read your notes"), error);
     }
   }
 
@@ -1193,7 +1193,7 @@ class Store {
     for (let i = 0; i < 3 && (this.leaving || this.sync.error || !this.sync.at); i++) {
       await this.auto.now();
       if (this.sync.local)
-        throw new Error(t("ce coffre n'est relié à aucun dépôt GitHub, où le serveur irait la lire", "this vault isn't connected to a GitHub repository, where the server would read it"));
+        throw new Error(t("tes notes ne sont que sur ce PC : sans dépôt GitHub, le serveur ne peut pas la lire", "your notes are only on this computer: without a GitHub repository, the server can't read it"));
       if (this.sync.error) throw new Error(t(`la note n'est pas partie vers GitHub (${this.sync.error})`, `the note wasn't sent to GitHub (${this.sync.error})`));
     }
   }
@@ -1228,7 +1228,7 @@ class Store {
   }
 
   private tell(report: SyncReport): void {
-    if (report.local_only) this.say(t("Enregistré sur ce PC. Aucun dépôt GitHub n'est relié à ce coffre.", "Saved on this computer. No GitHub repository is connected to this vault."));
+    if (report.local_only) this.say(t("Enregistré, mais seulement sur ce PC : aucun dépôt GitHub n'est relié.", "Saved, but only on this computer: no GitHub repository is connected."));
     else if (!report.received && !report.sent) this.say(t("Déjà à jour", "Already up to date"));
     else this.say(report.received ? t("Synchronisé, des changements ont été reçus", "Synced, changes were received") : t("Synchronisé", "Synced"));
   }
@@ -1242,7 +1242,7 @@ class Store {
         : t(`« ${first.title} » a changé sur deux PC : les deux versions sont gardées`, `“${first.title}” changed on two computers: both versions are kept`);
       this.say(text, "info", { label: t("Comparer", "Compare"), run: () => this.compare(first.copy) });
     }
-    if (report.set_aside.length) this.say(t(`Versions locales gardées dans ${report.set_aside.join(", ")}`, `Local versions kept in ${report.set_aside.join(", ")}`));
+    if (report.set_aside.length) this.say(t(`Ce que tu avais écrit sur ce PC est gardé dans ${report.set_aside.join(", ")}`, `What you wrote on this computer is kept in ${report.set_aside.join(", ")}`));
   }
 
   /** Remplace l'original par la version choisie et retire la copie. Annulable. */

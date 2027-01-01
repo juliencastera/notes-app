@@ -245,7 +245,7 @@ test("un coffre sans dépôt dit pourquoi il ne peut pas partager", async () => 
   world.localOnly = true;
   const { words, close } = await sharing();
   await press(CREATE);
-  await eventually(() => expect(words()).toContain("Ce coffre n'est relié à aucun dépôt GitHub"));
+  await eventually(() => expect(words()).toContain("Tes notes ne sont que sur ce PC : sans dépôt GitHub"));
   expect(world.calls.some((call) => call.startsWith("share"))).toBe(false);
   await close();
 });
