@@ -95,6 +95,14 @@ export const SHORTCUTS = [
   { id: "list.delete", label: t("Supprimer les notes choisies", "Delete the selected notes"), category: "notes", context: "list", key: "Delete" },
   { id: "notebook.up", label: t("Monter le carnet", "Move the notebook up"), category: "notes", context: "notebooks", key: "Alt+ArrowUp" },
   { id: "notebook.down", label: t("Descendre le carnet", "Move the notebook down"), category: "notes", context: "notebooks", key: "Alt+ArrowDown" },
+  {
+    id: "share",
+    label: t("Partager la note par un lien", "Share the note with a link"),
+    category: "notes",
+    context: "global",
+    key: "Mod+Shift+E",
+    why: t("Entrée, et le lien est copié : celui à qui tu l'envoies lit la note dans son navigateur, sans compte.", "Press Enter and the link is copied: whoever you send it to reads the note in their browser, no account needed."),
+  },
   { id: "joplin", label: t("Importer depuis Joplin", "Import from Joplin"), category: "notes", context: "global", key: null },
 
   { id: "todo", label: "Todo", category: "write", context: "global", key: "Mod+T" },

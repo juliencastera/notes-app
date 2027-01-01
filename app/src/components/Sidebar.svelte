@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown, CloudOff, Compass, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Sun, Trash2 } from "@lucide/svelte";
+  import { ChevronDown, CloudOff, Compass, GitCompareArrows, Hash, ListTodo, Moon, NotebookText, Pin, Plus, RefreshCw, Share2, Sun, Trash2 } from "@lucide/svelte";
 
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
@@ -221,6 +221,14 @@
           >
             <i class="tint" data-profile="orange"><GitCompareArrows size={16} /></i><span>{t("Conflits", "Conflicts")}</span>
             <small>{store.conflicts.length}</small>
+          </button>
+        </li>
+      {/if}
+      {#if store.shared.length}
+        <li>
+          <button aria-current={current({ kind: "shared" }) || undefined} onclick={() => store.show({ kind: "shared" })}>
+            <i class="tint" data-profile="blue"><Share2 size={16} /></i><span>{t("Partagées", "Shared")}</span>
+            <small>{store.shared.length}</small>
           </button>
         </li>
       {/if}

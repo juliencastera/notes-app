@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CopyPlus, FileText, Hash, History, ListTodo, ListX, NotebookPen, Pin, PinOff, Search, Trash2 } from "@lucide/svelte";
+  import { CopyPlus, FileText, Hash, History, ListTodo, ListX, NotebookPen, Pin, PinOff, Search, Share2, Trash2 } from "@lucide/svelte";
 
   import { tagColors } from "../lib/colors.svelte";
   import { type Command, commands, profileCommands, searchNotes, tableCommands } from "../lib/commands";
@@ -7,6 +7,7 @@
   import { keymap } from "../lib/keymap.svelte";
   import { hrefTo } from "../lib/links";
   import { nameOf } from "../lib/names";
+  import { server } from "../lib/server.svelte";
   import { fold, store } from "../lib/store.svelte";
   import type { Notebook, NoteRow } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
@@ -65,7 +66,7 @@
       run: command.run,
     });
     const notes = (store.notes ?? []).filter((note) => !linking || note.id !== store.selectedId);
-    const actions = linking ? [] : [...tableCommands(), ...profileCommands(), ...commands].filter((c) => c.id !== "palette" && answers(c.label));
+    const actions = linking ? [] : [...tableCommands(), ...profileCommands(), ...commands].filter((c) => c.id !== "palette" && c.id !== "share" && answers(c.label));
     const found = findNotes(notes, query, text ? 30 : linking ? 30 : 6).map(fromNote);
     const creation: Item[] =
       linking && text
@@ -131,6 +132,8 @@
           run: () => void store.setAside(boxed.map(({ id }) => id), !aside),
         });
       }
+      if (!many && server.saved)
+        onNote.push({ key: "share", label: t("Partager la note ouverte par un lien…", "Share the open note with a link…"), hint: keymap.hint("share") ?? "", icon: Share2, run: () => (ui.sharing = first.id) });
       if (!many)
         onNote.push({ key: "copy", label: t("Dupliquer la note ouverte", "Duplicate the open note"), hint, icon: CopyPlus, run: () => void store.duplicate(first.id) });
       if (!many)

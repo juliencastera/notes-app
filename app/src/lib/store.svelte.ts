@@ -9,6 +9,7 @@ import { newId } from "./links";
 import { nameOf, UNTITLED } from "./names";
 import { expectedProfile, type Opening, readOpening, writeOpening } from "./opening";
 import { NoteSession } from "./session.svelte";
+import { shares } from "./shares.svelte";
 import { LOST, peersOf, ranksFor, sortNotebooks, STEP } from "./notebooks";
 import { byNote, dayFrom, postponed, remindToken } from "./todos";
 import { localMinute } from "./tokens";
@@ -16,7 +17,7 @@ import { type Binned, binned, nextOf } from "./trash";
 import type { Meta, Note, Notebook, NotebookEdit, NoteRow, Profile, SyncReport, TodoEdit, TodoRow, Trash } from "./types";
 import { COLON, t } from "./lang";
 
-export type Scope = { kind: "all" } | { kind: "conflicts" } | { kind: "notebook" | "tag"; value: string };
+export type Scope = { kind: "all" } | { kind: "conflicts" | "shared" } | { kind: "notebook" | "tag"; value: string };
 
 export interface Toast {
   id: number;
@@ -176,6 +177,8 @@ class Store {
 
   conflicts = $derived(this.notes?.filter((note) => note.conflict_of) ?? []);
 
+  shared = $derived(this.notes?.filter(({ id }) => shares.live(id)) ?? []);
+
   openTodos = $derived(this.todos?.filter((todo) => !todo.done).length ?? 0);
 
   visible = $derived.by((): NoteRow[] | null => {
@@ -189,6 +192,7 @@ class Store {
       return [...hits.keys()].flatMap((id) => rows.get(id) ?? []);
     }
     if (scope.kind === "conflicts") return this.conflicts;
+    if (scope.kind === "shared") return pinnedFirst(this.shared);
     if (scope.kind === "notebook") return pinnedFirst(this.notes.filter((note) => note.notebook === scope.value));
     if (scope.kind === "tag") return pinnedFirst(this.notes.filter((note) => note.tags.includes(scope.value)));
     return pinnedFirst(this.notes);
@@ -1014,10 +1018,16 @@ class Store {
     this.select(session.id);
   }
 
-  async copyText(id: string): Promise<void> {
+  /** La note telle qu'elle est à l'écran, pas encore enregistrée peut-être. */
+  async textOf(id: string): Promise<Note | undefined> {
     const session = await this.sessionOf(id);
     session?.collect();
-    if (session) await this.copy(session.draft.body.trim(), t("Texte copié", "Text copied"));
+    return session?.draft;
+  }
+
+  async copyText(id: string): Promise<void> {
+    const note = await this.textOf(id);
+    if (note) await this.copy(note.body.trim(), t("Texte copié", "Text copied"));
   }
 
   async copy(text: string, done: string): Promise<void> {
@@ -1170,6 +1180,22 @@ class Store {
   async sendRest(): Promise<void> {
     // Celle en cours a pu commencer avant la dernière frappe.
     for (let i = 0; i < 2 && this.leaving; i++) await this.auto.now();
+  }
+
+  /** Envoie cette note à GitHub, où le serveur la lira. Échoue en disant pourquoi. */
+  async send(id: string): Promise<void> {
+    const session = await this.sessionOf(id);
+    if (!(await this.flushAll())) throw new Error(t("la note n'a pas pu être enregistrée", "the note couldn't be saved"));
+    if (session && session.id !== id)
+      throw new Error(t("cette note a aussi changé ailleurs, compare d'abord les deux versions", "this note also changed elsewhere, compare the two versions first"));
+    // Au démarrage, des modifications de la veille attendent peut-être encore. Et la synchro en cours a pu commencer
+    // avant la dernière frappe : il en faut alors une autre.
+    for (let i = 0; i < 3 && (this.leaving || this.sync.error || !this.sync.at); i++) {
+      await this.auto.now();
+      if (this.sync.local)
+        throw new Error(t("ce coffre n'est relié à aucun dépôt GitHub, où le serveur irait la lire", "this vault isn't connected to a GitHub repository, where the server would read it"));
+      if (this.sync.error) throw new Error(t(`la note n'est pas partie vers GitHub (${this.sync.error})`, `the note wasn't sent to GitHub (${this.sync.error})`));
+    }
   }
 
   private async syncOnce(): Promise<Outcome> {

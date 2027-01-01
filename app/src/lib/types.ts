@@ -144,5 +144,20 @@ export interface Server {
   token: string;
 }
 
+/** Une note qui s'ouvre par un lien. */
+export interface Share {
+  note: string;
+  token: string;
+  /** Secondes depuis 1970 ; `null` : jamais. */
+  expires: number | null;
+  protected: boolean;
+}
+
+/** Les réglages d'un partage : absent, il reste comme il est ; `null` l'enlève. */
+export interface Wish {
+  days?: number | null;
+  password?: string | null;
+}
+
 /** Où en est la liaison avec le serveur. */
 export type Link = { state: "off" | "connecting" | "connected" } | { state: "failed"; reason: string };

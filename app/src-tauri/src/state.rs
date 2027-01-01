@@ -37,7 +37,7 @@ pub struct Config {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Server {
     pub url: String,
-    /// N'ouvre que l'annonce des nouveautés : il ne donne accès à aucune note.
+    /// Ouvre l'annonce des nouveautés et les partages : qui l'a peut en créer, et lire les notes déjà partagées.
     pub token: String,
 }
 

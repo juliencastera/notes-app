@@ -11,10 +11,12 @@ import type {
   Profile,
   Saved,
   Server,
+  Share,
   SyncReport,
   TodoEdit,
   TodoRow,
   Version,
+  Wish,
 } from "./types";
 
 export const api = {
@@ -67,6 +69,11 @@ export const api = {
   /** Se relie au serveur retenu, et le rend. */
   listenServer: () => invoke<Server | null>("listen_server"),
   setServer: (server: Server | null) => invoke<void>("set_server", { server }),
+  shares: () => invoke<Share[]>("shares"),
+  /** La note doit déjà être sur GitHub : c'est là que le serveur la lit. */
+  shareNote: (note: string, wish: Wish) => invoke<Share>("share_note", { note, wish }),
+  changeShare: (note: string, wish: Wish) => invoke<Share>("change_share", { note, wish }),
+  stopShare: (note: string) => invoke<void>("stop_share", { note }),
   /** Le numéro de la dernière version publiée, si elle est plus récente. */
   newerVersion: () => invoke<string | null>("newer_version"),
   /** Celle que `newerVersion` vient de trouver. */

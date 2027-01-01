@@ -3,6 +3,7 @@ import { flushSync } from "svelte";
 import type { TableAction } from "./editor/types";
 import { keymap } from "./keymap.svelte";
 import { combosOf, type CommandId, shortcutOf, SHORTCUTS } from "./shortcuts";
+import { server } from "./server.svelte";
 import { store } from "./store.svelte";
 import { theme } from "./theme.svelte";
 import { ui } from "./ui.svelte";
@@ -82,6 +83,17 @@ function nextProfile(): void {
   if (store.nextProfile()) ui.announceProfile();
 }
 
+/** Ouvre la fenêtre « Partager » sur la note qu'on lit. */
+function share(): void {
+  if (store.view !== "notes" || !store.selectedId) return store.say(t("Ouvre d'abord la note à partager", "Open the note to share first"));
+  if (server.saved) ui.sharing = store.selectedId;
+  else
+    store.say(t("Pour partager une note, relie d'abord ton serveur", "To share a note, connect your server first"), "info", {
+      label: t("Réglages", "Settings"),
+      run: () => (ui.settings = "open"),
+    });
+}
+
 /** Ce que fait chaque raccourci qui vaut partout. */
 const RUN: Readonly<Record<CommandId, () => void>> = {
   "note.new": () => void store.create(),
@@ -101,6 +113,7 @@ const RUN: Readonly<Record<CommandId, () => void>> = {
   "profile.next": nextProfile,
   "profile.new": () => (ui.settings = "new-profile"),
   settings: () => (ui.settings = "open"),
+  share,
   joplin: () => (ui.joplin = true),
   link: () => ui.editor && (ui.palette = "link"),
   reminder: () => outsideTable(() => (ui.reminder = ui.editor !== null)),

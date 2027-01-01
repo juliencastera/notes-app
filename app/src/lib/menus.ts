@@ -30,6 +30,7 @@ import {
   RefreshCw,
   Repeat,
   Scissors,
+  Share2,
   SquarePen,
   Strikethrough,
   Table,
@@ -47,6 +48,7 @@ import type { Entry, Item } from "./menu.svelte";
 import { LOST, peersOf } from "./notebooks";
 import { nameOf } from "./names";
 import type { CommandId, ShortcutId } from "./shortcuts";
+import { server } from "./server.svelte";
 import { store } from "./store.svelte";
 import { formatDue, REPEATS } from "./tokens";
 import type { TodoRow } from "./types";
@@ -115,6 +117,7 @@ export function noteMenu(id: string): Entry[] {
     { label: t("Renommer", "Rename"), icon: Pencil, run: () => void store.rename(id) },
     { label: t("Dupliquer", "Duplicate"), icon: CopyPlus, run: () => void store.duplicate(id) },
     { label: t("Copier le texte", "Copy the text"), icon: Copy, run: () => void store.copyText(id) },
+    ...when(server.saved, { label: t("Partager…", "Share…"), icon: Share2, hint: keymap.hint("share"), run: () => (ui.sharing = id) }),
     { label: t("Versions précédentes", "Previous versions"), icon: History, run: () => void store.rewind(id) },
     ...when(editor && store.selectedId !== id && store.session, {
       label: t("Citer dans la note ouverte", "Link from the open note"),

@@ -9,6 +9,11 @@ const monthYear = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeri
 const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" });
 const fullDay = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "long", year: "numeric" });
 
+const moment = new Intl.DateTimeFormat(LOCALE, { dateStyle: "long" });
+
+/** « 8 janvier 2027 à 14:30 ». */
+export const momentName = (date: Date): string => t(`${moment.format(date)} à ${time.format(date)}`, `${moment.format(date)} at ${time.format(date)}`);
+
 export const timeOf = (iso: string): string => time.format(new Date(iso));
 
 /** « Aujourd'hui », « Hier », sinon le jour en toutes lettres. */

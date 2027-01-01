@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ListChecks, ListTodo, NotebookPen, PanelLeft, Pin, Search, SquarePen, Trash2, TriangleAlert, X } from "@lucide/svelte";
+  import { ListChecks, ListTodo, NotebookPen, PanelLeft, Pin, Search, Share2, SquarePen, Trash2, TriangleAlert, X } from "@lucide/svelte";
 
   import { shortDate } from "../lib/dates";
   import { dropOn, movedBy } from "../lib/drop";
@@ -9,6 +9,7 @@
   import { listMenu, noteMenu, notesMenu } from "../lib/menus";
   import { nameOf, restOf } from "../lib/names";
   import { matcher, pieces } from "../lib/passages";
+  import { shares } from "../lib/shares.svelte";
   import { store } from "../lib/store.svelte";
   import { leftOf } from "../lib/todos";
   import { ui } from "../lib/ui.svelte";
@@ -33,9 +34,13 @@
       ? t("Toutes les notes", "All notes")
       : store.scope.kind === "conflicts"
         ? t("Conflits", "Conflicts")
+        : store.scope.kind === "shared"
+        ? t("Partagées", "Shared")
         : store.scope.kind === "tag"
         ? `#${store.scope.value}`
-        : (names.get(store.scope.value)?.title ?? store.scope.value),
+        : store.scope.kind === "notebook"
+        ? (names.get(store.scope.value)?.title ?? store.scope.value)
+        : "",
   );
 
   $effect(() => {
@@ -266,6 +271,9 @@
       {:else if store.scope.kind === "conflicts"}
         <p>{t("Tous les conflits sont réglés.", "All conflicts are resolved.")}</p>
         <button class="button" onclick={() => store.show({ kind: "all" })}>{t("Voir toutes les notes", "See all notes")}</button>
+      {:else if store.scope.kind === "shared"}
+        <p>{t("Aucune note n'est partagée par un lien.", "No note is shared with a link.")}</p>
+        <button class="button" onclick={() => store.show({ kind: "all" })}>{t("Voir toutes les notes", "See all notes")}</button>
       {:else}
         <p>{t("Aucune note ici.", "No notes here.")}</p>
         <button class="button primary" onclick={() => store.create()}>{t("Écrire une note", "Write a note")}<Hint id="note.new" /></button>
@@ -334,6 +342,11 @@
               </p>
               <small>
                 <time datetime={note.updated}>{shortDate(note.updated)}</time>
+                {#if shares.live(note.id)}
+                  <span class="shared" role="img" aria-label={t("Partagée par un lien", "Shared with a link")} title={t("Partagée par un lien", "Shared with a link")}>
+                    <i class="tint" data-profile="blue"><Share2 size={13} /></i>
+                  </span>
+                {/if}
                 {const todos = $derived(store.todosIn.get(note.id))}
                 {#if todos}
                   {const left = $derived(leftOf(todos))}
@@ -516,6 +529,10 @@
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 30px;
+  }
+
+  .shared {
+    flex: none;
   }
 
   .todos {

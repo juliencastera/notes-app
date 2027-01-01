@@ -85,7 +85,7 @@
         ? t("Connexion…", "Connecting…")
         : server.link.state === "failed"
           ? t(`Pas de liaison (${server.link.reason}). Nouvel essai automatique, la synchro continue sans lui.`, `Not connected (${server.link.reason}). It will try again by itself, and syncing goes on without it.`)
-          : t("Facultatif. Avec lui, les changements faits sur un autre PC arrivent tout de suite.", "Optional. With it, changes made on another computer arrive right away."),
+          : t("Facultatif. Avec lui, les changements faits sur un autre PC arrivent tout de suite, et une note se partage par un lien.", "Optional. With it, changes made on another computer arrive right away, and you can share a note with a link."),
   );
 
   $effect(() => {

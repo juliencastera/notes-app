@@ -12,7 +12,7 @@ use serde::{Serialize, Serializer};
 use tauri::ipc::{Channel, InvokeBody, Request};
 use tauri::{AppHandle, Manager, State, Theme, WebviewWindow};
 
-use crate::net;
+use crate::net::{self, Share, Wish};
 use crate::state::{self, AppState, Server, remember_vault, remembered_vault};
 use crate::update;
 
@@ -336,6 +336,29 @@ pub fn set_server(app: AppHandle, server: Option<Server>) -> Answer<()> {
     state::configure(&app, |config| config.server.clone_from(&server))?;
     net::listen(&app, server);
     Ok(())
+}
+
+/// Les notes partagées par un lien, d'après le serveur.
+#[tauri::command]
+pub async fn shares(app: AppHandle) -> Answer<Vec<Share>> {
+    Ok(net::shares(&net::server(&app)?).await?)
+}
+
+/// Partage une note déjà envoyée à GitHub, ou rend son lien si elle l'est déjà.
+#[tauri::command]
+pub async fn share_note(app: AppHandle, note: String, wish: Wish) -> Answer<Share> {
+    Ok(net::share(&net::server(&app)?, &note, wish).await?)
+}
+
+/// Change l'échéance ou le mot de passe ; ce que `wish` ne dit pas reste comme il est.
+#[tauri::command]
+pub async fn change_share(app: AppHandle, note: String, wish: Wish) -> Answer<Share> {
+    Ok(net::change_share(&net::server(&app)?, &note, &wish).await?)
+}
+
+#[tauri::command]
+pub async fn stop_share(app: AppHandle, note: String) -> Answer<()> {
+    Ok(net::stop_share(&net::server(&app)?, &note).await?)
 }
 
 #[tauri::command]

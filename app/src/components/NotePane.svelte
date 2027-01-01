@@ -13,7 +13,7 @@
 </script>
 
 <script lang="ts">
-  import { ChevronDown, ListX, Maximize2, Minimize2, Plus, Trash2, X } from "@lucide/svelte";
+  import { ChevronDown, ListX, Maximize2, Minimize2, Plus, Share2, Trash2, X } from "@lucide/svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { tick, untrack } from "svelte";
 
@@ -30,6 +30,8 @@
   import { editorMenu, tagMenu } from "../lib/menus";
   import { outline } from "../lib/outline";
   import type { NoteSession } from "../lib/session.svelte";
+  import { server } from "../lib/server.svelte";
+  import { shares } from "../lib/shares.svelte";
   import { store } from "../lib/store.svelte";
   import { type Mode, ui } from "../lib/ui.svelte";
   import Backlinks from "./Backlinks.svelte";
@@ -281,6 +283,19 @@
         {#if headings.length}
           {#key store.selectedId}<Outline {headings} refresh={() => session?.collect()} reveal={revealHeading} />{/key}
         {/if}
+        {#if server.saved && store.selectedId}
+          {const live = $derived(shares.live(store.selectedId))}
+          <button
+            class={["button icon", { live }]}
+            title={keymap.tip(live ? t("Partagée par un lien", "Shared with a link") : t("Partager", "Share"), "share")}
+            aria-label={live ? t("Partagée par un lien", "Shared with a link") : t("Partager", "Share")}
+            aria-haspopup="dialog"
+            disabled={!session}
+            onclick={() => (ui.sharing = store.selectedId)}
+          >
+            <Share2 size={16} />
+          </button>
+        {/if}
         <button
           class={["button icon focus", { on: ui.focus }]}
           title={keymap.tip(ui.focus ? t("Quitter le mode concentration", "Leave focus mode") : t("Mode concentration", "Focus mode"), "focus")}
@@ -504,6 +519,10 @@
     font-weight: 650;
     text-overflow: ellipsis;
     user-select: text;
+  }
+
+  .live {
+    color: var(--accent);
   }
 
   .status {

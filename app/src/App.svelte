@@ -14,6 +14,7 @@
   import Palette from "./components/Palette.svelte";
   import Past from "./components/Past.svelte";
   import Settings from "./components/Settings.svelte";
+  import Share from "./components/Share.svelte";
   import Shortcuts from "./components/Shortcuts.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import Toasts from "./components/Toasts.svelte";
@@ -131,6 +132,7 @@
   <Shortcuts />
   <Guide />
   {#if ui.arrival}<Arrival />{/if}
+  {#if ui.sharing}{#key ui.sharing}<Share id={ui.sharing} />{/key}{/if}
   {#if ui.question}<Confirm question={ui.question} />{/if}
 {/if}
 {#if menu.current}{#key menu.current}<Menu opened={menu.current} />{/key}{/if}

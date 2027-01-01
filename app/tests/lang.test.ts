@@ -26,8 +26,8 @@ function untranslated(source: string): string {
 const PLAIN = /["'`>}][^"'`<>{}]*\b(les?|la|une|des|du|dans|pour|sans|avec|sur|cette?|notes? choisies?|choisies?|Mode \w+)\b[^"'`<>{}]*["'`<{]/;
 
 test("aucun texte français n'échappe à la traduction", () => {
-  // L'un lit le français tapé, l'autre nomme les langues.
-  const known = ["../src/lib/spoken.ts", "../src/lib/lang.ts"];
+  // Les deux premiers lisent le français tapé, l'autre nomme les langues.
+  const known = ["../src/lib/spoken.ts", "../src/lib/secrets.ts", "../src/lib/lang.ts"];
   const found = Object.entries(files)
     .filter(([file]) => !known.includes(file))
     .flatMap(([file, source]) =>

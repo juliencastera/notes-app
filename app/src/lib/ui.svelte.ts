@@ -46,6 +46,8 @@ class Ui {
   /** Notes tenues à la souris, et l'endroit de la barre latérale où elles iraient. */
   carry = $state.raw<{ ids: string[]; label: string; x: number; y: number; over: string | null } | null>(null);
   joplin = $state(false);
+  /** La note dont la fenêtre « Partager » est ouverte. */
+  sharing = $state<string | null>(null);
   question = $state.raw<Question | null>(null);
   /** `new-profile` : ouvre les réglages sur la saisie d'un profil. */
   settings = $state<"closed" | "open" | "new-profile">(reopened() ? "open" : "closed");
