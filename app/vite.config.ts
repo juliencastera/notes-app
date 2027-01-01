@@ -5,7 +5,7 @@ import { themesCss } from "./src/lib/themes.ts";
 
 const THEMES = "virtual:themes.css";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     svelte(),
     {
@@ -14,6 +14,8 @@ export default defineConfig({
       load: (id) => (id === `\0${THEMES}` ? themesCss() : undefined),
     },
   ],
+  // Sans quoi les essais recevraient la version de Svelte faite pour un serveur, qui n'affiche rien.
+  resolve: mode === "test" ? { conditions: ["browser"] } : {},
   clearScreen: false,
   server: { port: 5183, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
   // La WebView est celle du système (Edge) : inutile de viser des navigateurs plus anciens.
@@ -26,4 +28,4 @@ export default defineConfig({
     // Ne sert qu'à arrêter un essai bloqué : les machines de GitHub sont bien plus lentes qu'un PC.
     testTimeout: 60_000,
   },
-});
+}));

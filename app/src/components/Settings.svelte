@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick, untrack } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
 
   import { api } from "../lib/api";
@@ -96,8 +97,10 @@
       (address) => (remote = address),
       (error: unknown) => (copyRefusal = String(error)),
     );
-    url = server.saved?.url ?? "";
-    token = server.saved?.token ?? "";
+    // À l'ouverture seulement : relier un serveur ne doit pas ramener en haut des réglages.
+    const saved = untrack(() => server.saved);
+    url = saved?.url ?? "";
+    token = saved?.token ?? "";
     dialog?.showModal();
     // Pas dans le premier champ : une frappe distraite y renommerait un profil.
     document.querySelector<HTMLElement>(ui.settings === "new-profile" ? "#new-profile" : "#settings-title")?.focus();
@@ -164,6 +167,9 @@
       refusal = String(error);
     } finally {
       busy = false;
+      await tick();
+      // Le bouton pressé s'est grisé ou a disparu, et le focus avec lui.
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>("#server-url")?.focus();
     }
   }
 </script>
