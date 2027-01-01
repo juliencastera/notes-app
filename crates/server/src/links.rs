@@ -107,7 +107,8 @@ async fn create(State(server): State<Arc<Server>>, body: Bytes) -> Result<Json<S
             Ok(false) => {}
             Err(error) => {
                 eprintln!("partage : {error:#}");
-                return Err(StatusCode::BAD_GATEWAY);
+                // Pas de 502 : c'est ce que répond un proxy quand ce serveur est arrêté.
+                return Err(StatusCode::FAILED_DEPENDENCY);
             }
         }
         let vault = mirror.vault().map_err(|error| failed(&error))?;

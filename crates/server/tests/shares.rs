@@ -472,6 +472,6 @@ async fn droits_echeance_et_redemarrage() {
         .body(json!({ "note": id }).to_string())
         .send()
         .await;
-    assert_eq!(reply.unwrap().status(), StatusCode::BAD_GATEWAY);
+    assert_eq!(reply.unwrap().status(), StatusCode::FAILED_DEPENDENCY);
     world.task.abort();
 }
