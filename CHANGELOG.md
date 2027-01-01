@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.1.2](https://github.com/juliencastera/notes-app/compare/v1.1.1...v1.1.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **app:** accept ~/Notes as the notes folder and refuse a partial path ([d07919d](https://github.com/juliencastera/notes-app/commit/d07919d4a96bd447f942d5fd3592cb8107386670))
+* **app:** drop strikethrough marks from note excerpts ([d010793](https://github.com/juliencastera/notes-app/commit/d010793b8b36b70055283ecd7ee1210c48e9419d))
+* **app:** keep a new notebook name during a vault reading, and say when an undo finds its notes in the trash ([866158c](https://github.com/juliencastera/notes-app/commit/866158c978553d728ccfbeeed9c2ff6c0e3f7988))
+* **app:** keep the first letters of a search out of the note ([c9a24bd](https://github.com/juliencastera/notes-app/commit/c9a24bd31d837fa61248e2dcdfc4eeb64c2ffd76))
+* **app:** keep the settings whole if the PC stops while writing them ([01966f6](https://github.com/juliencastera/notes-app/commit/01966f6b2e373686fa11aa9c70daac9e787d55e1))
+* **app:** let the arrows walk the trash as soon as the keyboard opens it ([2bc7bac](https://github.com/juliencastera/notes-app/commit/2bc7bac7c0c11d8ec7f8259ce954bfa6d4a94f61))
+* **app:** stay in place in the settings after connecting a server ([5a229b2](https://github.com/juliencastera/notes-app/commit/5a229b2cbe9d7fa2ee807c986242e8f9c14a3839))
+* **app:** tell which form a server address needs ([2b16f16](https://github.com/juliencastera/notes-app/commit/2b16f16c01805e62668a995a62540e39d99e8b19))
+* **app:** translate two labels left in French ([244db1a](https://github.com/juliencastera/notes-app/commit/244db1a5e33e67d6ace0c2208954890a835446b1))
+* **core:** keep reading and saving notes while another program or a sync touches them ([3c01dd2](https://github.com/juliencastera/notes-app/commit/3c01dd201053b52b691421b10ac5d191e5831622))
+* **core:** say plainly why a vault folder can't be opened ([283b0b7](https://github.com/juliencastera/notes-app/commit/283b0b7f0bd6990a65bcc26df602cc841f4ac2bc))
+* **core:** write the Windows-only retry without a loop that is empty on Linux ([61402cf](https://github.com/juliencastera/notes-app/commit/61402cfed360acaa587a4bb3e00bf82b5c3baae1))
+* **editor:** keep an HTML block or a rule when writing starts in a note that holds only that ([3de0e30](https://github.com/juliencastera/notes-app/commit/3de0e3092ba0bdf0b980d793d1ec335ea1bea3ab))
+* **editor:** keep pasted Markdown and literal line starts the same after reopening ([b1c0ea8](https://github.com/juliencastera/notes-app/commit/b1c0ea8d15f9fd73a80b40d30a647b57b9c447ac))
+* **editor:** keep what is typed after a linked note out of its link ([772a6fb](https://github.com/juliencastera/notes-app/commit/772a6fbf3b5b80a2448e6c7d94bc7039aeabe6d9))
+* **editor:** let images be dropped into a note on Windows ([118bcec](https://github.com/juliencastera/notes-app/commit/118bcec4c64467013e9d06ea1f9193482954b861))
+* **editor:** paste Markdown that contains HTML with its headings and lists ([ce8b089](https://github.com/juliencastera/notes-app/commit/ce8b089f902820e0515cad8b7f43952af13d4814))
+* **editor:** save images pasted on Linux instead of losing them ([afd4909](https://github.com/juliencastera/notes-app/commit/afd4909ebdd472c574df88258172f72c35956152))
+* **editor:** send text typed right after the title to the note, and number all selected todos ([6f12ab2](https://github.com/juliencastera/notes-app/commit/6f12ab2100d3622c5073d36011693e04d7c37abd))
+* **editor:** stop closing HTML tags while typing Markdown ([b584fd6](https://github.com/juliencastera/notes-app/commit/b584fd6f3882bb9875dc4fb0e034bffb3ea32207))
+* **reminders:** shorten endless todos instead of blocking every later reminder ([a8923b7](https://github.com/juliencastera/notes-app/commit/a8923b7f2ca093fa2375e2de8eed4544b894b740))
+* **sync:** free the sync lock at once on Linux, even while git starts elsewhere ([a4b108b](https://github.com/juliencastera/notes-app/commit/a4b108b41e9752d639e7c3c9d3776be343a9312f))
+* **sync:** recover from every lock git leaves behind when the power goes out ([ee14d86](https://github.com/juliencastera/notes-app/commit/ee14d86093d49f23924f6d9bf2f5d14bcf61c23f))
+* **sync:** sync on a PC without a git identity, or with signing or hooks set for every repository ([a642dc2](https://github.com/juliencastera/notes-app/commit/a642dc2068cedfed7f9f1696d1f0c5aa42607edf))
+
 ## [1.1.1](https://github.com/juliencastera/notes-app/compare/v1.1.0...v1.1.1) (2027-01-01)
 
 
