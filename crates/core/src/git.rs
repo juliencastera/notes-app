@@ -127,6 +127,7 @@ pub fn reason(error: &str) -> String {
         "epository not found",
         "' not found",
         "does not appear to be a git repository",
+        "' does not exist",
     ]) {
         tr!(
             "aucun dépôt à cette adresse, ou pas le droit de le voir",
@@ -171,6 +172,16 @@ mod tests {
             reason(absent),
             "aucun dépôt à cette adresse, ou pas le droit de le voir"
         );
+        // Un dossier absent : git ne le dit pas pareil sous Linux et sous Windows.
+        for missing in [
+            "fatal: repository '/tmp/absent' does not exist",
+            "fatal: 'C:/absent' does not appear to be a git repository",
+        ] {
+            assert_eq!(
+                reason(missing),
+                "aucun dépôt à cette adresse, ou pas le droit de le voir"
+            );
+        }
         assert_eq!(reason("hint: x\nfatal: bad object HEAD"), "bad object HEAD");
     }
 }
