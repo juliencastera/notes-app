@@ -188,7 +188,7 @@
 <section aria-label={t("Liste des notes", "List of notes")}>
   <header>
     {#if chosen.size}
-      <h1 class="count" role="status">{chosen.size === 1 ? t("1 choisie", "1 selected") : `${chosen.size} choisies`}</h1>
+      <h1 class="count" role="status">{chosen.size === 1 ? t("1 choisie", "1 selected") : t(`${chosen.size} choisies`, `${chosen.size} selected`)}</h1>
       <button class="button icon" title={t("Ranger dans un carnet", "Move to a notebook")} aria-label={t("Ranger les notes choisies", "Move the selected notes")} onclick={() => (ui.palette = "file")}>
         <NotebookPen size={16} />
       </button>

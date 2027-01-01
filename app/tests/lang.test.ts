@@ -22,6 +22,9 @@ function untranslated(source: string): string {
   return rest;
 }
 
+/** Du français sans accent, dans une chaîne ou entre deux balises. */
+const PLAIN = /["'`>}][^"'`<>{}]*\b(les?|la|une|des|du|dans|pour|sans|avec|sur|cette?|notes? choisies?|choisies?|Mode \w+)\b[^"'`<>{}]*["'`<{]/;
+
 test("aucun texte français n'échappe à la traduction", () => {
   // L'un lit le français tapé, l'autre nomme les langues.
   const known = ["../src/lib/spoken.ts", "../src/lib/lang.ts"];
@@ -30,7 +33,7 @@ test("aucun texte français n'échappe à la traduction", () => {
     .flatMap(([file, source]) =>
       untranslated(source)
         .split("\n")
-        .filter((line) => /[À-ÖØ-öø-ÿ«»œ]/.test(line) && !line.startsWith("const INBOXES ="))
+        .filter((line) => (/[À-ÖØ-öø-ÿ«»œ]/.test(line) || PLAIN.test(line)) && !line.startsWith("const INBOXES ="))
         .map((line) => `${file} : ${line.trim()}`),
     );
   expect(Object.keys(files).length).toBeGreaterThan(80);

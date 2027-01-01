@@ -283,7 +283,7 @@
         {/if}
         <button
           class={["button icon focus", { on: ui.focus }]}
-          title={keymap.tip(ui.focus ? t("Quitter le mode concentration", "Leave focus mode") : "Mode concentration", "focus")}
+          title={keymap.tip(ui.focus ? t("Quitter le mode concentration", "Leave focus mode") : t("Mode concentration", "Focus mode"), "focus")}
           aria-label={t("Mode concentration", "Focus mode")}
           aria-pressed={ui.focus}
           onclick={() => ui.toggleFocus()}
