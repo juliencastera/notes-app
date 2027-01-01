@@ -73,6 +73,13 @@
     };
   });
 
+  /** Un fichier déposé hors d'une note s'ouvrirait à la place de l'app. */
+  function refuseFile(event: DragEvent) {
+    if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    if (!(event.target as Element).closest("[contenteditable=true]")) event.dataTransfer.dropEffect = "none";
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (store.phase !== "welcome" && !event.defaultPrevented && !keymap.listening) press(event);
   }
@@ -92,7 +99,7 @@
 </script>
 
 <!-- Avant l'éditeur, dont certains raccourcis ont un autre sens. -->
-<svelte:window onkeydowncapture={onkeydown} {onmouseup} {oncontextmenu} />
+<svelte:window onkeydowncapture={onkeydown} {onmouseup} {oncontextmenu} ondragover={refuseFile} ondrop={refuseFile} />
 
 {#if store.phase === "welcome"}
   <Welcome />

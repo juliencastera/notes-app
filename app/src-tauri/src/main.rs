@@ -24,7 +24,11 @@ fn main() {
             app.manage(update::Found::default());
             // Construite ici plutôt que par la configuration, seule façon de permettre « Coller » au clic droit.
             let window = app.config().app.windows.first().expect("fenêtre principale");
-            tauri::WebviewWindowBuilder::from_config(app.handle(), window)?
+            let window = tauri::WebviewWindowBuilder::from_config(app.handle(), window)?;
+            // Tauri garderait pour lui les images déposées dans une note. Sous Linux, le moteur web les cache de toute façon.
+            #[cfg(windows)]
+            let window = window.disable_drag_drop_handler();
+            window
                 .enable_clipboard_access()
                 // `show_window` la montre une fois la page peinte : sinon on verrait d'abord le fond du moteur web.
                 .visible(false)
