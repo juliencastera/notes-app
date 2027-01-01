@@ -372,7 +372,7 @@ class Store {
   async addProfile(title: string): Promise<boolean> {
     try {
       const color = COLORS.find(([name]) => this.profiles.every((profile) => profile.color !== name))?.[0] ?? "teal";
-      const profile = await api.saveProfile(null, title, color);
+      const profile = await this.inTurn(() => api.saveProfile(null, title, color));
       this.cards = inOrder([...this.cards, profile]);
       this.touched();
       this.switchTo(profile.slug);
@@ -389,7 +389,7 @@ class Store {
     const edited = { ...this.profiles.find((profile) => profile.slug === slug)!, ...change };
     this.cards = inOrder([...before.filter((profile) => profile.slug !== slug), edited]);
     try {
-      await api.saveProfile(slug, edited.title, edited.color);
+      await this.inTurn(() => api.saveProfile(slug, edited.title, edited.color));
       this.touched();
       this.keepProfile();
     } catch (error) {
@@ -402,7 +402,7 @@ class Store {
   async removeProfile(slug: string): Promise<void> {
     try {
       if (!(await this.flushAll())) throw new Error(t("une note n'est pas enregistrée", "a note isn't saved"));
-      await api.removeProfile(slug);
+      await this.inTurn(() => api.removeProfile(slug));
       if (this.profile.slug === slug) this.switchTo(DEFAULT_PROFILE);
       this.cards = this.cards.filter((profile) => profile.slug !== slug);
       this.touched();
@@ -839,7 +839,7 @@ class Store {
       const inboxes = this.notes?.filter((note) => INBOXES.includes(note.title) && !note.conflict_of) ?? [];
       try {
         await Promise.all(inboxes.map(({ id }) => this.sessions.get(id)?.flush()));
-        const id = await api.addTodo(INBOXES, INBOX, slug, text);
+        const id = await this.inTurn(() => api.addTodo(INBOXES, INBOX, slug, text));
         this.touched();
         if (this.sessions.has(id)) void this.load(id);
         await this.refresh();
@@ -891,7 +891,7 @@ class Store {
     show(shown);
     try {
       await this.sessions.get(todo.note_id)?.flush();
-      await api.editTodo(todo.note_id, todo.line, todo.text, change);
+      await this.inTurn(() => api.editTodo(todo.note_id, todo.line, todo.text, change));
       this.touched();
       if (this.sessions.has(todo.note_id)) void this.load(todo.note_id);
       this.refreshSoon();
@@ -934,7 +934,11 @@ class Store {
     const known = new Map(before.map((meta) => [meta.id, meta]));
     this.say(`${what} ${where}`, "info", {
       label: t("Annuler", "Undo"),
-      run: () => void this.editAll([...known.keys()], (meta) => back(meta, known.get(meta.id)!)),
+      run: async () => {
+        const undone = await this.editAll([...known.keys()], (meta) => back(meta, known.get(meta.id)!));
+        // Supprimées depuis : il n'y a plus rien à ranger.
+        if (!undone.length) this.say(t(`Rien à annuler : ${before.length > 1 ? "ces notes sont" : "cette note est"} dans la corbeille`, `Nothing to undo: ${before.length > 1 ? "these notes are" : "this note is"} in the trash`));
+      },
     });
   }
 
@@ -1029,7 +1033,7 @@ class Store {
     const before = this.declared;
     this.declared = before.map((notebook) => (notebook.slug === slug ? { ...notebook, title } : notebook));
     try {
-      await api.renameNotebook(slug, title);
+      await this.inTurn(() => api.renameNotebook(slug, title));
       this.touched();
     } catch (error) {
       this.declared = before;
@@ -1061,7 +1065,7 @@ class Store {
 
   /** Un geste déjà à l'écran, enregistré dans l'ordre. Rend `false` si le disque l'a refusé : on relit alors tout. */
   private write(job: () => Promise<unknown>, failure: string): Promise<boolean> {
-    const done = this.writing.then(job).then(
+    return this.inTurn(job).then(
       () => {
         this.touched();
         return true;
@@ -1072,8 +1076,13 @@ class Store {
         return false;
       },
     );
-    this.writing = done.then(() => {});
-    return done;
+  }
+
+  /** Écrit après les gestes précédents. Une lecture du coffre commencée avant ne l'effacera pas de l'écran. */
+  private inTurn<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.writing.then(job);
+    this.writing = run.then(() => {}, () => {});
+    return run;
   }
 
   /** Le met à la place `to` parmi ses semblables. Rend `false` s'il y est déjà. */
@@ -1114,7 +1123,7 @@ class Store {
   async createNotebook(title: string): Promise<string | null> {
     try {
       const { slug: profile } = this.profile;
-      const slug = await api.ensureNotebook(profile, title);
+      const slug = await this.inTurn(() => api.ensureNotebook(profile, title));
       this.touched();
       if (!this.declared.some((notebook) => notebook.slug === slug)) {
         const orders = this.declared.filter((notebook) => notebook.profile === profile).map(({ order }) => order);

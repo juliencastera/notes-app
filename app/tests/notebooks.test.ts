@@ -64,6 +64,10 @@ vi.mock("../src/lib/api", () => ({
     library: async (): Promise<Library> => ({ notes: [], notebooks: disk.notebooks, profiles: [{ slug: "perso", title: "Perso", color: "teal" }], problems: [], trash: { notes: [], notebooks: [], days: 30 }, colors: {}, keymap: {} }),
     todos: async () => [],
     ensureNotebook: async (_: string, title: string) => title,
+    renameNotebook: async (slug: string, title: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      disk.notebooks = disk.notebooks.map((known) => (known.slug === slug ? { ...known, title } : known));
+    },
     editNotebooks: async (edits: [string, NotebookEdit][]) => {
       await new Promise((resolve) => setTimeout(resolve, disk.calls.length ? 0 : 20));
       if (disk.broken) throw new Error("disque plein");
@@ -103,6 +107,16 @@ test("visible tout de suite, enregistré dans l'ordre, et une relecture n'annule
   await store.refresh();
   expect(slugs(store.notebooks)).toBe("b c a");
   expect(store.notebooks[2]!.icon).toBe("🏠");
+});
+
+test("renommé pendant une relecture, un carnet garde son nouveau nom", async () => {
+  const store = await opened();
+  const reading = store.refresh();
+  const renaming = store.renameNotebook("a", "Atelier");
+  await reading;
+  expect(store.notebooks[0]!.title).toBe("Atelier");
+  await renaming;
+  expect(store.notebooks[0]!.title).toBe("Atelier");
 });
 
 test("un nouveau carnet arrive en bas", async () => {
