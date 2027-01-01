@@ -37,6 +37,7 @@
     "targets": ["nsis", "deb"],
     "category": "Productivity",
     "shortDescription": "Les todos de toutes tes notes dans une seule liste",
+    "windows": { "nsis": { "installerIcon": "icons/icon.ico", "uninstallerIcon": "icons/icon.ico" } },
     "linux": {
       "deb": {
         "depends": ["git"],
