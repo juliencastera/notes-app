@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Library } from "../src/lib/types";
+import { eventually } from "./eventually";
 
 const disk = vi.hoisted(() => ({ keymap: {} as Record<string, string>, profiles: ["perso"], sent: 0, refuse: false }));
 
@@ -329,7 +330,7 @@ describe("synchronisé, local, ou les deux", () => {
     const { assign, key, store } = await start();
     disk.refuse = true;
     assign("note.new", "Mod+J", false);
-    await vi.waitFor(() => expect(key("note.new")).toBe("Mod+N"));
+    await eventually(() => expect(key("note.new")).toBe("Mod+N"));
     expect(store.toasts.at(-1)?.text).toContain("Raccourcis non enregistrés");
   });
 });

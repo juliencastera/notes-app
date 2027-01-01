@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import type { Library, Note, NoteRow, TodoRow } from "../src/lib/types";
+import { eventually } from "./eventually";
 
 const row = (id: string, profile: string, notebook: string | null = null): NoteRow => ({
   id,
@@ -67,7 +68,7 @@ async function opened() {
   vi.resetModules();
   const { store } = await import("../src/lib/store.svelte");
   await store.start();
-  await vi.waitFor(() => expect(store.session).not.toBeNull());
+  await eventually(() => expect(store.session).not.toBeNull());
   return store;
 }
 

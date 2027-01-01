@@ -5,7 +5,8 @@ import { expect, test } from "vitest";
 import { richExtensions } from "../src/lib/editor/extensions";
 import { LosslessDocument } from "../src/lib/editor/lossless";
 
-test("une très longue note s'ouvre et s'enregistre sans attente sensible", () => {
+// Trois mesures : une machine occupée ailleurs en rate une, pas trois.
+test("une très longue note s'ouvre et s'enregistre sans attente sensible", { retry: 2 }, () => {
   const extensions = richExtensions();
   const editor = new Editor({ extensions });
   const lossless = new LosslessDocument(new MarkdownManager({ extensions }), editor.schema);

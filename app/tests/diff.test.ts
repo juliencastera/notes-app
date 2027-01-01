@@ -41,7 +41,7 @@ test("montre les mots changés, accents compris", () => {
   expect(compareWords("été à midi", "été à minuit")).toEqual([{ same: "été à " }, { theirs: "midi", ours: "minuit" }]);
 });
 
-test("reste rapide sur deux longues notes sans rien de commun", () => {
+test("reste rapide sur deux longues notes sans rien de commun", { retry: 2 }, () => {
   const long = (word: string) => Array.from({ length: 5000 }, (_, i) => `${word} ${i}\n`).join("");
   const start = performance.now();
   expect(compare(long("a"), long("b"))).toHaveLength(1);

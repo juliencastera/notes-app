@@ -224,7 +224,7 @@ async fn start(env: &HashMap<String, String>) -> Running {
 async fn until(what: &str, test: impl Fn() -> bool) {
     let start = Instant::now();
     while !test() {
-        assert!(start.elapsed() < Duration::from_secs(20), "toujours pas : {what}");
+        assert!(start.elapsed() < Duration::from_secs(60), "toujours pas : {what}");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
 }

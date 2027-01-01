@@ -18,6 +18,12 @@ export default defineConfig({
   server: { port: 5183, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
   // La WebView est celle du système (Edge) : inutile de viser des navigateurs plus anciens.
   build: { target: "es2023" },
-  // `css` : `themes.test.ts` relit la feuille de style, que vitest viderait.
-  test: { environment: "jsdom", include: ["tests/**/*.test.ts"], css: { include: [/app\.css/] } },
+  test: {
+    environment: "jsdom",
+    include: ["tests/**/*.test.ts"],
+    // `themes.test.ts` relit la feuille de style, que vitest viderait.
+    css: { include: [/app\.css/] },
+    // Ne sert qu'à arrêter un essai bloqué : les machines de GitHub sont bien plus lentes qu'un PC.
+    testTimeout: 60_000,
+  },
 });

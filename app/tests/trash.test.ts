@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { binned, daysLeft, nextOf, tally } from "../src/lib/trash";
 import type { Library, Meta, Note, Notebook, NoteRow, TodoRow } from "../src/lib/types";
+import { eventually } from "./eventually";
 
 const T0 = "2027-01-10T08:00:00Z";
 const row = (id: string, notebook: string | null = null, deleted: string | null = null): NoteRow => ({
@@ -130,7 +131,7 @@ async function opened() {
   vi.resetModules();
   const { store } = await import("../src/lib/store.svelte");
   await store.start();
-  await vi.waitFor(() => expect(store.session).not.toBeNull());
+  await eventually(() => expect(store.session).not.toBeNull());
   /** À l'écran, puis après relecture du disque : les deux doivent dire la même chose. */
   const both = async (check: () => void) => {
     check();
@@ -168,7 +169,7 @@ test("supprimer, puis annuler, sans attendre le disque", async () => {
     expect(ids(store.notes)).toBe("a b c");
     expect(store.bins).toHaveLength(0);
   });
-  await vi.waitFor(() => expect(store.session?.id).toBe("c"));
+  await eventually(() => expect(store.session?.id).toBe("c"));
 });
 
 test("un carnet avec ses notes, et retour", async () => {
@@ -247,7 +248,7 @@ test("une note jamais écrite ne laisse pas de trace", async () => {
   const kept = store.create();
   store.session!.editMeta({ title: "J" });
   store.select("a");
-  await vi.waitFor(() => expect(saved).toEqual([kept]));
+  await eventually(() => expect(saved).toEqual([kept]));
 });
 
 test("revenir aux notes d'avant, sans celles qui ont disparu", async () => {
@@ -314,14 +315,14 @@ test("choisir plusieurs notes et les ranger ensemble", async () => {
   expect(store.rows!.at(-1)!.updated).toBe("2027-01-01T08:00:00Z");
   expect(movedBy("notebook:maison", store.rows!).map(({ id }) => id)).toEqual(["d", "c"]);
   store.toasts.at(-1)!.action!.run();
-  await vi.waitFor(() => expect(books()).toBe("d:travaux c:travaux b:travaux a:travaux"));
+  await eventually(() => expect(books()).toBe("d:travaux c:travaux b:travaux a:travaux"));
 
   await store.tagNotes(["d", "a"], "urgent");
   expect(movedBy("tag:urgent", store.rows!).map(({ id }) => id)).toEqual(["c", "b"]);
   await store.tagNotes(["d", "c"], "urgent");
   store.toasts.at(-1)!.action!.run();
   // « d » l'avait déjà : annuler le second geste le lui laisse.
-  await vi.waitFor(() => expect(store.rows!.filter(({ tags }) => tags.length).map(({ id }) => id)).toEqual(["d", "a"]));
+  await eventually(() => expect(store.rows!.filter(({ tags }) => tags.length).map(({ id }) => id)).toEqual(["d", "a"]));
 
   store.select("c");
   store.pickAll();
@@ -353,7 +354,7 @@ test("les épinglées passent en tête, dans leur carnet comme partout", async (
   await both(() => expect(order()).toBe("b a d c"));
   store.toasts.at(-1)!.action!.run();
   // « a » l'était déjà : annuler la laisse épinglée.
-  await vi.waitFor(() => expect(order()).toBe("a d c b"));
+  await eventually(() => expect(order()).toBe("a d c b"));
   await store.duplicate("a");
   expect(store.visible!.filter(({ pinned }) => pinned).map(({ id }) => id)).toEqual(["a"]);
   await store.pinNotes(["a"], false);
@@ -386,7 +387,7 @@ test("une liste à part ne se mêle pas aux todos", async () => {
   expect(store.toasts.at(-1)!.text).toBe("« envies » n'est plus dans Todos, sauf les cases avec une échéance");
   expect(store.rows!.find(({ id }) => id === "envies")!.updated).toBe("2027-01-01T08:00:00Z");
   store.toasts.at(-1)!.action!.run();
-  await vi.waitFor(() => expect(shown()).toBe(all));
+  await eventually(() => expect(shown()).toBe(all));
   await store.setAside(["envies", "taches"], true);
   expect([shown(), store.toasts.at(-1)!.text]).toEqual([
     "envies2 envies3 tri1",
@@ -432,14 +433,14 @@ test("un échec remet la note à sa place", async () => {
   disk.broken = true;
   await store.remove("c");
   expect(store.toasts.at(-1)?.text).toContain("disque plein");
-  await vi.waitFor(() => expect(ids(store.notes)).toBe("a b c"));
+  await eventually(() => expect(ids(store.notes)).toBe("a b c"));
   expect(store.bins).toHaveLength(0);
 });
 
 test("ouvrir une note supprimée propose de la voir", async () => {
   const { store } = await opened();
   store.select("a");
-  await vi.waitFor(() => expect(store.session?.id).toBe("a"));
+  await eventually(() => expect(store.session?.id).toBe("a"));
   // Un lien vers une note de la corbeille ne fait pas quitter la note ouverte.
   await store.remove("c");
   store.select("c");
@@ -448,6 +449,6 @@ test("ouvrir une note supprimée propose de la voir", async () => {
   // Un autre PC supprime celle qu'on lit.
   change(["a"], { deleted: T0 });
   await store.reload();
-  await vi.waitFor(() => expect(store.selectedId).toBe("b"));
+  await eventually(() => expect(store.selectedId).toBe("b"));
   expect(store.toasts.at(-1)!.text).toContain("« a » est dans la corbeille");
 });

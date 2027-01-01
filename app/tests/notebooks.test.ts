@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { emojiIn, LOST, peersOf, ranksFor, sortNotebooks } from "../src/lib/notebooks";
 import type { Library, Notebook, NotebookEdit } from "../src/lib/types";
+import { eventually } from "./eventually";
 
 const book = (slug: string, order = 0, pinned = false): Notebook => ({
   slug,
@@ -78,7 +79,7 @@ async function opened() {
   vi.resetModules();
   const { store } = await import("../src/lib/store.svelte");
   await store.start();
-  await vi.waitFor(() => expect(store.notebooks).toHaveLength(3));
+  await eventually(() => expect(store.notebooks).toHaveLength(3));
   return store;
 }
 
@@ -116,5 +117,5 @@ test("un échec se dit, et l'affichage revient à ce qui est enregistré", async
   store.moveNotebook("c", 0);
   await store.flushAll();
   expect(store.toasts.at(-1)?.text).toContain("disque plein");
-  await vi.waitFor(() => expect(slugs(store.notebooks)).toBe("a b c"));
+  await eventually(() => expect(slugs(store.notebooks)).toBe("a b c"));
 });

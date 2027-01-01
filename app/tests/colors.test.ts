@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import type { Library } from "../src/lib/types";
+import { eventually } from "./eventually";
 
 const disk = vi.hoisted(() => ({ colors: {} as Record<string, string>, refuse: false }));
 
@@ -48,16 +49,16 @@ test("un tag suit sa couleur d'office jusqu'à ce qu'on en choisisse une", async
   expect(tagColors.of("infra")).toBe(autoColor("infra"));
   store.setTagColor("infra", "pink");
   expect(tagColors.of("infra")).toBe("pink");
-  await vi.waitFor(() => expect(disk.colors).toEqual({ infra: "pink" }));
+  await eventually(() => expect(disk.colors).toEqual({ infra: "pink" }));
   store.setTagColor("infra", null);
   expect(tagColors.of("infra")).toBe(autoColor("infra"));
-  await vi.waitFor(() => expect(disk.colors).toEqual({}));
+  await eventually(() => expect(disk.colors).toEqual({}));
 });
 
 test("une couleur refusée par le disque ne reste pas à l'écran", async () => {
   disk.refuse = true;
   store.setTagColor("infra", "pink");
-  await vi.waitFor(() => expect(tagColors.picked("infra")).toBeNull());
+  await eventually(() => expect(tagColors.picked("infra")).toBeNull());
   expect(store.toasts.at(-1)?.text).toContain("Couleur non enregistrée");
 });
 
@@ -71,7 +72,7 @@ test("une teinte inconnue ou un tag au nom piégé montrent la couleur d'office"
 test("relire les mêmes couleurs ne redessine rien", async () => {
   store.setTagColor("b", "red");
   store.setTagColor("a", "blue");
-  await vi.waitFor(() => expect(disk.colors).toEqual({ a: "blue", b: "red" }));
+  await eventually(() => expect(disk.colors).toEqual({ a: "blue", b: "red" }));
   const before = tagColors.chosen;
   await store.refresh();
   expect(tagColors.chosen).toBe(before);
