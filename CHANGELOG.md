@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/juliencastera/notes-app/compare/v1.0.0...v1.1.0) (2026-12-31)
+
+
+### Features
+
+* **app:** add an English interface, following the system language at first start ([87ae79f](https://github.com/juliencastera/notes-app/commit/87ae79fe5fa1293da3802b202b91472aad648ac1))
+* **core:** tell refusals in French or English ([75cd02b](https://github.com/juliencastera/notes-app/commit/75cd02bf1b8fccfafaa83241c6f93eaebe475c0f))
+
+
+### Bug Fixes
+
+* **sync:** say how to connect a computer to GitHub ([be37237](https://github.com/juliencastera/notes-app/commit/be372374fe377ef2cca151fc7e3135adb566e543))
+
 ## 1.0.0 (2026-12-31)
 
 
