@@ -28,7 +28,7 @@
 
 <main id="contenu">
   <div class="cover"><div class="pitch wrap">
-    <h1><span>Ne recopie plus</span> <span>tes notes dans</span> <span>une todo-list.</span></h1>
+    <h1><span>Tu l'avais noté.</span> <span>Tu as oublié</span> <span>de le faire.</span></h1>
     <div>
       <p class="lead">
         Notes réunit les cases à cocher de toutes tes notes dans une seule liste, rangée par date. Coche d'un côté, c'est fait des deux.

@@ -8,7 +8,7 @@ import Page from "./Page.svelte";
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const meta = (name: string, content: string) => `<meta name="${name}" content="${escape(content)}" />`;
 const og = (name: string, content: string) => `<meta property="og:${name}" content="${escape(content)}" />`;
-const PICTURE = "« Ne recopie plus tes notes dans une todo-list. » et la fenêtre de Notes, ouverte sur un week-end au lac d'Annecy.";
+const PICTURE = "« Tu l'avais noté. Tu as oublié de le faire. » et la fenêtre de Notes, ouverte sur un week-end au lac d'Annecy.";
 
 const common = [
   `<link rel="icon" href="/favicon.ico" sizes="32x32" />`,

@@ -4,7 +4,7 @@ export const SITE = "https://notes.blinks.dev";
 export const REPO = "https://github.com/juliencastera/notes-app";
 export const DOWNLOAD = `${REPO}/releases/latest`;
 
-export const TITLE = "Notes : ne recopie plus tes notes dans une todo-list";
+export const TITLE = "Notes : tout ce que tu as noté à faire, dans une seule liste";
 export const DESCRIPTION =
   "Notes réunit les cases à cocher de toutes tes notes dans une liste rangée par date. Pour Windows, Debian et Ubuntu, synchronisé entre tes PC par ton GitHub.";
 

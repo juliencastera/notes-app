@@ -24,7 +24,7 @@ l'oublie : elle s'ouvre, on écrit, c'est rangé et synchronisé.
 
 **Le besoin** : ce qu'il y a à faire naît dans les notes (une réunion, des travaux, un voyage) et s'y perd, ou se recopie
 dans une todo-list à part. **La différence** : un todo reste une ligne de sa note, et toutes ces lignes se lisent dans une
-seule liste, par date. Accroche : « Ne recopie plus tes notes dans une todo-list. »
+seule liste, par date. Accroche : « Tu l'avais noté. Tu as oublié de le faire. »
 
 Une note est un fichier Markdown, et un todo est une ligne de ce fichier. L'application montre la ligne mise en forme ; le
 fichier, lui, reste lisible partout. La synchronisation passe par le dépôt GitHub privé de l'utilisateur : il n'y a ni

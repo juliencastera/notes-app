@@ -18,7 +18,8 @@ pnpm preview   # http://localhost:5185
 - **Idée** : ce qu'il y a à faire reste dans les notes et se lit dans une seule liste. La page montre l'application et, à
   côté, ce qu'elle écrit dans le fichier.
 - **Textes** : chaque titre part d'une situation ou de ce qu'on y gagne, jamais du mécanisme. Rien qui ne se vérifie dans
-  le code. L'accroche est aussi dans `content.ts`, `page.ts`, le README et `public/partage.jpg`.
+  le code. L'accroche ne dit pas seule ce que fait l'application : la phrase sous elle et le titre de la page
+  (`content.ts`) s'en chargent. Elle est aussi dans `page.ts`, le README et `public/partage.jpg`.
 - **Couleurs** : l'orange pour la couverture et l'installation, toujours avec un texte à l'encre ; le blanc pour lire ;
   l'encre pour ce qui vit dans le dépôt.
 - **Caractères** : Radio Canada Big pour tout le texte. Commit Mono seulement pour un vrai contenu de fichier, une commande

@@ -1,6 +1,6 @@
 # Notes
 
-**Ne recopie plus tes notes dans une todo-list.**
+**Tu l'avais noté. Tu as oublié de le faire.**
 
 Notes réunit les cases à cocher de toutes tes notes dans une seule liste, rangée par date. Coche d'un côté, c'est fait des
 deux. Tape « Rappeler le menuisier demain 9h » : la date est comprise, et la ligne s'écrit dans un fichier Markdown à toi,
