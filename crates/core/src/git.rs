@@ -55,6 +55,9 @@ impl Git<'_> {
         let mut command = Command::new("git");
         command
             .current_dir(self.0)
+            // Réglés pour tous les dépôts du PC, ils bloqueraient nos commits : une signature à déverrouiller, un
+            // script qui impose la forme des messages.
+            .args(["-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null"])
             .args(args)
             .env("LC_ALL", "C")
             .env("GIT_TERMINAL_PROMPT", "0");

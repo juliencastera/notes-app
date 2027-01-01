@@ -102,10 +102,6 @@ impl Vault {
         if !git.ok(["rev-parse", "--verify", "--quiet", "HEAD"])? {
             git.run(["symbolic-ref", "HEAD", "refs/heads/main"])?;
         }
-        if git.text(["config", "--get", "--default", "", "user.email"])?.is_empty() {
-            git.run(["config", "user.name", &hostname()])?;
-            git.run(["config", "user.email", "notes@localhost"])?;
-        }
         for (path, content) in LAYOUT {
             let path = root.join(path);
             if !path.exists() {
@@ -521,8 +517,27 @@ impl Vault {
         if self.git().ok(["diff", "--cached", "--quiet"])? {
             return Ok(false);
         }
+        self.sign_as_this_pc()?;
         self.git().run(["commit", "--quiet", "-m", message])?;
         Ok(true)
+    }
+
+    /// Git refuse de commiter sans nom ni adresse : sur un PC qui n'en a pas, celui du PC, pour ce coffre seulement.
+    fn sign_as_this_pc(&self) -> Result<()> {
+        let known = self.git().output(["config", "--get-regexp", r"^user\.(name|email)$"])?;
+        let known = String::from_utf8_lossy(&known.stdout);
+        for (key, value) in [("user.name", hostname().as_str()), ("user.email", "notes@localhost")] {
+            let set = known
+                .lines()
+                .filter_map(|line| line.split_once(' '))
+                // Réglé à plusieurs endroits, c'est le dernier qui compte.
+                .rfind(|(name, _)| *name == key)
+                .is_some_and(|(_, value)| !value.trim().is_empty());
+            if !set {
+                self.git().run(["config", key, value])?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -608,6 +623,31 @@ mod tests {
             vault.git().run(["config", "remote.origin.url", stored]).unwrap();
             assert_eq!(vault.remote().unwrap().as_deref(), Some(given));
         }
+    }
+
+    #[test]
+    fn les_reglages_de_git_n_empechent_pas_d_enregistrer() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(&dir.path().join("v"), None).unwrap();
+        let hooks = dir.path().join("hooks");
+        fs::create_dir(&hooks).unwrap();
+        let hook = hooks.join("commit-msg");
+        fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        for (key, value) in [
+            ("commit.gpgSign", "true"),
+            ("core.hooksPath", hooks.to_str().unwrap()),
+            // Un PC neuf : ni nom ni adresse.
+            ("user.name", ""),
+            ("user.email", ""),
+        ] {
+            vault.git().run(["config", key, value]).unwrap();
+        }
+        vault.save(&Note::new("A", "un")).unwrap();
+        assert!(vault.commit_all("essai").unwrap());
+        let author = vault.git().text(["log", "-1", "--format=%an <%ae>"]).unwrap();
+        assert_eq!(author, format!("{} <notes@localhost>", hostname()));
     }
 
     #[test]
