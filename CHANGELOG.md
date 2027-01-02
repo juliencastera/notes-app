@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.1](https://github.com/juliencastera/notes-app/compare/v1.2.0...v1.2.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **app:** put our icon on the Windows installer and uninstaller ([8ad684c](https://github.com/juliencastera/notes-app/commit/8ad684c4127f339ba2fa4cca4daf5fadc5834c6a))
+* **app:** wait until writing is over before syncing ([ef2a2da](https://github.com/juliencastera/notes-app/commit/ef2a2da10f9b27c37edf4957c8cb0c671556825b))
+* **sync:** remove from GitHub the images no note shows anymore ([c922294](https://github.com/juliencastera/notes-app/commit/c9222945d44cd2c317acba13b1843bf379cfef7b))
+
 ## [1.2.0](https://github.com/juliencastera/notes-app/compare/v1.1.2...v1.2.0) (2027-01-01)
 
 
