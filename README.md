@@ -114,9 +114,10 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit êtr
   programme, ajouter une entrée à `SHORTCUTS` dans `app/src/lib/shortcuts.ts`.
 - **Clic droit** : sur une note, un carnet, un tag, un todo ou le texte. Maj + clic droit ouvre le menu du système, avec
   l'orthographe.
-- **Synchro** : elle part 10 s après la dernière frappe, au démarrage, au retour dans la fenêtre et à la fermeture. L'app
-  cherche aussi des nouveautés chaque minute (5 min en arrière-plan) ; avec le serveur, elles arrivent tout de suite.
-  L'état s'affiche en bas à gauche.
+- **Synchro** : elle part une minute après la dernière frappe (toutes les 10 min si tu écris sans t'arrêter), au démarrage
+  et à la fermeture ; Ctrl+S l'envoie tout de suite. L'app cherche aussi des nouveautés au retour dans la fenêtre et chaque
+  minute (5 min en arrière-plan) ; avec le serveur, elles arrivent tout de suite, ou dès que tu as fini d'écrire. L'état
+  s'affiche en bas à gauche.
 - **Conflits** : si le même passage change sur deux PC, les deux versions sont gardées. « Comparer » permet de choisir
   passage par passage, ou de garder deux notes ; le résultat s'annule.
 - **Joplin** : Ctrl+K puis « Importer depuis Joplin ». Tu choisis les carnets à ranger dans le profil affiché. Joplin

@@ -12,20 +12,48 @@ const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
 beforeEach(() => void vi.useFakeTimers());
 
-test("synchronise après une pause, et au moins chaque minute si on écrit sans s'arrêter", async () => {
+test("synchronise une minute après la dernière frappe, et toutes les dix minutes si on écrit sans s'arrêter", async () => {
   const { run, auto } = setup();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 10; i++) {
     auto.changed();
-    await pass(5);
+    await pass(30);
   }
   expect(run).toHaveBeenCalledTimes(0);
-  await pass(5);
+  await pass(29);
+  expect(run).toHaveBeenCalledTimes(0);
+  await pass(1);
   expect(run).toHaveBeenCalledTimes(1);
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 21; i++) {
     auto.changed();
-    await pass(5);
+    await pass(30);
   }
   expect(run).toHaveBeenCalledTimes(2);
+});
+
+test("pendant qu'on écrit, ni le serveur ni un aller-retour dans la fenêtre ne font envoyer", async () => {
+  const { run, auto } = setup();
+  await auto.now();
+  await pass(20);
+  auto.changed();
+  await pass(5);
+  auto.news();
+  auto.soon();
+  await pass(54);
+  expect(run).toHaveBeenCalledTimes(1);
+  await pass(1);
+  expect(run).toHaveBeenCalledTimes(2);
+  auto.news();
+  await pass(0);
+  expect(run).toHaveBeenCalledTimes(3);
+});
+
+test("au réveil du PC, ce qui attendait part sans attendre le minuteur", async () => {
+  const { run, auto } = setup();
+  auto.changed();
+  vi.setSystemTime(Date.now() + 3600_000);
+  auto.soon();
+  await pass(0);
+  expect(run).toHaveBeenCalledTimes(1);
 });
 
 test("cherche des nouveautés, moins souvent en arrière-plan", async () => {
@@ -67,7 +95,7 @@ test("sans dépôt distant, ne se relance que pour une modification", async () =
   await pass(3600);
   expect(run).toHaveBeenCalledTimes(1);
   auto.changed();
-  await pass(11);
+  await pass(61);
   expect(run).toHaveBeenCalledTimes(2);
 });
 
@@ -80,6 +108,6 @@ test("une modification faite pendant une synchro en prévoit une autre", async (
   auto.changed();
   await pass(2);
   finish("ok");
-  await pass(9);
+  await pass(59);
   expect(run).toHaveBeenCalledTimes(2);
 });

@@ -1168,7 +1168,7 @@ class Store {
 
   /** Le serveur annonce du nouveau. */
   news(): void {
-    if (this.phase === "ready") void this.auto.now();
+    if (this.phase === "ready") this.auto.news();
   }
 
   /** Il reste quelque chose à envoyer, ou un envoi en cours à ne pas couper. */
@@ -1349,6 +1349,8 @@ class Store {
     changed: (session: NoteSession) => {
       const rest = (this.rows ?? []).filter((note) => note.id !== session.id);
       this.rows = sortRows([this.rowOf(session), ...rest]);
+      // Dès la frappe : sans s'arrêter d'écrire, rien n'est enregistré, et la synchro croirait qu'on a fini.
+      this.auto.changed();
     },
     saved: (session: NoteSession) => {
       this.touched();

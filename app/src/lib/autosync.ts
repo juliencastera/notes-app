@@ -1,6 +1,8 @@
 /** Attente après la dernière modification, puis au plus, si on écrit sans s'arrêter. */
-const PAUSE = 10_000;
-const LONGEST = 60_000;
+const PAUSE = 60_000;
+const LONGEST = 10 * 60_000;
+/** Une synchro plus récente que ça suffit quand on revient dans la fenêtre. */
+const FRESH = 10_000;
 /** Recherche de nouveautés, fenêtre au premier plan ou non. */
 const WATCHED = 60_000;
 const UNWATCHED = 5 * 60_000;
@@ -9,11 +11,16 @@ const RETRIES = [15_000, 60_000, 2 * 60_000, 5 * 60_000];
 /** `local` : aucun dépôt distant, il n'y a rien à aller chercher. */
 export type Outcome = "ok" | "failed" | "local";
 
-/** Décide quand synchroniser : après chaque pause de frappe, régulièrement, et de moins en moins souvent hors ligne. */
+/**
+ * Décide quand synchroniser : quand on a fini d'écrire, régulièrement, et de moins en moins souvent hors ligne.
+ * Chaque envoi fait réagir GitHub, donc le serveur, donc ce PC : sans `writing`, écrire enverrait en boucle.
+ */
 export class AutoSync {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | null = null;
+  /** Première et dernière modification pas encore parties. */
   private changedAt = 0;
+  private lastChange = 0;
   private lastRun = 0;
   private failures = 0;
 
@@ -25,6 +32,7 @@ export class AutoSync {
   changed(): void {
     const now = Date.now();
     this.changedAt ||= now;
+    this.lastChange = now;
     // Hors ligne, écrire ne doit pas multiplier les essais : le prochain est déjà prévu.
     if (this.failures && !this.running) return;
     this.wait(Math.min(PAUSE, this.changedAt + LONGEST - now));
@@ -36,9 +44,20 @@ export class AutoSync {
     return this.running;
   }
 
-  /** Au retour dans la fenêtre ou du réseau : tout de suite, sauf si on vient de le faire. */
+  /** Au retour dans la fenêtre ou du réseau : tout de suite, sauf si on écrit ou si on vient de le faire. */
   soon(): void {
-    if (this.failures || this.changedAt || Date.now() - this.lastRun > PAUSE) void this.now();
+    const due = !this.writing && (this.changedAt || Date.now() - this.lastRun > FRESH);
+    if (this.failures || due) void this.now();
+  }
+
+  /** Du nouveau sur GitHub. Si on écrit, la synchro prévue à la fin ira le chercher. */
+  news(): void {
+    if (this.failures || !this.writing) void this.now();
+  }
+
+  /** Une modification attend la fin de la frappe. L'heure compte aussi : en veille, le minuteur prend du retard. */
+  private get writing(): boolean {
+    return this.changedAt > 0 && Date.now() - this.lastChange < PAUSE;
   }
 
   private async attempt(): Promise<void> {
