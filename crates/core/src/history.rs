@@ -89,7 +89,10 @@ impl Vault {
         );
         let path = Self::note_path(id)?;
         let content = self.git().run(["show", &format!("{commit}:{path}")])?;
-        Note::parse(&String::from_utf8(content)?).context(path)
+        let note = Note::parse(&String::from_utf8(content)?).context(path)?;
+        // Son texte se lit même si une image manque.
+        let _ = self.recover_assets(&note.body);
+        Ok(note)
     }
 
     /// Commite ce qui est écrit maintenant, pour pouvoir y revenir après un retour en arrière.
@@ -138,7 +141,7 @@ impl Vault {
     }
 }
 
-/// Pendant qu'on écrit, une version part toutes les quelques secondes : on en garde une par dizaine de minutes et par PC.
+/// Pendant qu'on écrit, une version part à chaque pause : on en garde une par dizaine de minutes et par PC.
 fn thin(versions: Vec<Version>) -> Vec<Version> {
     let mut kept: Vec<Version> = Vec::new();
     for version in versions {

@@ -320,6 +320,25 @@ fn le_menage_passe_apres_les_nouvelles_des_autres() {
 }
 
 #[test]
+fn une_image_retiree_ici_et_citee_ailleurs_revient_partout() {
+    let lab = lab();
+    let picture = lab.a.add_asset(b"image", "png").unwrap();
+    let id = shared_note(&lab, &format!("![x]({picture})"));
+    let file = |vault: &Vault| vault.root().join(picture.trim_start_matches("../"));
+    assert!(file(&lab.b).exists());
+
+    // B la cite dans une autre note, pas encore envoyée, pendant qu'A l'efface.
+    lab.b.save(&Note::new("Copie", &format!("![x]({picture})"))).unwrap();
+    replace(&lab.a, &id, &format!("![x]({picture})"), "rien");
+    std::fs::remove_file(file(&lab.a)).unwrap();
+    sync(&lab.a).unwrap();
+    sync(&lab.b).unwrap();
+    assert_eq!(std::fs::read(file(&lab.b)).unwrap(), b"image");
+    converge(&lab);
+    assert_eq!(std::fs::read(file(&lab.a)).unwrap(), b"image");
+}
+
+#[test]
 fn les_couleurs_de_tags_choisies_des_deux_cotes_se_rejoignent() {
     let lab = lab();
     lab.a.set_tag_color("accès", Some("red")).unwrap();

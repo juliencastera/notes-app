@@ -2,6 +2,7 @@
 //!
 //! Les fichiers Markdown du dépôt Git font foi ; l'index SQLite n'est qu'un cache jetable.
 
+mod assets;
 mod choices;
 mod edit;
 mod git;

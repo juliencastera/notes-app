@@ -28,7 +28,7 @@ const STALLED: [&str; 4] = ["-c", "http.lowSpeedLimit=100", "-c", "http.lowSpeed
 
 #[derive(Debug, Default, Serialize)]
 pub struct SyncReport {
-    /// Des fichiers ont changé sur ce PC : reçus, ou retirés de la corbeille par le ménage.
+    /// Des fichiers ont changé sur ce PC : reçus, ou touchés par le ménage de la corbeille et des images.
     pub received: bool,
     pub sent: bool,
     /// Notes modifiées des deux côtés et réunies sans perte.
@@ -65,8 +65,9 @@ fn run(vault: &Vault, env: &[(&str, &str)]) -> Result<SyncReport> {
     vault.git().drop_stale_locks()?;
     let mut report = SyncReport::default();
     exchange(vault, env, &mut report)?;
-    // Le ménage de la corbeille part dans la foulée.
-    if vault.tidy()? {
+    // Le ménage part dans la foulée : la corbeille, puis les images qu'elle était seule à citer.
+    let tidied = vault.tidy()?;
+    if vault.tidy_assets()? || tidied {
         exchange(vault, env, &mut report)?;
         report.received = true;
     }

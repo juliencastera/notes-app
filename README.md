@@ -63,6 +63,8 @@ un gestionnaire de mots de passe. Il n'ouvre pas les notes : chaque PC doit êtr
 - **Texte ou Markdown** : Ctrl+E passe de l'un à l'autre, et ce que tu ne changes pas reste écrit tel quel dans le fichier.
   Du Markdown collé se met en forme ; Ctrl+Maj+V colle le texte brut. Un bloc HTML se modifie sur place, en source.
 - **Images** : colle, dépose ou choisis-les avec le bouton de la barre. Elles sont copiées dans le coffre et synchronisées.
+  Une image que plus aucune note ne montre, corbeille comprise, quitte le coffre et GitHub après une heure. Elle reste dans
+  l'historique Git : si tu annules ou reviens à une version qui la montrait, elle revient.
 - **Citer une note** : `[[` puis quelques lettres, ou Ctrl+L ; une note qui n'existe pas encore se crée au passage. En bas
   d'une note, la liste de celles qui la citent.
 - **Tableaux** : le bouton de la barre ouvre une grille où choisir la taille. Dans le tableau, Tab avance, Entrée descend
